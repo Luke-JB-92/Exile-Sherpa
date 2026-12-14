@@ -8,7 +8,7 @@ Exile Sherpa: a read-only desktop coach for Path of Exile 2. It compares the use
 
 - Read-only. No automated mouse or keyboard input. No reading game memory or game files: only `Client.txt` and the clipboard. No GGG API. No scraping maxroll.gg (the user exports `.build` / PoB files himself and imports them).
 - Never touch PoE2 itself (no clicks or typing into the game, also not with computer use). Lukas does the in-game steps.
-- Don't copy code under GPL/AGPL or with an unclear licence. MIT data is fine when credited in `THIRD_PARTY_NOTICES.md` and in `ATTRIBUTION` (`packages/data/src/index.ts`).
+- Don't copy code under GPL/AGPL or with an unclear licence. LGPL libraries shipped unmodified as separate, replaceable files are OK (Lukas, 14 Dec 2026; libuiohook via uiohook-napi). MIT data is fine when credited in `THIRD_PARTY_NOTICES.md` and in `ATTRIBUTION` (`packages/data/src/index.ts`).
 - Never present the app as official: keep "Not affiliated with or endorsed by Grinding Gear Games" in the main window footer and in Settings > About. The overlay card has no "fan-made" tag.
 - Licence: AGPL-3.0-or-later.
 - `signAndEditExecutable` stays `false` unless Lukas says otherwise.
