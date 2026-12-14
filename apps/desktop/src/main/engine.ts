@@ -2,6 +2,7 @@
 import {
   DEFAULT_THRESHOLDS,
   describeBuild,
+  gearDoll,
   isPobCode,
   itemVerdict,
   maxrollStageBuild,
@@ -34,7 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   league: "Conquerors of Wraeclast",
   clientTxtPath: "",
   hotkey: "CommandOrControl+Shift+S",
-  alwaysOnTop: true,
+  alwaysOnTop: false,
   offline: false,
   clipboardWatch: true,
   stageOverride: null,
@@ -87,7 +88,8 @@ export class Engine {
   private character?: Build;
   private pendingCode?: string;
   private pendingSummary?: string;
-  private verdict?: ViewState["verdict"];
+  /** Newest first, at most 4. */
+  private verdicts: NonNullable<ViewState["verdict"]>[] = [];
   private hint?: string;
   private log: LogSummary = { levels: {}, bonuses: {}, fullHistory: {}, highestAct: 0 };
   private logInfo: ViewState["log"] = { found: false };
@@ -193,6 +195,7 @@ export class Engine {
     const level = Math.max(this.character?.level ?? 1, live ?? 0);
     const stage = pickStage(this.p.guide, level, s.stageOverride);
     let ranking: ViewState["ranking"];
+    let doll: ViewState["doll"];
     const stageBuild = stage ? this.stageBuild(stage, level) : undefined;
     if (this.character && stage && stageBuild) {
       const name = this.log.activeChar;
@@ -201,7 +204,7 @@ export class Engine {
         const exp = expectedCampaignBonuses(this.log.highestAct);
         if (exp) campaign = { received: this.log.bonuses[name]?.length ?? 0, ...exp };
       }
-      const r = rank({
+      const ctx = {
         character: this.character,
         stage,
         stageBuild,
@@ -213,8 +216,11 @@ export class Engine {
         thresholds: s.thresholds,
         league: s.league,
         campaign,
-      });
+        maxPerPanel: 50,
+      };
+      const r = rank(ctx);
       ranking = { activities: r.activities, gear: r.gear };
+      doll = gearDoll(ctx, r.gaps, r.gear);
     }
     const nPrices = Object.keys(this.prices.uniques).length + Object.keys(this.prices.currency).length;
     return {
@@ -230,8 +236,10 @@ export class Engine {
       stage: stage ? { id: stage.id, label: stage.label, auto: !s.stageOverride || s.stageOverride !== stage.id } : undefined,
       character: this.character ? { summary: describeBuild(this.character), codeLevel: this.character.level, liveLevel: live } : undefined,
       ranking,
+      doll,
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
-      verdict: this.verdict,
+      verdict: this.verdicts[0],
+      recentVerdicts: this.verdicts,
       hint: this.hint,
       log: this.logInfo,
       prices: {
@@ -284,7 +292,7 @@ export class Engine {
         thresholds: this.p.settings.thresholds,
         baseClass: baseClass(item.baseType),
       });
-      this.verdict = { ...v, itemName: item.name ?? item.baseType, at: Date.now() };
+      this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
     } catch (e) {
       this.errors.push(`Could not read the copied item: ${(e as Error).message}`);
     }
@@ -401,7 +409,7 @@ export class Engine {
         this.checkItem(cmd.text);
         return;
       case "verdict:dismiss":
-        this.verdict = undefined;
+        this.verdicts = [];
         break;
       case "hint:dismiss":
         this.hint = undefined;

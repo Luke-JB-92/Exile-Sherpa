@@ -18,6 +18,18 @@ function makeEngine(p: Persisted = emptyPersisted()) {
 }
 
 describe("desktop engine", () => {
+  it("demo PoB guide -> gear doll and verdict history", () => {
+    const { e } = makeEngine();
+    [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
+    e.useCode(demo("character.txt"), "character");
+    e.checkItem(demo("ring-upgrade.txt"));
+    const v = e.view();
+    const ring2 = v.doll?.find((d) => d.slot === "Ring 2");
+    expect(ring2).toMatchObject({ state: "survival", short: "cold res, life" });
+    expect(ring2?.bars[0]).toEqual({ label: "Cold res (total)", vals: "61 / 75%", pct: 81 });
+    expect(v.doll?.find((d) => d.slot === "Belt")).toMatchObject({ state: "mods", short: "Headhunter" });
+    expect(v.recentVerdicts.map((x) => x.verdict)).toEqual(["Equip"]);
+  });
   it("clipboard PoB code -> choice -> guide stage / character -> ranked panels", () => {
     const { e, saved } = makeEngine();
     expect(e.onClipboard(demo("guide-stage-1.txt"))).toBe("pob");

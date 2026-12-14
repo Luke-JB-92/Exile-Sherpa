@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  gearDoll,
   makeMod,
   maxrollStageBuild,
   maxrollStageLevel,
@@ -107,6 +108,27 @@ describe("Maxroll .build importer", () => {
     expect(hel.title).not.toMatch(/total Resistance/);
     expect(hel.url).toContain("trade2");
     expect(r.gear.find((g) => g.slot === "Weapon 1")?.how).toContain("Buy Tyranny's Grip");
+
+    // Gear doll: 9 tiles, helmet shows the stat priorities as checks.
+    character.items.Amulet = { ...helmet, baseType: "Amber Amulet", mods: [makeMod("+1 to Level of all Projectile Skills", "explicit")] };
+    const ctx2 = { character, stage: st, stageBuild: b, tree: treeInfo, tradeStats, league: "Standard", maxPerPanel: 20 };
+    const r2 = rank(ctx2);
+    const doll = gearDoll(ctx2, r2.gaps, r2.gear);
+    expect(doll.map((d) => d.slot)).toEqual(["Helmet", "Amulet", "Weapon 1", "Body Armour", "Ring 1", "Ring 2", "Gloves", "Belt", "Boots"]);
+    const h = doll[0];
+    expect(h.state).toBe("mods");
+    expect(h.target).toBe("Kamasan Tiara (Int Base)");
+    expect(h.checks.slice(0, 3)).toEqual([
+      { text: "1 to Level of all Minion Skills", met: true },
+      { text: "+#% total Resistance", met: true },
+      { text: "#% increased Energy Shield", met: false },
+    ]);
+    expect(h.checks.at(-1)).toEqual({ text: "# to Intelligence", met: false, optional: true });
+    expect(h.buy?.label).toBe("Trade search");
+    expect(h.craft).toBe("or craft on your Kamasan Tiara");
+    expect(doll[1]).toMatchObject({ state: "mods", short: "skill levels" }); // projectile levels are not minion levels
+    expect(doll[2]).toMatchObject({ state: "mods", short: "Tyranny's Grip", item: "Empty" });
+    expect(doll[2].buy?.label).toBe("Buy Tyranny's Grip");
   });
 
   it("engine: imports the files, re-import of one file keeps the guide", () => {

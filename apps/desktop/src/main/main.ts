@@ -173,12 +173,13 @@ function loadDemo() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 460,
-    height: 720,
-    minWidth: 360,
-    minHeight: 420,
+    width: 1040,
+    height: 860,
+    minWidth: 720,
+    minHeight: 600,
     title: "Exile Sherpa",
     backgroundColor: "#14161a",
+    useContentSize: true,
     alwaysOnTop: engine.p.settings.alwaysOnTop,
     autoHideMenuBar: true,
     // Window and taskbar icon. The .exe file icon itself stays Electron's default (no executable editing).

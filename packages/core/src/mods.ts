@@ -159,6 +159,8 @@ export function sameStat(a: Mod, b: Mod): boolean {
   if (a.template === b.template) return true;
   const [pseudo, other] = a.kind === "pseudo" ? [a, b] : b.kind === "pseudo" ? [b, a] : [];
   if (pseudo && other) return Object.keys(modContributions(other)).some((k) => PSEUDO_STATS[pseudo.template]?.includes(k as StatKey));
+  // "+1 to Level of all Projectile Skills" is not "+1 to Level of all Minion Skills".
+  if (/Level of all .*Skills/.test(a.template) && /Level of all .*Skills/.test(b.template)) return false;
   const ca = Object.keys(modContributions(a));
   const cb = Object.keys(modContributions(b));
   return ca.length > 0 && ca.length === cb.length && ca.every((k) => cb.includes(k));

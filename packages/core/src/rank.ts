@@ -108,8 +108,15 @@ function relevantMods(item: Item | undefined): Mod[] {
   return (item?.mods ?? []).filter((m) => m.kind !== "enchant" && m.kind !== "rune");
 }
 
-function findStatMod(item: Item | undefined, target: Mod): Mod | undefined {
+export function findStatMod(item: Item | undefined, target: Mod): Mod | undefined {
   return relevantMods(item).find((m) => sameStat(m, target));
+}
+
+/** Does the item have the target's stat, at 60% or more of the target's value when it has one? */
+export function meetsTarget(item: Item | undefined, target: Mod): boolean {
+  const have = findStatMod(item, target);
+  const want = target.values[0] ?? 0;
+  return !!have && (!(want > 0) || (have.values[0] ?? 0) >= 0.6 * want);
 }
 
 function fmt(n: number): string {
@@ -285,9 +292,7 @@ export function detectGaps(ctx: RankContext): Gap[] {
     const missing: Mod[] = [];
     for (const m of relevantMods(target)) {
       if (!Object.keys(modContributions(m)).length && m.kind === "implicit") continue;
-      const have = findStatMod(mine, m);
-      if (!have) missing.push(m);
-      else if ((m.values[0] ?? 0) > 0 && (have.values[0] ?? 0) < 0.6 * (m.values[0] ?? 0)) missing.push(m);
+      if (!meetsTarget(mine, m)) missing.push(m);
     }
     if (!missing.length) continue;
     const weight = missing.reduce((s, m) => s + modWeight(m), 0);

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { Recommendation } from "@exile-sherpa/core";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 import logoUrl from "../../branding/logo.svg";
 
@@ -31,8 +30,13 @@ export function App() {
     >
       <header className="top">
         <span className="brand">
-          <img className="logo" src={logoUrl} alt="" width={22} height={22} />
+          <img className="logo" src={logoUrl} alt="" width={28} height={28} />
           Exile Sherpa
+        </span>
+        <span className="who">
+          {state.character
+            ? `${state.character.summary.replace(/ \((.*)\)$/, " · $1")}${state.character.liveLevel ? ` · live level ${state.character.liveLevel}` : ""}`
+            : "No character yet"}
         </span>
         <nav>
           {(["coach", "guide", "settings"] as Tab[]).map((t) => (
@@ -42,7 +46,7 @@ export function App() {
           ))}
         </nav>
       </header>
-      <main>
+      <main className={tab === "coach" ? "main-coach" : "main-page"}>
         {state.pendingPob && <PobPrompt summary={state.pendingPob.summary} />}
         {state.errors.length > 0 && (
           <div className="banner error">
@@ -55,7 +59,13 @@ export function App() {
         {tab === "guide" && <GuideTab s={state} />}
         {tab === "settings" && <SettingsTab s={state} />}
       </main>
-      <footer className="notice">Fan-made, read-only tool. Not affiliated with or endorsed by Grinding Gear Games.</footer>
+      <footer className="notice">
+        <span>Fan-made, read-only tool. Not affiliated with or endorsed by Grinding Gear Games.</span>
+        <span className="status-line">
+          Prices: {priceLabel(state)} · Client.txt: {state.log.found ? `watching${state.log.activeChar ? ` (${state.log.activeChar})` : ""}` : "not found"}
+          {state.hotkeyError && <span className="warn"> · {state.hotkeyError}</span>}
+        </span>
+      </footer>
     </div>
   );
 }
@@ -80,10 +90,33 @@ function PobPrompt({ summary }: { summary: string }) {
   );
 }
 
+const SLOT_NAME: Record<string, string> = { "Weapon 1": "Weapon", "Body Armour": "Body" };
+const STATE_TEXT = { survival: "survival gap", mods: "guide mods missing", ok: "on target" } as const;
+const TIER_TAG: Record<number, [string, string]> = {
+  1: ["SURVIVAL", "red"],
+  2: ["PERMANENT", "orange"],
+  3: ["CORE BUILD", "blue"],
+  4: ["GEAR", "green"],
+  5: ["NEXT STAGE", "gold"],
+};
+const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"] };
+type V = ViewState["recentVerdicts"][number];
+
 function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
-  const lvl = s.character ? (s.character.liveLevel ? `${s.character.liveLevel} (code: ${s.character.codeLevel})` : String(s.character.codeLevel)) : "–";
+  const doll = s.doll;
+  const firstGap = doll?.find((d) => d.state !== "ok")?.slot ?? "Helmet";
+  const [slot, setSlot] = useState<string>();
+  const [picked, setPicked] = useState(0);
+  const newest = s.recentVerdicts[0];
+  useEffect(() => {
+    // A newly copied item: show it and select its slot on the doll.
+    setPicked(0);
+    if (newest?.slot && doll?.some((d) => d.slot === newest.slot)) setSlot(newest.slot);
+  }, [newest?.at]);
+  const cur = doll?.find((d) => d.slot === (slot ?? firstGap));
+  const ready = !!(s.character && s.guide.stages.length && doll && cur);
   return (
-    <>
+    <div className="coach">
       {s.hint && (
         <div className="banner hint">
           <span>{s.hint}</span>
@@ -92,53 +125,203 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
           </button>
         </div>
       )}
-      {s.verdict && <VerdictCard v={s.verdict} />}
-      <div className="status">
-        <div>
-          <span className="muted">Character</span> {s.character ? s.character.summary : "none yet"}
-          {s.character && <span className="muted"> · level {lvl}</span>}
+      {s.guide.stages.length > 0 && <StagePath s={s} />}
+      {ready ? (
+        <div className="board">
+          <section className="card">
+            <h2>Your gear vs the guide</h2>
+            <div className="doll">
+              {doll!.map((d) => (
+                <button key={d.slot} className={`tile st-${d.state}${d.slot === cur!.slot ? " on" : ""}`} aria-pressed={d.slot === cur!.slot} onClick={() => setSlot(d.slot)}>
+                  <span className="tile-name">{SLOT_NAME[d.slot] ?? d.slot}</span>
+                  <span className="tile-state">{d.short}</span>
+                </button>
+              ))}
+            </div>
+            <div className="legend">
+              <span><i className="sw red" /> survival gap</span>
+              <span><i className="sw green" /> guide mods missing</span>
+              <span><i className="sw grey" /> on target</span>
+            </div>
+          </section>
+          <section className="right">
+            <SlotDetail d={cur!} />
+            <section className="card todo">
+              <h2>Before the next stage, do</h2>
+              <div className="todo-grid">
+                {(s.ranking?.activities ?? []).slice(0, 3).map((a, i) => {
+                  const [tag, tone] = TIER_TAG[a.tier];
+                  return (
+                    <div key={i} className="todo-card">
+                      <div className={`tag ${tone}`}>{tag}</div>
+                      {a.title}
+                    </div>
+                  );
+                })}
+                {!s.ranking?.activities.length && <div className="muted">Nothing left to do for this stage.</div>}
+              </div>
+            </section>
+          </section>
         </div>
-        <div className="row">
-          <span className="muted">Stage</span>
-          <select
-            value={s.settings.stageOverride ?? ""}
-            onChange={(e) => send({ type: "settings:update", settings: { stageOverride: e.target.value || null } })}
-          >
-            <option value="">Auto by level{s.stage && !s.settings.stageOverride ? `: ${s.stage.label}` : ""}</option>
-            {s.guide.stages.map((st) => (
-              <option key={st.id} value={st.id}>
-                {st.label} (lvl {st.level})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      {!s.character || !s.guide.stages.length ? (
+      ) : (
         <div className="empty">
           <p>To get started:</p>
           <ol>
             <li>
-              Export each stage of your guide from Maxroll's build planner as a <code>.build</code> file and drop them all here (or use the <a onClick={goGuide}>Guide</a> page).
-              A Path of Building code per stage works too: copy it and choose "Add as guide stage".
+              Export each stage of your guide from Maxroll's build planner as a <code>.build</code> file and drop them all on this window (or use the{" "}
+              <a onClick={goGuide}>Guide</a> page). A Path of Building code per stage works too: copy it and choose "Add as guide stage".
             </li>
             <li>Import your own character in Path of Building, copy its code and choose "Use as character".</li>
           </ol>
-          <p className="muted">
-            Exile Sherpa watches the clipboard for codes. You can also paste them on the <a onClick={goGuide}>Guide</a> page.
-          </p>
+          <p className="muted">Exile Sherpa watches the clipboard for codes and for items you copy in game with Ctrl+C.</p>
           <button onClick={() => send({ type: "demo:load" })}>Load demo data</button>
         </div>
-      ) : (
-        <>
-          <Panel title="Next best activity" items={s.ranking?.activities ?? []} empty="Nothing to do for this stage." />
-          <Panel title="Next best gear slot" items={s.ranking?.gear ?? []} empty="Gear matches the guide stage." />
-        </>
       )}
-      <div className="footline muted">
-        Prices: {priceLabel(s)} · Client.txt: {s.log.found ? `watching${s.log.activeChar ? ` (${s.log.activeChar})` : ""}` : "not found"}
-        {s.hotkeyError && <div className="warn">{s.hotkeyError}</div>}
+      <Inventory
+        verdicts={s.recentVerdicts}
+        picked={Math.min(picked, Math.max(0, s.recentVerdicts.length - 1))}
+        pick={(i) => {
+          setPicked(i);
+          const v = s.recentVerdicts[i];
+          if (v?.slot && doll?.some((d) => d.slot === v.slot)) setSlot(v.slot);
+        }}
+      />
+    </div>
+  );
+}
+
+function StagePath({ s }: { s: ViewState }) {
+  const stages = s.guide.stages;
+  const cur = stages.findIndex((st) => st.id === s.stage?.id);
+  const lvl = s.character ? (s.character.liveLevel ?? s.character.codeLevel) : undefined;
+  const pinned = !!s.settings.stageOverride;
+  return (
+    <div className="path">
+      {stages.map((st, i) => {
+        const done = i < cur;
+        const here = i === cur;
+        const until = st.source === "maxroll" ? stages[i + 1]?.level : st.level;
+        const sub = here && lvl !== undefined ? `You: Lv ${lvl}${until && until > lvl ? ` of ${until}` : ""}` : done ? `Lv ${st.level} · done` : `Lv ${st.level}`;
+        return (
+          <div key={st.id} className="path-step">
+            <button
+              className={`dot${done ? " done" : here ? " here" : ""}`}
+              title={here ? "Current stage" : "Use this stage"}
+              onClick={() => !here && send({ type: "settings:update", settings: { stageOverride: st.id } })}
+            >
+              {done ? "✓" : i + 1}
+            </button>
+            <div className="path-label">{st.label}</div>
+            <div className="path-sub">
+              {sub}
+              {here && pinned && (
+                <>
+                  {" · "}
+                  <a onClick={() => send({ type: "settings:update", settings: { stageOverride: null } })}>auto</a>
+                </>
+              )}
+            </div>
+            {i < stages.length - 1 && <div className={`path-line${done ? " done" : ""}`} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SlotDetail({ d }: { d: NonNullable<ViewState["doll"]>[number] }) {
+  return (
+    <section className="card detail">
+      <div className="detail-head">
+        <span className="detail-name">{SLOT_NAME[d.slot] ?? d.slot}</span>
+        <span className={`detail-state st-${d.state}`}>{STATE_TEXT[d.state]}</span>
       </div>
-    </>
+      <div className="muted">
+        {d.item}
+        {d.target ? ` · guide: ${d.target}` : " · no guide target for this slot"}
+      </div>
+      <div className="detail-body">
+        {d.bars.map((b, i) => (
+          <div key={i} className="bar">
+            <div className="bar-head">
+              <span>{b.label}</span>
+              <span className="muted">{b.vals}</span>
+            </div>
+            <div className="bar-track">
+              <div className={`bar-fill st-${d.state}`} style={{ width: `${Math.max(2, b.pct)}%` }} />
+            </div>
+          </div>
+        ))}
+        {d.checks.length > 0 && (
+          <ul className="checks">
+            {d.checks.map((c, i) => (
+              <li key={i} className={`${c.met ? "met" : "miss"}${c.optional ? " opt" : ""}`}>
+                <span className="mark">{c.met ? "✓" : c.optional ? "·" : "✗"}</span>
+                {c.text}
+                {c.optional && <span className="muted"> (optional)</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {d.notes && <div className="notes">{d.notes}</div>}
+        {d.state === "ok" && !d.bars.length && !d.checks.length && <div className="muted">Matches the guide target for this stage.</div>}
+      </div>
+      {(d.buy || d.craft) && (
+        <div className="row">
+          {d.buy && (
+            <button className="primary big" onClick={() => send({ type: "open:url", url: d.buy!.url })}>
+              {d.buy.label} ↗
+            </button>
+          )}
+          {d.craft && <span className="muted">{d.craft}</span>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Inventory({ verdicts, picked, pick }: { verdicts: V[]; picked: number; pick: (i: number) => void }) {
+  const v = verdicts[picked];
+  const [kind, tone] = v ? KIND[v.verdict] : ["", ""];
+  return (
+    <div className="inventory">
+      <div className="inv-left">
+        <h2>From your inventory</h2>
+        <div className="muted small-text">Ctrl+C an item in game.</div>
+        <div className="chips">
+          {verdicts.map((x, i) => (
+            <button key={x.at} className={`chip${i === picked ? " on" : ""}`} aria-pressed={i === picked} onClick={() => pick(i)} title={x.itemName}>
+              <i className={`sw ${KIND[x.verdict][1]}`} /> {x.itemName}
+            </button>
+          ))}
+        </div>
+      </div>
+      {v ? (
+        <div className={`verdict-card ${tone}`}>
+          <span className={`kind ${tone}`}>{kind}</span>
+          <div className="verdict-body">
+            <div className="verdict-title">
+              {v.itemName}
+              {v.verdict === "Equip" && v.slot ? ` → ${v.slot}` : ""}
+            </div>
+            {v.verdict !== "Equip" && <div className="muted small-text">{v.headline}</div>}
+            {v.reasons.map((r, i) => (
+              <div key={i} className={r.startsWith("+") ? "plus" : r.startsWith("-") ? "minus" : ""}>
+                {r.replace(/^- /, "− ")}
+              </div>
+            ))}
+          </div>
+          <div className="verdict-side">
+            <button className="ghost" title="Clear" onClick={() => send({ type: "verdict:dismiss" })}>
+              ✕
+            </button>
+            <span className="muted small-text">{v.slot ? `Compared with your ${v.slot}` : "No gear slot"}</span>
+          </div>
+        </div>
+      ) : (
+        <div className="verdict-card empty-card muted">Copy an item in game with Ctrl+C: its verdict (equip, sell, craft or salvage) shows here.</div>
+      )}
+    </div>
   );
 }
 
@@ -148,66 +331,6 @@ function priceLabel(s: ViewState): string {
   if (p.status === "none") return "none yet";
   const age = p.fetchedAt ? Math.round((Date.now() - p.fetchedAt) / 60000) : undefined;
   return `${p.count} from poe.ninja${age !== undefined ? `, ${age} min old` : ""}${p.status === "stale" ? " (stale)" : ""}`;
-}
-
-const TIER_LABEL = ["", "Survival", "Permanent", "Core build", "Gear target", "Next stage"];
-
-function Panel({ title, items, empty }: { title: string; items: Recommendation[]; empty: string }) {
-  return (
-    <section className="panel">
-      <h2>{title}</h2>
-      {items.length === 0 ? (
-        <div className="muted">{empty}</div>
-      ) : (
-        <ol>
-          {items.map((r, i) => (
-            <li key={i} className={`tier${r.tier}`}>
-              <div className="rec-title">
-                <span className="tier-badge" title={`Tier ${r.tier}`}>
-                  {TIER_LABEL[r.tier]}
-                </span>
-                {r.title}
-              </div>
-              {r.how && (
-                <div className="how">
-                  How: {r.how}
-                  {r.url && (
-                    <>
-                      {" "}
-                      <a onClick={() => send({ type: "open:url", url: r.url! })}>open trade search ↗</a>
-                    </>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
-}
-
-function VerdictCard({ v }: { v: NonNullable<ViewState["verdict"]> }) {
-  const cls = v.verdict === "Equip" ? "equip" : v.verdict === "Sell" ? "sell" : v.verdict === "Craft base" ? "craft" : "salvage";
-  return (
-    <section className={`verdict ${cls}`}>
-      <div className="verdict-head">
-        <span className="verdict-kind">{v.verdict}</span>
-        <span className="verdict-item">{v.itemName}</span>
-        <button className="ghost" onClick={() => send({ type: "verdict:dismiss" })}>
-          ✕
-        </button>
-      </div>
-      <div className="verdict-headline">{v.headline}</div>
-      <ul>
-        {v.reasons.map((r, i) => (
-          <li key={i} className={r.startsWith("+") ? "plus" : r.startsWith("-") ? "minus" : ""}>
-            {r}
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
 }
 
 function GuideTab({ s }: { s: ViewState }) {

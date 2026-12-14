@@ -1,5 +1,5 @@
 // Types shared by main, preload and renderer. Type-only: no runtime imports.
-import type { Recommendation, Thresholds, Verdict } from "@exile-sherpa/core";
+import type { DollSlot, Recommendation, Thresholds, Verdict } from "@exile-sherpa/core";
 
 export interface Settings {
   league: string;
@@ -28,9 +28,14 @@ export interface ViewState {
   guide: { name: string; stages: StageView[] };
   stage?: { id: string; label: string; auto: boolean };
   character?: { summary: string; codeLevel: number; liveLevel?: number };
+  /** Ranked lists, best first (the main window shows the top 3). */
   ranking?: { activities: Recommendation[]; gear: Recommendation[] };
+  /** The 3x3 gear doll, when a character and a guide stage are loaded. */
+  doll?: DollSlot[];
   pendingPob?: { summary: string };
   verdict?: Verdict & { itemName: string; at: number };
+  /** Last copied items' verdicts, newest first (max 4). */
+  recentVerdicts: (Verdict & { itemName: string; at: number })[];
   hint?: string;
   log: { path?: string; found: boolean; activeChar?: string; lastZone?: string };
   prices: { status: "ok" | "stale" | "offline" | "none"; fetchedAt?: number; count: number };
