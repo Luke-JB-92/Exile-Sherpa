@@ -14,11 +14,31 @@ body { font: 11px/1.35 Inter, "Segoe UI", system-ui, sans-serif; color: #ece7da;
 .row { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .label { font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; color: #c9b88f; }
 .text { font-size: 11.5px; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.text.green { color: #7ccf80; }
-.text.yellow { color: #e2be55; }
-.text.blue { color: #6fb3dc; }
-.text.salvage { color: #a7a9ae; }
+.green { color: #7ccf80; }
+.yellow { color: #e2be55; }
+.blue { color: #6fb3dc; }
+.salvage { color: #a7a9ae; }
 .more { font-size: 10px; color: #8a8d94; }
-.text.gold { color: #e0b866; }
+.gold { color: #e0b866; }
 .gc { flex: none; white-space: nowrap; color: #0c0f10; background: #e0b866; border-radius: 8px; padding: 1px 6px; font-weight: 700; font-size: 10px; }
 .keys { font-size: 9.5px; color: #7d8088; border-top: 1px solid #2c313b; padding-top: 7px; }
+
+/* Docked layout: a strip in the free space between the flask panel and the skill bar, above the XP bar.
+   The window is taller than the strip; the strip sits at its bottom and grows upward. */
+.dockwrap { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.dock { background: rgba(14, 16, 19, 0.9); border: 1px solid #4a3d24; border-radius: 6px; font-size: 12px; min-width: 0; }
+.dock.dragging { border-color: #e0b866; }
+.dock img { flex: none; display: block; }
+.dline { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 2px; white-space: nowrap; min-width: 0; }
+.dlast { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+.dhead { display: flex; align-items: center; gap: 8px; height: 24px; padding: 0 4px 0 2px; border-bottom: 1px solid #2c313b; color: #9a9ca3; font-size: 11px; white-space: nowrap; min-width: 0; }
+.dhead .brand { font-family: Marcellus, Georgia, serif; color: #e0b866; font-size: 12px; }
+.dkeys { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #7d8088; font-size: 10px; }
+.fold { flex: none; background: none; border: 0; color: #9a9ca3; font: inherit; cursor: pointer; padding: 0 6px; }
+.dgc { padding: 4px 10px; color: #e0b866; border-bottom: 1px solid #2c313b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dgc.muted { color: #ece7da; border-bottom: 0; }
+.dcols { display: grid; }
+.dcol { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 7px; border-right: 1px solid #2c313b; min-width: 0; }
+.dcol:last-child { border-right: 0; }
+.dt, .dsub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dsub { color: #9a9ca3; font-size: 11px; }

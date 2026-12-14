@@ -21,43 +21,113 @@ function Overlay() {
   }, []);
   if (!s) return null;
   const t = overlayText(s);
-  const hover = (over: boolean) => !drag.current && void send({ type: "overlay:hover", over });
+  const o = s.settings.overlay;
+  // Only the grip and the text buttons take the mouse; everything else passes through to the game.
+  const hot = {
+    onPointerEnter: () => !drag.current && void send({ type: "overlay:hover", over: true }),
+    onPointerLeave: () => !drag.current && void send({ type: "overlay:hover", over: false }),
+  };
+  const toggleCard = () => send({ type: "settings:update", settings: { overlay: { ...o, card: !o.card } } });
+  const grip = (
+    <span
+      className="grip"
+      title="Drag to move"
+      {...hot}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.current = { sx: e.screenX, sy: e.screenY, wx: window.screenX, wy: window.screenY };
+        setDragging(true);
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (d) void send({ type: "overlay:move", x: d.wx + e.screenX - d.sx, y: d.wy + e.screenY - d.sy });
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+        setDragging(false);
+        void send({ type: "overlay:moved" });
+      }}
+    >
+      ⋮⋮
+    </span>
+  );
+  const logo = <img src={logoUrl} alt="" width={16} height={16} />;
+  const badges = (
+    <>
+      {s.gearCheck.active && <span className="gc">GEAR CHECK</span>}
+      {t.gaps && <span className="gaps">{t.gaps}</span>}
+    </>
+  );
+  const gearRow = t.rows.find((r) => r.label === "GEAR CHECK");
+
+  if (o.dock)
+    return (
+      <div className="dockwrap">
+        <div className={`dock${dragging ? " dragging" : ""}`}>
+          {o.card ? (
+            <>
+              <div className="dhead">
+                {grip}
+                {logo}
+                <span className="brand">Exile Sherpa</span>
+                {t.who && <span className="who">{t.who}</span>}
+                {badges}
+                <span className="dkeys">{t.keys}</span>
+                <button className="fold" title="Show one line only" {...hot} onClick={toggleCard}>
+                  ▾
+                </button>
+              </div>
+              {gearRow && (
+                <div className="dgc">
+                  {gearRow.text} · {gearRow.more}
+                </div>
+              )}
+              {t.cols.length > 0 ? (
+                <div className="dcols" style={{ gridTemplateColumns: `repeat(${t.cols.length}, minmax(0, 1fr))` }}>
+                  {t.cols.map((c) => (
+                    <div key={c.label} className="dcol">
+                      <span className="label">{c.label}</span>
+                      <span className={`dt ${c.tone ?? ""}`} title={c.text}>
+                        {c.text}
+                      </span>
+                      {c.sub && (
+                        <span className="dsub" title={c.sub}>
+                          {c.sub}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="dgc muted">{t.next}</div>
+              )}
+            </>
+          ) : (
+            <div className="dline">
+              {grip}
+              {logo}
+              {badges}
+              <button className="next" title="Show more" {...hot} onClick={toggleCard}>
+                {t.next}
+              </button>
+              {t.last && <span className={`dlast ${t.last.tone}`}>Last: {t.last.text}</span>}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+
   return (
-    // Only the pill and the card take the mouse; everything else passes through to the game.
-    <div className="ov" onPointerEnter={() => hover(true)} onPointerLeave={() => hover(false)}>
+    <div className="ov">
       <div className={`pill${dragging ? " dragging" : ""}`} title={t.next}>
-        <span
-          className="grip"
-          title="Drag to move"
-          onPointerDown={(e) => {
-            e.currentTarget.setPointerCapture(e.pointerId);
-            drag.current = { sx: e.screenX, sy: e.screenY, wx: window.screenX, wy: window.screenY };
-            setDragging(true);
-          }}
-          onPointerMove={(e) => {
-            const d = drag.current;
-            if (d) void send({ type: "overlay:move", x: d.wx + e.screenX - d.sx, y: d.wy + e.screenY - d.sy });
-          }}
-          onPointerUp={() => {
-            drag.current = null;
-            setDragging(false);
-            void send({ type: "overlay:moved" });
-          }}
-        >
-          ⋮⋮
-        </span>
-        <img src={logoUrl} alt="" width={16} height={16} />
-        {s.gearCheck.active && <span className="gc">GEAR CHECK</span>}
-        {t.gaps && <span className="gaps">{t.gaps}</span>}
-        <button
-          className="next"
-          title={s.settings.overlay.card ? "Hide the card" : "Show the card"}
-          onClick={() => send({ type: "settings:update", settings: { overlay: { ...s.settings.overlay, card: !s.settings.overlay.card } } })}
-        >
+        {grip}
+        {logo}
+        {badges}
+        <button className="next" title={o.card ? "Hide the card" : "Show the card"} {...hot} onClick={toggleCard}>
           {t.next}
         </button>
       </div>
-      {s.settings.overlay.card && (t.rows.length > 0 || s.gearCheck.active) && (
+      {o.card && (t.rows.length > 0 || s.gearCheck.active) && (
         <div className="card">
           <div className="card-head">
             <img src={logoUrl} alt="" width={14} height={14} />

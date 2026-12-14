@@ -145,6 +145,7 @@ function watchPob() {
 }
 
 // ---- Overlay add-on: a small, click-through, always-on-top window that only shows text from the app.
+import { dockBounds } from "./dock";
 const OVERLAY_W = 300;
 const OVERLAY_H = 600; // fixed: the card is clamped inside, so it never grows down over the game
 const overlayScale = () => engine.p.settings.overlay.scale / 100;
@@ -155,24 +156,28 @@ function overlayDisplay(): Display {
   return screen.getAllDisplays().find((d) => String(d.id) === id) ?? screen.getPrimaryDisplay();
 }
 
-function overlayPosition(): { x: number; y: number } {
+/** Saved positions are kept apart for the dock and the pill: they are different shapes. */
+const positionKey = (id: string | number) => (engine.p.settings.overlay.dock ? `dock:${id}` : String(id));
+
+function overlayBounds() {
   const d = overlayDisplay();
+  const saved = engine.p.settings.overlay.positions[positionKey(d.id)];
+  if (engine.p.settings.overlay.dock) return dockBounds(d.bounds, saved);
   const wa = d.workArea;
-  const saved = engine.p.settings.overlay.positions[String(d.id)];
   // Default: top edge, a quarter in from the left (clear of the boss bar and the minimap).
-  const { width } = overlaySize();
+  const { width, height } = overlaySize();
   const p = saved ?? { x: wa.x + Math.round(wa.width / 4 - width / 2), y: wa.y + 8 };
   return {
+    width,
+    height,
     x: Math.min(Math.max(p.x, wa.x), wa.x + wa.width - width),
     y: Math.min(Math.max(p.y, wa.y), wa.y + wa.height - 40),
   };
 }
 
 function createOverlay() {
-  const p = overlayPosition();
   overlay = new BrowserWindow({
-    ...p,
-    ...overlaySize(),
+    ...overlayBounds(),
     frame: false,
     transparent: true,
     backgroundColor: "#00000000",
@@ -205,8 +210,7 @@ function createOverlay() {
 
 function applyOverlayScale() {
   if (!overlay) return;
-  const b = overlay.getBounds();
-  overlay.setBounds({ x: b.x, y: b.y, ...overlaySize() });
+  overlay.setBounds(overlayBounds());
   overlay.webContents.setZoomFactor(overlayScale());
 }
 
@@ -221,7 +225,7 @@ function saveOverlayPosition() {
   const b = overlay.getBounds();
   const id = String(screen.getDisplayMatching(b).id);
   const o = engine.p.settings.overlay;
-  engine.command({ type: "settings:update", settings: { overlay: { ...o, display: id, positions: { ...o.positions, [id]: { x: b.x, y: b.y } } } } });
+  engine.command({ type: "settings:update", settings: { overlay: { ...o, display: id, positions: { ...o.positions, [positionKey(id)]: { x: b.x, y: b.y } } } } });
 }
 
 function startLogTail() {
@@ -373,11 +377,9 @@ async function handleCommand(cmd: SherpaCommand) {
       break;
     case "overlay:reset": {
       const o = engine.p.settings.overlay;
-      const id = String(overlayDisplay().id);
-      const { [id]: _drop, ...rest } = o.positions;
+      const { [positionKey(overlayDisplay().id)]: _drop, ...rest } = o.positions;
       engine.command({ type: "settings:update", settings: { overlay: { ...o, positions: rest } } });
-      const p = overlayPosition();
-      overlay?.setPosition(p.x, p.y);
+      overlay?.setBounds(overlayBounds());
       break;
     }
     case "logpath:browse": {
@@ -391,7 +393,7 @@ async function handleCommand(cmd: SherpaCommand) {
   const after = engine.p.settings;
   if (after.hotkey !== before.hotkey || after.cardHotkey !== before.cardHotkey || after.gearHotkey !== before.gearHotkey) registerHotkeys();
   if (after.pobBuildFile !== before.pobBuildFile) watchPob();
-  if (after.overlay.scale !== before.overlay.scale) applyOverlayScale();
+  if (after.overlay.scale !== before.overlay.scale || after.overlay.dock !== before.overlay.dock) applyOverlayScale();
   if (after.alwaysOnTop !== before.alwaysOnTop) applyWindowSettings();
   if (after.overlay.enabled !== before.overlay.enabled) syncOverlay();
   if (after.clientTxtPath !== before.clientTxtPath) startLogTail();

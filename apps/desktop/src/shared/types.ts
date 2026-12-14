@@ -31,6 +31,8 @@ export interface OverlaySettings {
   display?: string;
   /** Size in percent (75-200). */
   scale: number;
+  /** Wide strip at the bottom centre, between PoE2's flask panel and skill bar, instead of the pill. */
+  dock: boolean;
 }
 
 export interface StageView {

@@ -695,8 +695,12 @@ function SettingsTab({ s }: { s: ViewState }) {
           {st.hotkey.replace("CommandOrControl", "Ctrl")})
         </label>
         <label className="check">
-          <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Show the card under the pill
-          (or click the pill)
+          <input type="checkbox" checked={st.overlay.dock} onChange={(e) => set({ overlay: { ...st.overlay, dock: e.target.checked } })} /> Dock at the bottom centre,
+          between the flasks and the skill bar (off: small pill at the top)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Show more: three columns in the
+          dock, or the card under the pill (or click the overlay text)
         </label>
         <label className="field inline">
           <span className="grow">Overlay size: {st.overlay.scale}%</span>

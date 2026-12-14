@@ -8,6 +8,10 @@ export interface OverlayText {
   rows: { label: string; text: string; more?: string; tone?: string }[];
   /** Shortcut reminder at the bottom of the card. */
   keys: string;
+  /** Docked layout: "Lv 4 · Campaign", up to three columns, and the last item for the one-line view. */
+  who: string;
+  cols: { label: string; text: string; sub?: string; tone?: string }[];
+  last?: { text: string; tone: string };
 }
 
 const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"] };
@@ -33,16 +37,25 @@ export function overlayText(s: ViewState): OverlayText {
     rows.push({ label: i ? "THEN UPGRADE" : "UPGRADE", text: g.title, more: i === 1 && gear.length > 2 ? `+${plural(gear.length - 2, "more upgrade")} in the app` : undefined }),
   );
   if (acts[1]) rows.push({ label: "DO NEXT", text: acts[1].title, more: acts.length > 2 ? `+${acts.length - 2} more in the app` : undefined });
+  const cols: OverlayText["cols"] = [];
+  if (acts[0]) cols.push({ label: "DO NEXT", text: acts[0].title, sub: acts[0].how ?? (acts[1] && `Then: ${acts[1].title}`) });
+  if (gear[0]) cols.push({ label: "UPGRADE", text: gear[0].title, sub: gear[1] && `Then: ${gear[1].title}` });
+  let last: OverlayText["last"];
   const v = s.verdict;
   if (v) {
     const [kind, tone] = KIND[v.verdict];
     const why = v.reasons.find((r) => r.startsWith("+") || r.startsWith("-"))?.replace(/^[+-]\s*/, "");
-    rows.push({ label: "LAST ITEM", tone, text: `${kind} · ${v.itemName}${v.verdict === "Equip" && v.slot ? ` → ${v.slot}` : ""}${why ? `, ${why}` : ""}` });
+    const item = `${kind} · ${v.itemName}${v.verdict === "Equip" && v.slot ? ` → ${v.slot}` : ""}`;
+    rows.push({ label: "LAST ITEM", tone, text: `${item}${why ? `, ${why}` : ""}` });
+    cols.push({ label: "LAST ITEM", text: item, sub: why, tone });
+    last = { text: item, tone };
   }
+  const level = s.character?.liveLevel ?? s.character?.codeLevel;
+  const who = [level && `Lv ${level}`, s.stage?.label].filter(Boolean).join(" · ");
   const next = !s.ranking ? "Load your guide and character in the app" : (acts[0]?.title ?? gear[0]?.title ?? "Stage done: on track");
   const st = s.settings;
   const keys = [st.cardHotkey && `${key(st.cardHotkey)} card`, st.gearHotkey && `${key(st.gearHotkey)} gear check`, st.hotkey && `${key(st.hotkey)} hide`]
     .filter(Boolean)
     .join(" · ");
-  return { gaps: n ? plural(n, "gap") : "", next, rows, keys };
+  return { gaps: n ? plural(n, "gap") : "", next, rows, keys, who, cols, last };
 }
