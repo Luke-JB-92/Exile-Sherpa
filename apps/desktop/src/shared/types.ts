@@ -10,6 +10,10 @@ export interface Settings {
   cardHotkey: string;
   /** Global shortcut: start or finish a gear check. */
   gearHotkey: string;
+  /** Global shortcut: show or hide the inventory frames (and mark the corners while calibrating). */
+  framesHotkey: string;
+  /** Inventory grid on screen (DIP): centres of the top-left and bottom-right cells. */
+  inventory?: { x0: number; y0: number; x1: number; y1: number };
   /** Path of Building's saved build file to follow as the character ("" = off). */
   pobBuildFile: string;
   /** The getting-started checklist was closed. */
@@ -56,6 +60,8 @@ export interface ViewState {
   pendingPob?: { summary: string };
   /** Gear check: copied items count as equipped while active. */
   gearCheck: { active: boolean; captured: string[]; equipped: string[] };
+  /** Inventory frames: items copied over the grid, shown on a hotkey. calibrating: 1 = top-left cell next, 2 = bottom-right. */
+  frames: { shown: boolean; calibrating: 0 | 1 | 2; grid?: { x0: number; y0: number; x1: number; y1: number }; items: { col: number; row: number; w: number; h: number; tone: string; label: string }[] };
   /** Path of Building saved builds (file names) and the followed file's status. */
   pob: { folder?: string; builds: string[]; lastRead?: number; error?: string; warning?: string };
   verdict?: Verdict & { itemName: string; at: number };
@@ -96,6 +102,9 @@ export type SherpaCommand =
   | { type: "overlay:resize"; phase: "start" | "move" | "end" }
   | { type: "overlay:reset" }
   | { type: "gear:toggle" }
+  | { type: "frames:toggle"; at?: { x: number; y: number } }
+  | { type: "frames:calibrate" }
+  | { type: "frames:clear" }
   | { type: "gear:clear" }
   | { type: "pob:browse" }
   | { type: "card:toggle" }

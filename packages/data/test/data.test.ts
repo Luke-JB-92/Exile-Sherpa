@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { treeInfo, resolveBase, baseClass, tradeStats, classes, expectedCampaignBonuses } from "../src/index.js";
+import { treeInfo, resolveBase, baseClass, tradeStats, classes, expectedCampaignBonuses, itemSize, defenceBase, weaponBase } from "../src/index.js";
 
 describe("game data", () => {
   it("has ascendancies for the 1.0 tree", () => {
@@ -22,5 +22,13 @@ describe("game data", () => {
     expect(expectedCampaignBonuses(1)).toBeUndefined();
     expect(expectedCampaignBonuses(3)?.expected).toBe(9);
     expect(expectedCampaignBonuses(7)).toEqual({ expected: 29, throughAct: "Act 6" }); // 1.0: six acts
+  });
+
+  it("item sizes come from the picture links; base defences and crit from PoB", () => {
+    expect(itemSize(undefined, "Crude Bow")).toEqual({ w: 2, h: 4 });
+    expect(itemSize(undefined, "Iron Ring")).toEqual({ w: 1, h: 1 });
+    expect(itemSize(undefined, "No Such Base")).toEqual({ w: 1, h: 1 });
+    expect(defenceBase("Rusted Greathelm")).toEqual([29, 0, 0]);
+    expect(weaponBase("Crude Bow")?.[5]).toBe(5);
   });
 });

@@ -676,6 +676,10 @@ function SettingsTab({ s }: { s: ViewState }) {
         <label className="field">
           Gear check start/finish shortcut (works in game)
           <input defaultValue={st.gearHotkey} onBlur={(e) => set({ gearHotkey: e.target.value.trim() })} />
+        </label>
+        <label className="field">
+          Inventory frames show/hide shortcut (works in game)
+          <input defaultValue={st.framesHotkey} onBlur={(e) => set({ framesHotkey: e.target.value.trim() })} />
           {s.hotkeyError && <span className="warn">{s.hotkeyError}</span>}
         </label>
         <label className="check">
@@ -717,6 +721,20 @@ function SettingsTab({ s }: { s: ViewState }) {
             onChange={(e) => set({ overlay: { ...st.overlay, scale: Number(e.target.value) } })}
           />
         </label>
+        <h3>Inventory frames</h3>
+        <p className="muted">
+          Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them.
+          Sherpa never reads the screen: it only uses where your mouse was when you pressed a key. Frames clear when you enter a new area.
+          {s.frames.calibrating
+            ? ` Now: open your inventory, hover the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} cell and press ${st.framesHotkey.replace("CommandOrControl", "Ctrl")}.`
+            : s.frames.grid
+              ? ` Inventory marked; ${s.frames.items.length} framed.`
+              : " First mark your inventory once."}
+        </p>
+        <div className="row">
+          <button onClick={() => send({ type: "frames:calibrate" })}>{s.frames.grid ? "Mark inventory again" : "Mark inventory"}</button>
+          {s.frames.items.length > 0 && <button onClick={() => send({ type: "frames:clear" })}>Clear frames</button>}
+        </div>
         <div className="row">
           <button onClick={() => send({ type: "overlay:reset" })}>Reset position and size</button>
           {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}

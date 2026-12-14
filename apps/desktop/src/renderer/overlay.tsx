@@ -104,7 +104,7 @@ function Overlay() {
           </>
         ) : (
           <>
-            {t.gear && <span className="gold">Gear check</span>}
+            {t.notice && <span className="gold">{t.notice.title}</span>}
             {gaps}
             <button className="next" title="Show more" {...hot} onClick={toggle}>
               {t.next}
@@ -120,11 +120,11 @@ function Overlay() {
       </div>
       {o.card && (
         <div className="body">
-          {t.gear && (
+          {t.notice && (
             <div className="gc">
               <i className="dia" />
               <span>
-                {t.gear.text} · {t.gear.more}
+                {t.notice.title}: {t.notice.text} · {t.notice.more}
               </span>
             </div>
           )}

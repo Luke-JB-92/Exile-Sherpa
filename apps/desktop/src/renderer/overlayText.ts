@@ -11,8 +11,8 @@ export interface OverlayText {
   cols: { label: string; text: string; sub?: string; tone?: string }[];
   /** The last copied item for the one-line view. */
   last?: { text: string; tone: string };
-  /** Gear check in progress. */
-  gear?: { text: string; more: string };
+  /** Gear check or inventory marking in progress. */
+  notice?: { title: string; text: string; more: string };
 }
 
 const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"] };
@@ -39,15 +39,20 @@ export function overlayText(s: ViewState): OverlayText {
   }
   const level = s.character?.liveLevel ?? s.character?.codeLevel;
   const who = [level && `Lv ${level}`, s.stage?.label].filter(Boolean).join(" · ");
-  const next = !s.ranking ? "Load your guide and character in the app" : (acts[0]?.title ?? gear[0]?.title ?? "Stage done: on track");
+  const cal = s.frames.calibrating;
+  const fk = keyLabel(s.settings.framesHotkey);
+  const notice: OverlayText["notice"] = cal
+    ? { title: "Mark inventory", text: `Hover the ${cal === 1 ? "top-left" : "bottom-right"} inventory cell`, more: `then press ${fk}` }
+    : gc.active
+      ? { title: "Gear check", text: gc.captured.length ? `Recorded: ${gc.captured.join(", ")}` : "Hover each equipped item and press Ctrl+C", more: `${keyLabel(s.settings.gearHotkey)} when done` }
+      : undefined;
+  const next = cal ? `${notice!.text}, ${notice!.more}` : !s.ranking ? "Load your guide and character in the app" : (acts[0]?.title ?? gear[0]?.title ?? "Stage done: on track");
   return {
     gaps: n ? plural(n, "gap") : "",
     next,
     who,
     cols,
     last,
-    gear: gc.active
-      ? { text: gc.captured.length ? `Recorded: ${gc.captured.join(", ")}` : "Hover each equipped item and press Ctrl+C", more: `${keyLabel(s.settings.gearHotkey)} when done` }
-      : undefined,
+    notice,
   };
 }

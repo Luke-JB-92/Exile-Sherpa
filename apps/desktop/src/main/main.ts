@@ -5,7 +5,8 @@ import { execFile } from "node:child_process";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
-import type { SherpaCommand } from "../shared/types";
+import type { SherpaCommand, ViewState } from "../shared/types";
+import { gridGeometry } from "@exile-sherpa/core";
 import demoStage1 from "../../demo/guide-stage-1.txt";
 import demoStage2 from "../../demo/guide-stage-2.txt";
 import demoStage3 from "../../demo/guide-stage-3.txt";
@@ -77,6 +78,7 @@ function registerHotkeys() {
     [s.hotkey, { type: "overlay:toggle" }],
     [s.cardHotkey, { type: "card:toggle" }],
     [s.gearHotkey, { type: "gear:toggle" }],
+    [s.framesHotkey, { type: "frames:toggle" }],
   ];
   globalShortcut.unregisterAll();
   registeredHotkeys.clear();
@@ -84,7 +86,9 @@ function registerHotkeys() {
   for (const [key, cmd] of wanted) {
     if (!key) continue;
     try {
-      if (globalShortcut.register(key, () => void handleCommand(cmd))) registeredHotkeys.set(key, cmd.type);
+      // The frames key also marks inventory corners: it passes where the cursor is (no screen read).
+      const run = () => void handleCommand(cmd.type === "frames:toggle" ? { ...cmd, at: screen.getCursorScreenPoint() } : cmd);
+      if (globalShortcut.register(key, run)) registeredHotkeys.set(key, cmd.type);
       else errors.push(`Could not register ${key}; another program may be using it.`);
     } catch {
       errors.push(`"${key}" is not a valid shortcut.`);
@@ -255,6 +259,50 @@ function resizeOverlay(phase: "start" | "move" | "end") {
   }
 }
 
+// ---- Inventory frames: a click-through window over the marked inventory grid, shown on a hotkey.
+// It never reads the screen; the frames come from items copied with Ctrl+C over the grid.
+let framesWin: BrowserWindow | null = null;
+function framesBounds(g: { x0: number; y0: number; x1: number; y1: number }) {
+  const { left, top, width, height } = gridGeometry(g);
+  return { x: Math.round(left - 4), y: Math.round(top - 4), width: Math.round(width + 8), height: Math.round(height + 8) };
+}
+function syncFrames(s: ViewState) {
+  const f = s.frames;
+  const want = f.shown && !!f.grid && f.items.length > 0;
+  if (!want || !f.grid) return framesWin?.hide();
+  if (!framesWin) {
+    framesWin = new BrowserWindow({
+      ...framesBounds(f.grid),
+      frame: false,
+      transparent: true,
+      backgroundColor: "#00000000",
+      hasShadow: false,
+      resizable: false,
+      skipTaskbar: true,
+      focusable: false,
+      alwaysOnTop: true,
+      show: false,
+      title: "Exile Sherpa frames",
+      webPreferences: { preload: join(__dirname, "../preload/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    framesWin.setAlwaysOnTop(true, "screen-saver");
+    framesWin.setIgnoreMouseEvents(true); // every click goes to the game
+    framesWin.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    framesWin.webContents.on("will-navigate", (e) => e.preventDefault());
+    framesWin.webContents.on("console-message", (details: any, ...legacy: any[]) => {
+      const level = details?.level ?? legacy[0];
+      if (level === "error" || level === 3) consoleErrors++;
+    });
+    framesWin.once("ready-to-show", () => framesWin?.showInactive());
+    framesWin.on("closed", () => (framesWin = null));
+    void framesWin.loadFile(join(__dirname, "../renderer/frames.html"));
+    return;
+  }
+  framesWin.setBounds(framesBounds(f.grid));
+  framesWin.webContents.send("sherpa:state", s);
+  if (!framesWin.isVisible()) framesWin.showInactive();
+}
+
 function startLogTail() {
   tail?.stop();
   tail = undefined;
@@ -292,10 +340,10 @@ async function readClipboard(): Promise<string> {
   }
 }
 /** Reads the clipboard once and hands it to the engine (one read per Ctrl+C or button press, GGG's overlay rule). */
-async function readCopied() {
+async function readCopied(at?: { x: number; y: number }) {
   const text = await readClipboard();
   const errorsBefore = engine.view().errors.join("|");
-  const kind = engine.onClipboard(text);
+  const kind = engine.onClipboard(text, at);
   const errorsAfter = engine.view().errors;
   diag(
     `clipboard read: ${text.length} chars, ${kind}` +
@@ -344,7 +392,8 @@ function startKeyListener() {
       engine.emit();
     } else if (m.type === "ctrl-c") {
       diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"})`);
-      if (engine.p.settings.clipboardWatch) setTimeout(() => void readCopied(), 250);
+      const at = screen.getCursorScreenPoint(); // where the item is, for the inventory frames
+      if (engine.p.settings.clipboardWatch) setTimeout(() => void readCopied(at), 250);
     }
   });
   keys.on("exit", (code) => {
@@ -523,6 +572,7 @@ app.whenReady().then(() => {
     emit: (s) => {
       win?.webContents.send("sherpa:state", s);
       overlay?.webContents.send("sherpa:state", s);
+      syncFrames(s);
     },
     openUrl: (url) => void shell.openExternal(url),
     defaultLogPaths: defaultLogPaths(),
@@ -542,11 +592,11 @@ app.whenReady().then(() => {
   checkGameAdminFlag();
   if (process.env.SHERPA_SELFTEST_CLIPBOARD) {
     // Self-test: put a PoB code, then an item on the real clipboard and read each once, as after a Ctrl+C.
-    setTimeout(() => void clipboard.writeText(demoStage2).then(readCopied), 800);
+    setTimeout(() => void clipboard.writeText(demoStage2).then(() => readCopied()), 800);
     setTimeout(() => void engine.command({ type: "pob:use", as: "stage", label: "From clipboard" }), 1400);
-    setTimeout(() => void clipboard.writeText(demoChar).then(readCopied), 1600);
+    setTimeout(() => void clipboard.writeText(demoChar).then(() => readCopied()), 1600);
     setTimeout(() => void engine.command({ type: "pob:use", as: "character" }), 2200);
-    setTimeout(() => void clipboard.writeText(demoItem).then(readCopied), 2400);
+    setTimeout(() => void clipboard.writeText(demoItem).then(() => readCopied()), 2400);
   }
   void refreshPrices();
   setInterval(() => void refreshPrices(), 10 * 60 * 1000 + 5000);

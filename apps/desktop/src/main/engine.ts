@@ -29,11 +29,16 @@ import {
   type MaxrollBuildFile,
   type LogSummary,
   type PriceIndex,
+  addFrame,
+  placeItem,
+  validGrid,
+  type InvFrame,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.7.0";
+const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage" };
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -42,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hotkey: "CommandOrControl+Shift+S",
   cardHotkey: "CommandOrControl+Shift+D",
   gearHotkey: "CommandOrControl+Shift+G",
+  framesHotkey: "CommandOrControl+Shift+F",
   pobBuildFile: "",
   onboardingDone: false,
   alwaysOnTop: false,
@@ -94,6 +100,8 @@ export function sanitizePersisted(raw: unknown): Persisted {
     };
   }
   if (typeof r.characterCode === "string") p.characterCode = r.characterCode;
+  const inv = p.settings.inventory;
+  if (inv && !["x0", "y0", "x1", "y1"].every((k) => Number.isFinite((inv as Record<string, unknown>)[k]))) delete p.settings.inventory;
   if (typeof r.characterAt === "number" && Number.isFinite(r.characterAt)) p.characterAt = r.characterAt;
   if (r.equipped && typeof r.equipped === "object")
     p.equipped = Object.fromEntries(Object.entries(r.equipped).filter(([k, v]) => typeof k === "string" && typeof v === "string")) as Record<string, string>;
@@ -180,6 +188,11 @@ export class Engine {
     return true;
   }
   private readonly startedAt = Date.now();
+
+  private frames: InvFrame[] = [];
+  private framesShown = false;
+  private calibrating: 0 | 1 | 2 = 0;
+  private calA?: { x: number; y: number };
 
   /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */
   private setCharacter(code: string, b: Build) {
@@ -384,6 +397,7 @@ export class Engine {
       doll,
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
       gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
+      frames: { shown: this.framesShown, calibrating: this.calibrating, grid: this.p.settings.inventory, items: this.frames },
       pob: this.pobInfo,
       verdict: this.verdicts[0],
       recentVerdicts: this.verdicts,
@@ -410,11 +424,12 @@ export class Engine {
   }
 
   /** Handles new clipboard text. Returns what it was recognised as. */
-  onClipboard(text: string): "pob" | "item" | "ignored" {
+  /** at: where the cursor was at Ctrl+C (screen DIP), for the inventory frames. */
+  onClipboard(text: string, at?: { x: number; y: number }): "pob" | "item" | "ignored" {
     if (!this.p.settings.clipboardWatch || !text) return "ignored";
     if (looksLikeItemText(text)) {
       if (this.gearActive) this.equipItem(text);
-      else this.checkItem(text);
+      else this.checkItem(text, at);
       return "item";
     }
     if (isPobCode(text)) {
@@ -428,7 +443,7 @@ export class Engine {
     return "ignored";
   }
 
-  checkItem(text: string) {
+  checkItem(text: string, at?: { x: number; y: number }) {
     try {
       const item = parseItemText(text, { resolveBase: (n) => resolveBase(n) });
       const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
@@ -444,6 +459,10 @@ export class Engine {
         defenceBase,
       });
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
+      const grid = this.p.settings.inventory;
+      const size = itemSize(item.name, item.baseType);
+      const spot = grid && at && placeItem(grid, at, size.w, size.h);
+      if (spot) this.frames = addFrame(this.frames, { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}` });
     } catch (e) {
       this.errors.push(`Could not read the copied item: ${(e as Error).message}`);
     }
@@ -474,6 +493,11 @@ export class Engine {
     for (const e of events) {
       if (e.type === "level-up") this.activeClass = e.charClass;
       if (e.type === "passive" && this.onPassive(e)) changed = true;
+      // A new area out in the world: the inventory is changing, old frames would lie.
+      if (live && e.type === "zone" && !e.isTown && !e.isHideout && this.frames.length) {
+        this.frames = [];
+        changed = true;
+      }
       if (!live) continue;
       if (e.type === "zone" && (e.isTown || e.isHideout)) {
         const lvl = this.liveLevel();
@@ -560,6 +584,32 @@ export class Engine {
           : this.gearCaptured.length
             ? `Gear check done: ${this.gearCaptured.join(", ")} updated.`
             : "Gear check off.";
+        break;
+      case "frames:calibrate":
+        this.calibrating = 1;
+        this.calA = undefined;
+        this.framesShown = false;
+        break;
+      case "frames:toggle":
+        if (this.calibrating && cmd.at) {
+          if (this.calibrating === 1) {
+            this.calA = cmd.at;
+            this.calibrating = 2;
+          } else if (this.calA) {
+            const g = { x0: this.calA.x, y0: this.calA.y, x1: cmd.at.x, y1: cmd.at.y };
+            this.calibrating = 0;
+            if (validGrid(g)) {
+              this.p.settings.inventory = g;
+              this.frames = [];
+              this.framesShown = true;
+              this.hint = "Inventory marked. Ctrl+C items in it, then press the frames key to see their colours.";
+              this.persist();
+            } else this.hint = "Those two points don't look like the inventory's corner cells. Start again from Settings.";
+          }
+        } else this.framesShown = !this.framesShown;
+        break;
+      case "frames:clear":
+        this.frames = [];
         break;
       case "gear:clear":
         this.equipped = {};

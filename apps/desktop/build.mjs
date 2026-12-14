@@ -24,7 +24,7 @@ await viteBuild({
     outDir: join(here, "dist/renderer"),
     emptyOutDir: true,
     target: "chrome130",
-    rollupOptions: { input: { index: join(here, "src/renderer/index.html"), overlay: join(here, "src/renderer/overlay.html") } },
+    rollupOptions: { input: { index: join(here, "src/renderer/index.html"), overlay: join(here, "src/renderer/overlay.html"), frames: join(here, "src/renderer/frames.html") } },
   },
 });
 mkdirSync(join(here, "dist/icons"), { recursive: true });

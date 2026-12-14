@@ -10,3 +10,4 @@ export * from "./verdict.js";
 export * from "./maxroll.js";
 export * from "./doll.js";
 export * from "./gear.js";
+export * from "./inventory.js";

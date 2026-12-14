@@ -15,7 +15,7 @@ describe("overlay text", () => {
       who: "",
       cols: [],
       last: undefined,
-      gear: undefined,
+      notice: undefined,
     });
   });
   it("demo: next step in one line, do next / upgrade / last item when expanded", () => {
@@ -40,6 +40,6 @@ describe("overlay text", () => {
     e.useCode(demo("character.txt"), "character");
     e.command({ type: "gear:toggle" });
     e.onClipboard(demo("ring-upgrade.txt"));
-    expect(overlayText(e.view()).gear).toEqual({ text: "Recorded: Ring 1", more: "Ctrl+Shift+G when done" });
+    expect(overlayText(e.view()).notice).toEqual({ title: "Gear check", text: "Recorded: Ring 1", more: "Ctrl+Shift+G when done" });
   });
 });

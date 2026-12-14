@@ -15,6 +15,20 @@ export const ATTRIBUTION = [
 ];
 
 const icons = iconsJson as Record<string, string>;
+/** Inventory size (cells) of a unique or base, read from its picture link; 1x1 when unknown. */
+export function itemSize(name: string | undefined, baseType: string | undefined): { w: number; h: number } {
+  const path = (name && icons[name]) || (baseType && (icons[baseType] ?? icons[resolveBase(baseType) ?? ""]));
+  try {
+    // "gen/image/<base64url JSON>/..." -> [25, 14, { f, w, h, ... }]
+    const seg = path ? path.split("/")[2] : "";
+    const json = JSON.parse(atob(seg.replace(/-/g, "+").replace(/_/g, "/")));
+    const o = json[2] ?? {};
+    if (Number.isInteger(o.w) && Number.isInteger(o.h)) return { w: o.w, h: o.h };
+  } catch {
+    /* no picture or another link format */
+  }
+  return { w: 1, h: 1 };
+}
 /** Picture link for an item: the unique's own picture, else its base type's. */
 export function itemIcon(name: string | undefined, baseType: string | undefined): string | undefined {
   const path = (name && icons[name]) || (baseType && icons[baseType]);
