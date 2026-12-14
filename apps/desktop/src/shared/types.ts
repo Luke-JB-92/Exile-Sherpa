@@ -6,6 +6,14 @@ export interface Settings {
   /** Empty: auto-detect from the default Steam, standalone and Epic paths. */
   clientTxtPath: string;
   hotkey: string;
+  /** Global shortcut: open or close the overlay card without leaving the game. */
+  cardHotkey: string;
+  /** Global shortcut: start or finish a gear check. */
+  gearHotkey: string;
+  /** Path of Building's saved build file to follow as the character ("" = off). */
+  pobBuildFile: string;
+  /** The getting-started checklist was closed. */
+  onboardingDone: boolean;
   alwaysOnTop: boolean;
   offline: boolean;
   clipboardWatch: boolean;
@@ -21,6 +29,8 @@ export interface OverlaySettings {
   /** Saved position per display id; display is the one it was last on. */
   positions: Record<string, { x: number; y: number }>;
   display?: string;
+  /** Size in percent (75-200). */
+  scale: number;
 }
 
 export interface StageView {
@@ -43,6 +53,10 @@ export interface ViewState {
   /** The 3x3 gear doll, when a character and a guide stage are loaded. */
   doll?: DollSlot[];
   pendingPob?: { summary: string };
+  /** Gear check: copied items count as equipped while active. */
+  gearCheck: { active: boolean; captured: string[]; equipped: string[] };
+  /** Path of Building saved builds (file names) and the followed file's status. */
+  pob: { folder?: string; builds: string[]; lastRead?: number; error?: string };
   verdict?: Verdict & { itemName: string; at: number };
   /** Last copied items' verdicts, newest first (max 4). */
   recentVerdicts: (Verdict & { itemName: string; at: number })[];
@@ -77,7 +91,12 @@ export type SherpaCommand =
   | { type: "overlay:hover"; over: boolean }
   | { type: "overlay:move"; x: number; y: number }
   | { type: "overlay:moved" }
-  | { type: "overlay:reset" };
+  | { type: "overlay:reset" }
+  | { type: "gear:toggle" }
+  | { type: "gear:clear" }
+  | { type: "pob:browse" }
+  | { type: "card:toggle" }
+  | { type: "onboarding:dismiss" };
 
 export interface SherpaApi {
   getState(): Promise<ViewState>;

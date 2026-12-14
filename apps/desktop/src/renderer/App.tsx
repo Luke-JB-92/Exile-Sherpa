@@ -33,10 +33,11 @@ export function App() {
           <img className="logo" src={logoUrl} alt="" width={28} height={28} />
           Exile Sherpa
         </span>
-        <span className="who">
-          {state.character
-            ? `${state.character.summary.replace(/ \((.*)\)$/, " · $1")}${state.character.liveLevel ? ` · live level ${state.character.liveLevel}` : ""}`
-            : "No character yet"}
+        <span
+          className="who"
+          title={state.character?.liveLevel ? `Level from Client.txt. Your Path of Building build says level ${state.character.codeLevel}.` : undefined}
+        >
+          {whoLine(state)}
         </span>
         <nav>
           {(["coach", "guide", "settings"] as Tab[]).map((t) => (
@@ -68,6 +69,14 @@ export function App() {
       </footer>
     </div>
   );
+}
+
+/** Header line, with the live level from Client.txt first when it is higher than PoB's. */
+function whoLine(s: ViewState): string {
+  const c = s.character;
+  if (!c) return "No character yet";
+  const sum = c.liveLevel ? c.summary.replace(/^Level \d+/, `Level ${c.liveLevel}`) : c.summary;
+  return sum.replace(/ \((.*)\)$/, " · $1") + (c.liveLevel ? " · live" : "");
 }
 
 function PobPrompt({ summary }: { summary: string }) {
@@ -128,13 +137,15 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
       {s.guide.stages.length > 0 && <StagePath s={s} />}
       {ready ? (
         <div className="board">
-          <section className="card">
+          <section className="card doll-card">
             <h2>Your gear vs the guide</h2>
             <div className="doll">
               {doll!.map((d) => (
                 <button key={d.slot} className={`tile st-${d.state}${d.slot === cur!.slot ? " on" : ""}`} aria-pressed={d.slot === cur!.slot} onClick={() => setSlot(d.slot)}>
                   <span className="tile-name">{SLOT_NAME[d.slot] ?? d.slot}</span>
                   <span className="tile-state">{d.short}</span>
+                  {s.gearCheck.equipped.includes(d.slot) && <span className="tile-flag" title="From your gear check (Ctrl+C), not from Path of Building">Ctrl+C</span>}
+                  {d.tooltip && <ItemTooltip t={d.tooltip} />}
                 </button>
               ))}
             </div>
@@ -143,40 +154,13 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
               <span><i className="sw orange" /> guide mods missing</span>
               <span><i className="sw green" /> on target</span>
             </div>
+            <GearCheckBar s={s} />
           </section>
-          <section className="right">
-            <SlotDetail d={cur!} />
-            <section className="card todo">
-              <h2>Before the next stage, do</h2>
-              <div className="todo-grid">
-                {(s.ranking?.activities ?? []).slice(0, 3).map((a, i) => {
-                  const [tag, tone] = TIER_TAG[a.tier];
-                  return (
-                    <div key={i} className="todo-card">
-                      <div className={`tag ${tone}`}>{tag}</div>
-                      {a.title}
-                    </div>
-                  );
-                })}
-                {!s.ranking?.activities.length && <div className="muted">Nothing left to do for this stage.</div>}
-              </div>
-            </section>
-          </section>
+          <SlotDetail d={cur!} />
+          <Todo s={s} pickSlot={setSlot} />
         </div>
-      ) : (
-        <div className="empty">
-          <p>To get started:</p>
-          <ol>
-            <li>
-              Export each stage of your guide from Maxroll's build planner as a <code>.build</code> file and drop them all on this window (or use the{" "}
-              <a onClick={goGuide}>Guide</a> page). A Path of Building code per stage works too: copy it and choose "Add as guide stage".
-            </li>
-            <li>Import your own character in Path of Building, copy its code and choose "Use as character".</li>
-          </ol>
-          <p className="muted">Exile Sherpa watches the clipboard for codes and for items you copy in game with Ctrl+C.</p>
-          <button onClick={() => send({ type: "demo:load" })}>Load demo data</button>
-        </div>
-      )}
+      ) : null}
+      {(!ready || !s.settings.onboardingDone) && <GettingStarted s={s} goGuide={goGuide} canHide={ready} />}
       <Inventory
         verdicts={s.recentVerdicts}
         picked={Math.min(picked, Math.max(0, s.recentVerdicts.length - 1))}
@@ -187,6 +171,196 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
         }}
       />
     </div>
+  );
+}
+
+const RARITY_CLASS: Record<string, string> = { Unique: "r-unique", Rare: "r-rare", Magic: "r-magic" };
+
+/** The equipped item as the game shows it, on hover. */
+function ItemTooltip({ t }: { t: NonNullable<NonNullable<ViewState["doll"]>[number]["tooltip"]> }) {
+  const groups = ["enchant", "rune", "implicit", "explicit", "crafted"].map((k) => t.lines.filter((l) => l.kind === k)).filter((g) => g.length);
+  const other = t.lines.filter((l) => !["enchant", "rune", "implicit", "explicit", "crafted"].includes(l.kind));
+  return (
+    <span className="tip" role="tooltip">
+      <span className={`tip-name ${RARITY_CLASS[t.rarity] ?? ""}`}>{t.name}</span>
+      {[...groups, ...(other.length ? [other] : [])].map((g, i) => (
+        <span key={i} className="tip-group">
+          {g.map((l, j) => (
+            <span key={j} className={`tip-line k-${l.kind}`}>
+              {l.text}
+            </span>
+          ))}
+        </span>
+      ))}
+      {!t.lines.length && <span className="tip-line muted">No mods</span>}
+    </span>
+  );
+}
+
+function GearCheckBar({ s }: { s: ViewState }) {
+  const gc = s.gearCheck;
+  const key = s.settings.gearHotkey.replace("CommandOrControl", "Ctrl");
+  return (
+    <div className="gearcheck">
+      {gc.active ? (
+        <span className="gc-on">
+          Gear check on: hover each equipped item in game and press Ctrl+C{gc.captured.length ? ` (${gc.captured.length} so far)` : ""}.
+        </span>
+      ) : (
+        <span className="muted">
+          Changed gear? {key} in game, then Ctrl+C each equipped item.
+          {gc.equipped.length > 0 && ` ${gc.equipped.length} slot${gc.equipped.length === 1 ? "" : "s"} from Ctrl+C.`}
+        </span>
+      )}
+      <span className="row">
+        <button onClick={() => send({ type: "gear:toggle" })}>{gc.active ? "Finish gear check" : "Start gear check"}</button>
+        {!gc.active && gc.equipped.length > 0 && (
+          <button className="ghost" title="Go back to the items from Path of Building" onClick={() => send({ type: "gear:clear" })}>
+            Undo
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** Activities and gear upgrades in one list, most urgent first, each with how to do it. */
+function Todo({ s, pickSlot }: { s: ViewState; pickSlot: (slot: string) => void }) {
+  const items = [...(s.ranking?.activities ?? []), ...(s.ranking?.gear ?? [])].sort((a, b) => a.tier - b.tier || b.score - a.score).slice(0, 6);
+  return (
+    <section className="card todo">
+      <h2>Before the next stage, do</h2>
+      <div className="todo-list">
+        {items.map((a, i) => {
+          const [tag, tone] = TIER_TAG[a.tier];
+          return (
+            <div key={i} className={`todo-card t-${tone}`}>
+              <div className={`tag ${tone}`}>
+                {i + 1} · {tag}
+              </div>
+              <div className="todo-title">{a.title}</div>
+              {a.how && <div className="todo-how">{a.how}</div>}
+              {(a.slot || a.url) && (
+                <div className="row">
+                  {a.slot && (
+                    <a onClick={() => pickSlot(a.slot!)}>Show {a.slot}</a>
+                  )}
+                  {a.url && <a onClick={() => send({ type: "open:url", url: a.url! })}>Trade search ↗</a>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {!items.length && <div className="muted">Nothing left to do for this stage.</div>}
+      </div>
+    </section>
+  );
+}
+
+const POB_RELEASES = "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/releases";
+
+/** First-run checklist; each step ticks itself off from the app state. */
+function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => void; canHide: boolean }) {
+  const k = (x: string) => x.replace("CommandOrControl", "Ctrl");
+  const steps: { done: boolean; title: string; body: React.ReactNode }[] = [
+    {
+      done: s.guide.stages.length > 0,
+      title: "Import your guide",
+      body: (
+        <>
+          In Maxroll's build planner, export each stage as a <code>.build</code> file and drop them all on this window (or use the <a onClick={goGuide}>Guide</a> page).
+        </>
+      ),
+    },
+    {
+      done: s.pob.builds.length > 0,
+      title: "Save your character in Path of Building (PoE2)",
+      body: (
+        <>
+          <a onClick={() => send({ type: "open:url", url: POB_RELEASES })}>Install Path of Building PoE2 ↗</a>. Import/Export → enter your account as <code>Name#1234</code> →
+          pick your character → import tree and items. In the top bar, switch the level from Auto to your level. Set Configuration → Elemental Resistance penalty to
+          your act. Save with Ctrl+S.
+        </>
+      ),
+    },
+    {
+      done: !!s.settings.pobBuildFile && !s.pob.error,
+      title: "Let Sherpa follow that build",
+      body: <PobPicker s={s} />,
+    },
+    {
+      done: !!s.character,
+      title: "Character loaded",
+      body: s.character ? <>{s.character.summary}</> : <>Appears after step 3, or copy a PoB code (Generate → Copy) and choose "Use as character".</>,
+    },
+    {
+      done: s.log.found,
+      title: "Client.txt found (live level and zones)",
+      body: s.log.found ? <>{s.log.path}</> : <>Set the path in Settings: your PoE2 install folder → logs → Client.txt.</>,
+    },
+    {
+      done: false,
+      title: "In game",
+      body: (
+        <>
+          {k(s.settings.cardHotkey)} opens the overlay card, {k(s.settings.gearHotkey)} starts a gear check, {k(s.settings.hotkey)} hides the overlay. After a
+          re-import in PoB, Ctrl+S is enough: Sherpa updates by itself.
+        </>
+      ),
+    },
+  ];
+  return (
+    <section className="onboard">
+      <div className="onboard-head">
+        <h2>Getting started</h2>
+        <span className="row">
+          {!canHide && <button onClick={() => send({ type: "demo:load" })}>Load demo data</button>}
+          <button className="ghost" onClick={() => send({ type: "onboarding:dismiss" })}>
+            Hide
+          </button>
+        </span>
+      </div>
+      <ol className="steps">
+        {steps.map((st, i) => (
+          <li key={i} className={st.done ? "done" : ""}>
+            <span className="step-mark">{st.done ? "✓" : i + 1}</span>
+            <span className="step-body">
+              <b>{st.title}</b>
+              <span className="muted">{st.body}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Choose the saved PoB build to follow: from PoB's Builds folder, or any file. */
+function PobPicker({ s }: { s: ViewState }) {
+  const cur = s.settings.pobBuildFile;
+  const inList = s.pob.builds.includes(cur);
+  return (
+    <span className="pob-picker">
+      <span className="row">
+        <select value={inList ? cur : cur ? "__other" : ""} onChange={(e) => e.target.value !== "__other" && send({ type: "settings:update", settings: { pobBuildFile: e.target.value } })}>
+          <option value="">Off (copy codes by hand)</option>
+          {s.pob.builds.map((b) => (
+            <option key={b} value={b}>
+              {b.replace(/\.xml$/i, "")}
+            </option>
+          ))}
+          {cur && !inList && <option value="__other">{cur}</option>}
+        </select>
+        <button onClick={() => send({ type: "pob:browse" })}>Browse…</button>
+      </span>
+      {s.pob.error ? (
+        <span className="warn">{s.pob.error}</span>
+      ) : cur && s.pob.lastRead ? (
+        <span className="ok">Following it: read {new Date(s.pob.lastRead).toLocaleTimeString()}. Save in PoB (Ctrl+S) to update.</span>
+      ) : !s.pob.builds.length ? (
+        <span className="muted"> No saved builds found{s.pob.folder ? ` in ${s.pob.folder}` : ""}.</span>
+      ) : null}
+    </span>
   );
 }
 
@@ -458,9 +632,21 @@ function SettingsTab({ s }: { s: ViewState }) {
           </div>
           <span className={s.log.found ? "ok" : "warn"}>{s.log.found ? `Found: ${s.log.path}` : "Not found. Set the path to your PoE2 logs\\Client.txt."}</span>
         </label>
+        <div className="field">
+          Path of Building build to follow (your character)
+          <PobPicker s={s} />
+        </div>
         <label className="field">
           Overlay show/hide shortcut
           <input defaultValue={st.hotkey} onBlur={(e) => set({ hotkey: e.target.value.trim() || st.hotkey })} />
+        </label>
+        <label className="field">
+          Overlay card open/close shortcut (works in game)
+          <input defaultValue={st.cardHotkey} onBlur={(e) => set({ cardHotkey: e.target.value.trim() })} />
+        </label>
+        <label className="field">
+          Gear check start/finish shortcut (works in game)
+          <input defaultValue={st.gearHotkey} onBlur={(e) => set({ gearHotkey: e.target.value.trim() })} />
           {s.hotkeyError && <span className="warn">{s.hotkeyError}</span>}
         </label>
         <label className="check">
@@ -489,7 +675,21 @@ function SettingsTab({ s }: { s: ViewState }) {
           <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Show the card under the pill
           (or click the pill)
         </label>
-        <button onClick={() => send({ type: "overlay:reset" })}>Reset position</button>
+        <label className="field inline">
+          <span className="grow">Overlay size: {st.overlay.scale}%</span>
+          <input
+            type="range"
+            min={75}
+            max={200}
+            step={5}
+            defaultValue={st.overlay.scale}
+            onChange={(e) => set({ overlay: { ...st.overlay, scale: Number(e.target.value) } })}
+          />
+        </label>
+        <div className="row">
+          <button onClick={() => send({ type: "overlay:reset" })}>Reset position</button>
+          {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}
+        </div>
       </section>
       <section className="panel">
         <h2>Thresholds</h2>

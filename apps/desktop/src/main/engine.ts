@@ -1,5 +1,10 @@
 // App state and logic, free of Electron so it can be unit-tested.
 import {
+  applyEquipped,
+  encodePobCode,
+  parsePobXml,
+  slotsForItem,
+  type Item,
   DEFAULT_THRESHOLDS,
   describeBuild,
   gearDoll,
@@ -28,25 +33,31 @@ import {
 import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.3.0";
+export const APP_VERSION = "0.4.0";
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
   league: "Conquerors of Wraeclast",
   clientTxtPath: "",
   hotkey: "CommandOrControl+Shift+S",
+  cardHotkey: "CommandOrControl+Shift+D",
+  gearHotkey: "CommandOrControl+Shift+G",
+  pobBuildFile: "",
+  onboardingDone: false,
   alwaysOnTop: false,
   offline: false,
   clipboardWatch: true,
   stageOverride: null,
   thresholds: { ...DEFAULT_THRESHOLDS },
-  overlay: { enabled: true, card: true, positions: {} },
+  overlay: { enabled: true, card: true, positions: {}, scale: 100 },
 };
 
 export interface Persisted {
   settings: Settings;
   guide: Guide;
   characterCode?: string;
+  /** Gear check: item texts confirmed as equipped since the last character refresh, per slot. */
+  equipped?: Record<string, string>;
 }
 
 export function emptyPersisted(): Persisted {
@@ -75,7 +86,15 @@ export function sanitizePersisted(raw: unknown): Persisted {
     };
   }
   if (typeof r.characterCode === "string") p.characterCode = r.characterCode;
+  if (r.equipped && typeof r.equipped === "object")
+    p.equipped = Object.fromEntries(Object.entries(r.equipped).filter(([k, v]) => typeof k === "string" && typeof v === "string")) as Record<string, string>;
+  p.settings.overlay.scale = clampScale(p.settings.overlay.scale);
   return p;
+}
+
+function clampScale(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(200, Math.max(75, Math.round(n))) : 100;
 }
 
 export interface EngineIO {
@@ -91,7 +110,13 @@ export class Engine {
   p: Persisted;
   private builds = new Map<string, Build>();
   private maxrollFiles = new Map<string, MaxrollBuildFile | null>();
-  private character?: Build;
+  /** The character as last loaded from Path of Building. */
+  private pobCharacter?: Build;
+  /** Gear check: items confirmed as equipped since then, per slot. */
+  private equipped: Record<string, Item> = {};
+  private gearActive = false;
+  private gearCaptured: string[] = [];
+  private pobInfo: ViewState["pob"] = { builds: [] };
   private pendingCode?: string;
   private pendingSummary?: string;
   /** Newest first, at most 4. */
@@ -108,11 +133,77 @@ export class Engine {
     this.p = persisted;
     if (persisted.characterCode) {
       try {
-        this.character = parsePobCode(persisted.characterCode);
+        this.pobCharacter = parsePobCode(persisted.characterCode);
       } catch {
         this.errors.push("Saved character code could not be read; copy it again.");
       }
     }
+    for (const [slot, text] of Object.entries(persisted.equipped ?? {})) {
+      try {
+        this.equipped[slot] = parseItemText(text, { resolveBase: (n) => resolveBase(n) });
+      } catch {
+        /* dropped: unreadable */
+      }
+    }
+  }
+
+  /** The character used everywhere: PoB's snapshot with gear-check items swapped in. */
+  private get character(): Build | undefined {
+    return this.pobCharacter && applyEquipped(this.pobCharacter, this.equipped);
+  }
+
+  /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */
+  private setCharacter(code: string, b: Build) {
+    this.p.characterCode = code;
+    this.pobCharacter = b;
+    this.equipped = {};
+    this.p.equipped = undefined;
+  }
+
+  /** Path of Building saved the followed build file: take it as the character. */
+  usePobXml(xml: string, fileName: string) {
+    let b: Build;
+    try {
+      b = parsePobXml(xml);
+    } catch (e) {
+      this.pobInfo = { ...this.pobInfo, error: `${fileName}: ${(e as Error).message}` };
+      return this.emit();
+    }
+    const code = encodePobCode(xml);
+    if (code !== this.p.characterCode) {
+      this.setCharacter(code, b);
+      this.hint = `Character updated from Path of Building (${fileName}).`;
+      this.persist();
+    }
+    this.pobInfo = { ...this.pobInfo, lastRead: Date.now(), error: undefined };
+    this.emit();
+  }
+
+  setPobInfo(info: Partial<ViewState["pob"]>) {
+    this.pobInfo = { ...this.pobInfo, ...info };
+  }
+
+  /** Gear check: a copied equipment item goes into its slot (rings: Ring 1, then Ring 2). */
+  private equipItem(text: string) {
+    let item: Item;
+    try {
+      item = parseItemText(text, { resolveBase: (n) => resolveBase(n) });
+    } catch (e) {
+      this.errors.push(`Could not read the copied item: ${(e as Error).message}`);
+      return this.emit();
+    }
+    const slots = slotsForItem(item, baseClass(item.baseType)).filter((s) => !/^(Flask|Charm)/.test(s));
+    if (!slots.length) {
+      this.hint = `Gear check: ${item.name ?? item.baseType} is not equipment for the 9 gear slots; skipped.`;
+      return this.emit();
+    }
+    const slot = slots.find((s) => !this.gearCaptured.includes(s)) ?? slots[slots.length - 1];
+    this.equipped[slot] = item;
+    this.p.equipped = { ...(this.p.equipped ?? {}), [slot]: text };
+    this.gearCaptured = [...this.gearCaptured.filter((s) => s !== slot), slot];
+    this.hint = `Gear check: ${item.name ?? item.baseType} → ${slot} (${this.gearCaptured.length} slots so far).`;
+    this.persist();
+    this.emit();
   }
 
   private build(code: string): Build | undefined {
@@ -245,6 +336,8 @@ export class Engine {
       ranking,
       doll,
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
+      gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
+      pob: this.pobInfo,
       verdict: this.verdicts[0],
       recentVerdicts: this.verdicts,
       hint: this.hint,
@@ -272,7 +365,8 @@ export class Engine {
   onClipboard(text: string): "pob" | "item" | "ignored" {
     if (!this.p.settings.clipboardWatch || !text) return "ignored";
     if (looksLikeItemText(text)) {
-      this.checkItem(text);
+      if (this.gearActive) this.equipItem(text);
+      else this.checkItem(text);
       return "item";
     }
     if (isPobCode(text)) {
@@ -314,8 +408,7 @@ export class Engine {
       return;
     }
     if (as === "character") {
-      this.p.characterCode = code.trim();
-      this.character = b;
+      this.setCharacter(code.trim(), b);
     } else {
       const n = this.p.guide.stages.length + 1;
       this.p.guide.stages.push({ id: newStageId(), label: label?.trim() || `Stage ${n} (level ${b.level})`, level: b.level, code: code.trim() });
@@ -334,7 +427,8 @@ export class Engine {
       if (e.type === "zone" && (e.isTown || e.isHideout)) {
         const lvl = this.liveLevel();
         const stale = lvl && this.character ? ` Your saved character is level ${this.character.level}, you are level ${lvl}.` : "";
-        this.hint = `In ${e.isHideout ? "your hideout" : "town"}: refresh your character (re-import in Path of Building, copy the code).${stale}`;
+        const how = this.p.settings.pobBuildFile ? "re-import in Path of Building and press Ctrl+S" : "re-import in Path of Building, copy the code";
+        this.hint = `In ${e.isHideout ? "your hideout" : "town"}: refresh your character (${how}).${stale}`;
         changed = true;
       }
     }
@@ -401,7 +495,27 @@ export class Engine {
         break;
       case "character:clear":
         this.p.characterCode = undefined;
-        this.character = undefined;
+        this.pobCharacter = undefined;
+        this.equipped = {};
+        this.p.equipped = undefined;
+        this.persist();
+        break;
+      case "gear:toggle":
+        this.gearActive = !this.gearActive;
+        if (this.gearActive) this.gearCaptured = [];
+        this.hint = this.gearActive
+          ? undefined // the doll card and the overlay show the gear check state
+          : this.gearCaptured.length
+            ? `Gear check done: ${this.gearCaptured.join(", ")} updated.`
+            : "Gear check off.";
+        break;
+      case "gear:clear":
+        this.equipped = {};
+        this.p.equipped = undefined;
+        this.persist();
+        break;
+      case "onboarding:dismiss":
+        this.p.settings.onboardingDone = true;
         this.persist();
         break;
       case "settings:update":
@@ -411,6 +525,7 @@ export class Engine {
           thresholds: { ...this.p.settings.thresholds, ...(cmd.settings.thresholds ?? {}) },
           overlay: { ...this.p.settings.overlay, ...(cmd.settings.overlay ?? {}) },
         };
+        this.p.settings.overlay.scale = clampScale(this.p.settings.overlay.scale);
         this.persist();
         break;
       case "item:check":

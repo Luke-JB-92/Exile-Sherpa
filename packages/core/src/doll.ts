@@ -21,6 +21,8 @@ export interface DollSlot {
   /** Guide stat lines without numbers (Maxroll stat priorities), met or not. */
   checks: { text: string; met: boolean; optional?: boolean }[];
   notes?: string;
+  /** The equipped item as the game shows it, for the hover tooltip. */
+  tooltip?: { name: string; rarity: string; lines: { text: string; kind: string }[] };
   buy?: { label: string; url: string };
   craft?: string;
 }
@@ -95,6 +97,13 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
       bars,
       checks,
       notes: guide?.notes,
+      tooltip: mine
+        ? {
+            name: mine.name ? `${mine.name}\n${mine.baseType}` : mine.baseType,
+            rarity: mine.rarity,
+            lines: mine.mods.map((m) => ({ text: m.text, kind: m.kind })),
+          }
+        : undefined,
       buy,
       craft: state !== "ok" && craftable ? `or craft on your ${mine!.baseType}` : undefined,
     };

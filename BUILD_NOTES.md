@@ -150,6 +150,17 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 47. **Doll colours** changed on Lukas's feedback ("green looks like optimal"): red = survival gap, orange = guide mods missing, green = on target. The selected tile gets a light outline instead of a gold border, so selection never looks like a state.
 48. **Client.txt 1.0** confirmed with real lines: zones (`G1_1`, `G1_town`, `HideoutDreadnought`), level-ups, deaths. New in 1.0: "Successfully allocated passive skill id: …, name: …" lines (not used yet).
 
+**v0.4.0: PoB watcher, gear check, overlay shortcuts, new layout (14 Dec 2026)**
+
+49. **PoB watcher**: Sherpa follows one saved Path of Building build file (PoB's own save in `Documents\Path of Building (PoE2)\Builds`, not a game file). Polled every second (`fs.watchFile`), because `fs.watch` is unreliable in OneDrive folders. Every save with new content replaces the character. The Settings list shows `.xml` files up to 2 folders deep, plus Browse… for any other file.
+50. **Live level first**: PoB's "Auto" level mode derives the level from allocated passives, so a fresh character reads level 1. The header now shows the Client.txt level when it is higher (marked "live"; hover shows PoB's level). The checklist tells new users to switch Auto off.
+51. **No auto-accept of copied codes**: proposed earlier, skipped. Guide stage codes are usually the same class as the character, so a copied guide stage would overwrite the character. The watcher covers the same need.
+52. **Gear check** (Ctrl+Shift+G): while on, copied items count as equipped in their slot instead of getting a verdict. Rings fill Ring 1, then Ring 2. Flasks, charms and currency are skipped. Totals move by the flat difference of the swapped mods only (no "% increased" scaling, no attribute bonuses) until the next PoB snapshot, which replaces them. Kept across restarts; "Undo" goes back to PoB's items.
+53. **Overlay**: Ctrl+Shift+D opens or closes the card from the game (and shows the overlay if hidden). Size setting 75–200% (window size and zoom). The card shows how to do the next step, the top 2 upgrades, the next activity, the last item, the gear check state and the shortcuts. Shortcut clashes with other tools (Exiled Exchange 2 and similar) not checked.
+54. **Layout**: three columns from 1280 px (doll | slot detail | to-do list), below that the to-do list goes under. The to-do list merges activities and gear upgrades (6 at most) by tier, each with a "how" line. How lines stay general (no act numbers or places Sherpa can't check).
+55. **Hover tooltip**: the equipped item's mods grouped like the game (enchant/rune, implicit, explicit) in game-like colours. Item pictures: later (batch 2).
+56. **Getting started checklist**: ticks itself off from the app state (guide, PoB build saved, watcher, character, Client.txt). "Hide" closes it; Settings can show it again.
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Untested
@@ -161,7 +172,16 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 - **Trade search links** opening with filters applied (see 18).
 - pobb.in or pastebin links instead of raw codes: not supported. Paste the code itself.
 
-## Test checklist for your PC
+## Test checklist for v0.4
+
+1. Start the new zip. The getting-started checklist shows; step 2 is ticked if PoB has saved builds.
+2. In step 3, pick your build (for example `ranger_1.0`). **Expect**: "Following it" and your character in the header.
+3. In PoB: re-import, switch level Auto off, set the resistance penalty to your act, Ctrl+S. **Expect**: Sherpa updates within ~2 s with a blue "Character updated" bar.
+4. Hover a doll tile: the item tooltip shows.
+5. In game: Ctrl+Shift+D opens and closes the card without tabbing out. Ctrl+Shift+G, then Ctrl+C on each equipped item, then Ctrl+Shift+G again. **Expect**: the overlay shows "GEAR CHECK", the doll tiles show "Ctrl+C".
+6. Settings → Overlay size: try 125% and check it is readable and not cut off.
+
+## Test checklist for your PC (v0.2, kept for reference)
 
 1. Unzip `Exile-Sherpa-0.2.0-win-x64.zip` to a folder (for example `C:\Games\Exile Sherpa`). Double-click `Exile Sherpa.exe`. If SmartScreen appears, choose More info, then Run anyway. **Expect**: a small dark window, "Exile Sherpa", the "To get started" box, and the not-affiliated footer.
 2. Click **Load demo data**. **Expect**: a green EQUIP card for "Storm Spiral", 3 activities (Ascendancy trial first) and 3 gear slots (Ring 2 first). This confirms the packaged app works before you add your own data.

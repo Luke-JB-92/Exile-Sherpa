@@ -1,6 +1,6 @@
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, screen, shell, type Display } from "electron";
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
+import { basename, isAbsolute, join, relative } from "node:path";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
@@ -21,7 +21,7 @@ let engine: Engine;
 let tail: LogTail | undefined;
 let ninja: NinjaClient;
 let ninjaCache: MemoryCache;
-let registeredHotkey: string | undefined;
+const registeredHotkeys = new Map<string, string>(); // accelerator -> setting name
 let consoleErrors = 0;
 
 const dataDir = () => app.getPath("userData");
@@ -57,24 +57,82 @@ function applyWindowSettings() {
   win.setAlwaysOnTop(engine.p.settings.alwaysOnTop, "floating");
 }
 
-function registerHotkey() {
-  const key = engine.p.settings.hotkey;
-  if (registeredHotkey === key) return;
-  if (registeredHotkey) globalShortcut.unregister(registeredHotkey);
-  registeredHotkey = undefined;
-  engine.hotkeyError = undefined;
+// Global shortcuts work while the game has focus, so the overlay needs no clicks.
+function registerHotkeys() {
+  const s = engine.p.settings;
+  const wanted: [string, SherpaCommand][] = [
+    [s.hotkey, { type: "overlay:toggle" }],
+    [s.cardHotkey, { type: "card:toggle" }],
+    [s.gearHotkey, { type: "gear:toggle" }],
+  ];
+  globalShortcut.unregisterAll();
+  registeredHotkeys.clear();
+  const errors: string[] = [];
+  for (const [key, cmd] of wanted) {
+    if (!key) continue;
+    try {
+      if (globalShortcut.register(key, () => void handleCommand(cmd))) registeredHotkeys.set(key, cmd.type);
+      else errors.push(`Could not register ${key}; another program may be using it.`);
+    } catch {
+      errors.push(`"${key}" is not a valid shortcut.`);
+    }
+  }
+  engine.hotkeyError = errors.join(" ") || undefined;
+}
+
+// ---- Path of Building watcher: follow one saved build file; a save there refreshes the character.
+const pobFolder = () => join(app.getPath("documents"), "Path of Building (PoE2)", "Builds");
+let watchedPob: string | undefined;
+
+function listPobBuilds() {
+  const folder = pobFolder();
+  const out: string[] = [];
+  const walk = (dir: string, depth: number) => {
+    let entries: import("node:fs").Dirent[] = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (e.isDirectory() && depth < 2) walk(join(dir, e.name), depth + 1);
+      else if (e.isFile() && e.name.toLowerCase().endsWith(".xml")) out.push(relative(folder, join(dir, e.name)));
+    }
+  };
+  walk(folder, 0);
+  engine.setPobInfo({ folder, builds: out.sort((a, b) => a.localeCompare(b)) });
+}
+
+function readPobFile(path: string) {
   try {
-    const ok = globalShortcut.register(key, () => void handleCommand({ type: "overlay:toggle" }));
-    if (ok) registeredHotkey = key;
-    else engine.hotkeyError = `Could not register ${key}; another program may be using it.`;
-  } catch {
-    engine.hotkeyError = `"${key}" is not a valid shortcut.`;
+    if (statSync(path).size > 8_000_000) throw new Error("file too large");
+    engine.usePobXml(readFileSync(path, "utf8"), basename(path));
+  } catch (e) {
+    engine.setPobInfo({ error: `${basename(path)}: ${(e as Error).message}` });
+    engine.emit();
   }
 }
 
+function watchPob() {
+  const set = engine.p.settings.pobBuildFile;
+  const path = set && !isAbsolute(set) ? join(pobFolder(), set) : set; // the Settings list sends names relative to PoB's folder
+  if (watchedPob === path) return;
+  if (watchedPob) unwatchFile(watchedPob);
+  watchedPob = path || undefined;
+  engine.setPobInfo({ lastRead: undefined, error: undefined });
+  if (!path) return engine.emit();
+  // Polling, not fs.watch: reliable for files in OneDrive-synced Documents.
+  watchFile(path, { interval: 1000 }, (cur, prev) => {
+    if (cur.mtimeMs !== prev.mtimeMs && cur.size > 0) readPobFile(path);
+  });
+  readPobFile(path);
+}
+
 // ---- Overlay add-on: a small, click-through, always-on-top window that only shows text from the app.
-const OVERLAY_W = 260;
-const OVERLAY_H = 340; // fixed: the card is clamped inside, so it never grows down over the game
+const OVERLAY_W = 300;
+const OVERLAY_H = 600; // fixed: the card is clamped inside, so it never grows down over the game
+const overlayScale = () => engine.p.settings.overlay.scale / 100;
+const overlaySize = () => ({ width: Math.round(OVERLAY_W * overlayScale()), height: Math.round(OVERLAY_H * overlayScale()) });
 
 function overlayDisplay(): Display {
   const id = engine.p.settings.overlay.display;
@@ -86,9 +144,10 @@ function overlayPosition(): { x: number; y: number } {
   const wa = d.workArea;
   const saved = engine.p.settings.overlay.positions[String(d.id)];
   // Default: top edge, a quarter in from the left (clear of the boss bar and the minimap).
-  const p = saved ?? { x: wa.x + Math.round(wa.width / 4) - OVERLAY_W / 2, y: wa.y + 8 };
+  const { width } = overlaySize();
+  const p = saved ?? { x: wa.x + Math.round(wa.width / 4 - width / 2), y: wa.y + 8 };
   return {
-    x: Math.min(Math.max(p.x, wa.x), wa.x + wa.width - OVERLAY_W),
+    x: Math.min(Math.max(p.x, wa.x), wa.x + wa.width - width),
     y: Math.min(Math.max(p.y, wa.y), wa.y + wa.height - 40),
   };
 }
@@ -97,8 +156,7 @@ function createOverlay() {
   const p = overlayPosition();
   overlay = new BrowserWindow({
     ...p,
-    width: OVERLAY_W,
-    height: OVERLAY_H,
+    ...overlaySize(),
     frame: false,
     transparent: true,
     backgroundColor: "#00000000",
@@ -123,9 +181,17 @@ function createOverlay() {
     if (level === "error" || level === 3) consoleErrors++;
     console.log(`[overlay:${level}] ${details?.message ?? legacy[1]}`);
   });
+  overlay.webContents.on("did-finish-load", () => overlay?.webContents.setZoomFactor(overlayScale()));
   overlay.once("ready-to-show", () => overlay?.showInactive());
   overlay.on("closed", () => (overlay = null));
   void overlay.loadFile(join(__dirname, "../renderer/overlay.html"));
+}
+
+function applyOverlayScale() {
+  if (!overlay) return;
+  const b = overlay.getBounds();
+  overlay.setBounds({ x: b.x, y: b.y, ...overlaySize() });
+  overlay.webContents.setZoomFactor(overlayScale());
 }
 
 function syncOverlay() {
@@ -208,6 +274,22 @@ async function handleCommand(cmd: SherpaCommand) {
     case "window:hide":
       win?.hide();
       return;
+    case "card:toggle": {
+      const o = engine.p.settings.overlay;
+      // From the game: always show the overlay with the card open, or close the card.
+      engine.command({ type: "settings:update", settings: { overlay: { ...o, enabled: true, card: !(o.enabled && o.card) } } });
+      break;
+    }
+    case "pob:browse": {
+      const r = await dialog.showOpenDialog(win!, {
+        title: "Select your character's saved Path of Building build",
+        defaultPath: pobFolder(),
+        filters: [{ name: "Path of Building build", extensions: ["xml"] }],
+        properties: ["openFile"],
+      });
+      if (!r.canceled && r.filePaths[0]) engine.command({ type: "settings:update", settings: { pobBuildFile: r.filePaths[0] } });
+      break;
+    }
     case "overlay:toggle":
       engine.command({ type: "settings:update", settings: { overlay: { ...engine.p.settings.overlay, enabled: !engine.p.settings.overlay.enabled } } });
       break;
@@ -238,7 +320,9 @@ async function handleCommand(cmd: SherpaCommand) {
       engine.command(cmd);
   }
   const after = engine.p.settings;
-  if (after.hotkey !== before.hotkey) registerHotkey();
+  if (after.hotkey !== before.hotkey || after.cardHotkey !== before.cardHotkey || after.gearHotkey !== before.gearHotkey) registerHotkeys();
+  if (after.pobBuildFile !== before.pobBuildFile) watchPob();
+  if (after.overlay.scale !== before.overlay.scale) applyOverlayScale();
   if (after.alwaysOnTop !== before.alwaysOnTop) applyWindowSettings();
   if (after.overlay.enabled !== before.overlay.enabled) syncOverlay();
   if (after.clientTxtPath !== before.clientTxtPath) startLogTail();
@@ -342,7 +426,10 @@ app.whenReady().then(() => {
   ipcMain.handle("sherpa:cmd", (_e, cmd: SherpaCommand) => handleCommand(cmd));
   createWindow();
   if (!SCREENSHOT) syncOverlay();
-  registerHotkey();
+  registerHotkeys();
+  listPobBuilds();
+  setInterval(listPobBuilds, 30_000);
+  watchPob();
   startLogTail();
   if (DEMO) loadDemo();
   void pollClipboard();

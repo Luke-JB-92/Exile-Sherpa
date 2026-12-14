@@ -36,6 +36,18 @@ export interface Recommendation {
   priceEx?: number;
 }
 
+/** How to do each activity, in general terms (no act numbers or locations we can't check). */
+const ACTIVITY_HOW: Record<string, string> = {
+  ascendancy: "Run the Trial of the Sekhemas or the Trial of Chaos, then take the guide's next ascendancy node.",
+  "quest-bonus": "Go back through earlier acts and finish the side quests you skipped: their rewards (passive points, resistances, life) are permanent.",
+  "missing-gem": "Cut it from an Uncut Skill Gem (they drop in the campaign) or buy it on trade.",
+  "missing-support": "Cut it from an Uncut Support Gem and put it in your main skill's sockets.",
+  "gem-level": "Level it up with a higher-level Uncut Skill Gem.",
+  "unspent-passives": "Open the passive tree and follow the guide's path.",
+  "off-path-passives": "Refund them with gold in the passive tree, then follow the guide's path.",
+  farm: "Clear content you are fast at and sell what Sherpa marks SELL.",
+};
+
 export interface RankResult {
   activities: Recommendation[];
   gear: Recommendation[];
@@ -419,7 +431,7 @@ export function rank(ctx: RankContext): RankResult {
   // Activities.
   const activities: Recommendation[] = gaps
     .filter((g) => g.panel === "activity")
-    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason }));
+    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason, how: ACTIVITY_HOW[g.kind] }));
   for (const g of topGear) {
     if (g.priceEx === undefined) continue;
     const need = g.priceEx - (t.currencyOnHandEx ?? 0);
@@ -428,6 +440,7 @@ export function rank(ctx: RankContext): RankResult {
       tier: g.tier,
       score: 0.4 / Math.max(1, need / 10),
       title: `Farm about ${formatEx(Math.max(1, need))} for the ${g.slot} upgrade`,
+      how: ACTIVITY_HOW.farm,
     });
   }
   const hasCoreGaps = gaps.some((g) => g.tier <= 4);

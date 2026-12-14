@@ -15,6 +15,11 @@ against the guide), and an optional in-game overlay (a small click-through pill
 and card, toggled with Ctrl+Shift+S) shows the next step, best upgrade and the
 last copied item. Use windowed fullscreen in game.
 
+From v0.4 Sherpa can follow your saved Path of Building build (save in PoB and
+the character updates), a gear check (Ctrl+Shift+G, then Ctrl+C each equipped
+item) updates the doll without PoB, and Ctrl+Shift+D opens the overlay card
+from the game.
+
 **Fan-made, not affiliated with or endorsed by Grinding Gear Games.** It reads
 only the clipboard and the game's `Client.txt` log: no game memory, no game
 files, no automated input, no GGG API.

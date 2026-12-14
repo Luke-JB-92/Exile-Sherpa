@@ -98,11 +98,13 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .path-line { position: absolute; top: 14px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 3px; background: #2a2d33; }
 .path-line.done { background: #d4a650; }
 
-.board { flex: 1; min-height: 0; padding: 8px 20px 14px; display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; }
+/* Wide: doll | slot detail | to-do list. Narrower: the to-do list goes under both. */
+.board { flex: 1 0 auto; padding: 8px 20px 14px; display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr) minmax(300px, 380px); gap: 16px; align-items: start; }
+
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .card h2 { margin: 0; }
 .doll { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.tile { height: 74px; background: #1e2126; border: 2px solid var(--grey); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; min-width: 0; }
+.tile { position: relative; height: 74px; background: #1e2126; border: 2px solid var(--grey); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; min-width: 0; }
 .tile-name { font-size: 13px; font-weight: 600; }
 .tile-state { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile.st-survival { border-color: var(--red); }
@@ -112,6 +114,25 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .tile.st-mods .tile-state { color: var(--orange); }
 /* Selected: keep the state colour, add a light outline so it never reads as a state. */
 .tile.on { background: #262a31; outline: 2px solid var(--text); outline-offset: 2px; }
+.tile-flag { position: absolute; top: 4px; right: 5px; font-size: 9px; color: var(--blue); }
+/* Hover tooltip: the equipped item, in the game's colours. */
+.tip { display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 280px; background: #0d0e10; border: 1px solid #4a4030; border-radius: 6px; padding: 8px 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); pointer-events: none; }
+.tile:hover .tip, .tile:focus-visible .tip { display: flex; flex-direction: column; gap: 6px; }
+.doll .tile:nth-child(3n) .tip { left: auto; right: 0; }
+.doll .tile:nth-child(n + 7) .tip { top: auto; bottom: calc(100% + 6px); }
+.tip-name { font-weight: 600; font-size: 13px; color: #c8c8c8; white-space: pre-line; padding-bottom: 6px; border-bottom: 1px solid #3a3426; }
+.tip-name.r-unique { color: #af6025; }
+.tip-name.r-rare { color: #ffff77; }
+.tip-name.r-magic { color: #8888ff; }
+.tip-group { display: flex; flex-direction: column; gap: 1px; padding-bottom: 6px; border-bottom: 1px solid #2c313b; }
+.tip-group:last-child { border-bottom: 0; padding-bottom: 0; }
+.tip-line { font-size: 12px; color: #8888ff; white-space: normal; }
+.tip-line.k-implicit, .tip-line.k-enchant { color: #b4b4ff; }
+.tip-line.k-rune { color: #d0d0d0; }
+.tip-line.k-crafted { color: #b4b4ff; }
+.gearcheck { display: flex; flex-direction: column; gap: 4px; font-size: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.gearcheck .row { margin: 0; }
+.gc-on { color: var(--gold); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--soft); }
 .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--grey); vertical-align: 0; font-style: normal; }
 .sw.red { background: var(--red); }
@@ -145,9 +166,33 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .checks .opt.miss .mark { color: var(--muted); }
 .notes { font-size: 12px; color: var(--soft); border-left: 2px solid var(--line); padding-left: 8px; white-space: pre-line; }
 
-.todo { padding: 14px 16px; gap: 10px; }
-.todo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.todo-card { background: var(--card); border-radius: 8px; padding: 10px; font-size: 13px; }
+.todo { padding: 14px 16px; gap: 10px; overflow-y: auto; }
+.todo-list { display: flex; flex-direction: column; gap: 8px; }
+.todo-card { background: var(--card); border-radius: 8px; padding: 10px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; border-left: 3px solid var(--grey); }
+.todo-card.t-red { border-left-color: var(--red); }
+.todo-card.t-orange { border-left-color: var(--orange); }
+.todo-card.t-blue { border-left-color: var(--blue); }
+.todo-card.t-green { border-left-color: var(--green); }
+.todo-card.t-gold { border-left-color: var(--gold); }
+.todo-title { font-weight: 600; }
+.todo-how { color: var(--soft); font-size: 12px; }
+.todo-card .row { margin: 2px 0 0; font-size: 12px; gap: 12px; }
+
+/* Getting-started checklist */
+.onboard { margin: 10px 20px; background: var(--panel); border: 1px dashed #4a4030; border-radius: 10px; padding: 12px 16px; }
+.onboard-head { display: flex; align-items: center; justify-content: space-between; }
+.onboard-head h2 { margin: 0; }
+.onboard-head .row { margin: 0; }
+.steps { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px 18px; }
+.steps li { display: flex; gap: 10px; margin: 0; }
+.step-mark { flex: none; width: 22px; height: 22px; border-radius: 11px; border: 2px solid #3a3f48; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+.steps li.done .step-mark { background: var(--green); border-color: var(--green); color: #0c0f10; }
+.steps li.done b { color: var(--soft); }
+.step-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; overflow-wrap: anywhere; }
+.step-body b { font-size: 13px; }
+.pob-picker { display: flex; flex-direction: column; gap: 2px; }
+.pob-picker .row { margin: 2px 0; }
+.pob-picker select { max-width: 260px; }
 .tag { font-size: 11px; font-weight: 600; letter-spacing: 0.04em; margin-bottom: 2px; }
 .tag.red { color: var(--red); }
 .tag.orange { color: var(--orange); }
@@ -176,9 +221,13 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .verdict-body .minus { color: var(--red); }
 .verdict-side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; align-self: stretch; gap: 6px; }
 
+@media (max-width: 1280px) {
+  .board { grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); }
+  .board > .todo { grid-column: 1 / -1; }
+  .todo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+}
 @media (max-width: 960px) {
   .board { grid-template-columns: 1fr; }
-  .todo-grid { grid-template-columns: 1fr; }
   .inventory { flex-direction: column; }
   .inv-left { width: auto; }
 }

@@ -47,6 +47,7 @@ function Overlay() {
           ⋮⋮
         </span>
         <img src={logoUrl} alt="" width={16} height={16} />
+        {s.gearCheck.active && <span className="gc">GEAR CHECK</span>}
         {t.gaps && <span className="gaps">{t.gaps}</span>}
         <button
           className="next"
@@ -56,7 +57,7 @@ function Overlay() {
           {t.next}
         </button>
       </div>
-      {s.settings.overlay.card && t.rows.length > 0 && (
+      {s.settings.overlay.card && (t.rows.length > 0 || s.gearCheck.active) && (
         <div className="card">
           <div className="card-head">
             <img src={logoUrl} alt="" width={14} height={14} />
@@ -71,6 +72,7 @@ function Overlay() {
               {r.more && <span className="more">{r.more}</span>}
             </div>
           ))}
+          {t.keys && <div className="keys">{t.keys}</div>}
         </div>
       )}
     </div>
