@@ -380,17 +380,25 @@ function checkGameAdminFlag() {
 let keys: UtilityProcess | undefined;
 let keyRestarts = 0;
 let quitting = false;
+/** The key helper watches the game's inventory key (Settings), to show and hide the inventory frames. */
+function sendInventoryKey() {
+  keys?.postMessage({ type: "inventory-key", key: engine.p.settings.inventoryKey });
+}
 function startKeyListener() {
   keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile Sherpa key listener" });
-  keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[]; key?: "inventory" | "escape" | "enter" }) => {
-    if (m.type === "stats") diag(`keys in the last 30 s: ${(m.keys ?? 1) - 1}, Ctrl shortcuts (key codes; C = ${46}): ${m.ctrlCombos?.join(", ") || "none"}`);
+  sendInventoryKey();
+  keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[]; key?: string }) => {
+    if (m.type === "bad-inventory-key") {
+      engine.keyListenError = `Inventory key "${m.key}" is not a key Sherpa knows. Use a letter, a digit or F1-F12.`;
+      engine.emit();
+    } else if (m.type === "stats") diag(`keys in the last 30 s: ${(m.keys ?? 1) - 1}, Ctrl shortcuts (key codes; C = ${46}): ${m.ctrlCombos?.join(", ") || "none"}`);
     else if (m.type === "started") diag(`key listener started (Sherpa ${APP_VERSION}, helper process)`);
     else if (m.type === "first-key") diag("key listener: first key press received");
     else if (m.type === "error") {
       diag(`key listener failed: ${m.message}`);
       engine.keyListenError = `Ctrl+C detection is not available (${m.message}). Use Guide → Check an item.`;
       engine.emit();
-    } else if (m.type === "ui-key" && m.key) {
+    } else if (m.type === "ui-key" && (m.key === "inventory" || m.key === "escape" || m.key === "enter")) {
       engine.command({ type: "frames:key", key: m.key });
     } else if (m.type === "ctrl-c") {
       diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"})`);
@@ -477,7 +485,9 @@ async function handleCommand(cmd: SherpaCommand) {
       engine.command(cmd);
   }
   const after = engine.p.settings;
-  if (after.hotkey !== before.hotkey || after.cardHotkey !== before.cardHotkey || after.gearHotkey !== before.gearHotkey) registerHotkeys();
+  if (after.hotkey !== before.hotkey || after.cardHotkey !== before.cardHotkey || after.gearHotkey !== before.gearHotkey || after.framesHotkey !== before.framesHotkey)
+    registerHotkeys();
+  if (after.inventoryKey !== before.inventoryKey) sendInventoryKey();
   if (after.pobBuildFile !== before.pobBuildFile) watchPob();
   if (after.overlay.scale !== before.overlay.scale || after.overlay.card !== before.overlay.card) applyOverlayScale();
   if (after.alwaysOnTop !== before.alwaysOnTop) applyWindowSettings();

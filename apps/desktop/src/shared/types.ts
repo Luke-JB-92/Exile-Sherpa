@@ -12,6 +12,8 @@ export interface Settings {
   gearHotkey: string;
   /** Global shortcut: show or hide the inventory frames (and mark the corners while calibrating). */
   framesHotkey: string;
+  /** The game's inventory key (a letter, digit or F1-F12; uiohook key name), so the frames open and close with the inventory. */
+  inventoryKey: string;
   /** Inventory grid on screen (DIP): its outer top-left and bottom-right corners. */
   inventory?: { x0: number; y0: number; x1: number; y1: number };
   /** Path of Building's saved build file to follow as the character ("" = off). */

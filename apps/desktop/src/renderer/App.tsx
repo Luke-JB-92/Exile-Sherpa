@@ -680,6 +680,10 @@ function SettingsTab({ s }: { s: ViewState }) {
         <label className="field">
           Inventory frames show/hide shortcut (works in game)
           <input defaultValue={st.framesHotkey} onBlur={(e) => set({ framesHotkey: e.target.value.trim() })} />
+        </label>
+        <label className="field">
+          Your inventory key in game (a letter, digit or F1-F12; the frames open and close with it)
+          <input defaultValue={st.inventoryKey} maxLength={3} onBlur={(e) => set({ inventoryKey: e.target.value })} />
           {s.hotkeyError && <span className="warn">{s.hotkeyError}</span>}
         </label>
         <label className="check">
@@ -723,7 +727,7 @@ function SettingsTab({ s }: { s: ViewState }) {
         </label>
         <h3>Inventory frames</h3>
         <p className="muted">
-          Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). They show while your inventory is open (I opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
+          Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
           Copy an item while hovering its middle, so its frame lands on the right cells.
           Sherpa never reads the screen: it only uses where your mouse was when you pressed a key. Frames clear when you enter a new area.
           {s.frames.calibrating

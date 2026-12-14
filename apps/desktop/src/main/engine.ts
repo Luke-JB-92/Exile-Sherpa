@@ -37,7 +37,7 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.7.2";
+export const APP_VERSION = "0.7.3";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -55,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   cardHotkey: "CommandOrControl+Shift+D",
   gearHotkey: "CommandOrControl+Shift+G",
   framesHotkey: "CommandOrControl+Shift+F",
+  inventoryKey: "I",
   pobBuildFile: "",
   onboardingDone: false,
   alwaysOnTop: false,
@@ -641,6 +642,7 @@ export class Engine {
         this.persist();
         break;
       case "settings:update":
+        if (typeof cmd.settings.inventoryKey === "string") cmd.settings.inventoryKey = cmd.settings.inventoryKey.trim().toUpperCase() || "I";
         this.p.settings = {
           ...this.p.settings,
           ...cmd.settings,

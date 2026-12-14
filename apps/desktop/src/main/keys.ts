@@ -8,6 +8,13 @@ const CTRL = new Set<number>([UiohookKey.Ctrl, UiohookKey.CtrlRight]);
 let ctrlDown = false; // tracked here too: the event's ctrlKey flag alone missed Ctrl+C in game
 let keyCount = 0;
 let ctrlCombos: string[] = []; // keycodes pressed with Ctrl held (shortcuts, not typed text), for the diagnostics log
+let inventoryKey: number = UiohookKey.I; // the game's inventory key, set by the app from Settings
+(process as unknown as { parentPort: { on(ev: "message", f: (e: { data: { type: string; key?: string } }) => void): void } }).parentPort.on("message", (e) => {
+  if (e.data.type !== "inventory-key" || !e.data.key) return;
+  const code = (UiohookKey as Record<string, number>)[e.data.key];
+  if (code === undefined) port.postMessage({ type: "bad-inventory-key", key: e.data.key });
+  else inventoryKey = code;
+});
 
 uIOhook.on("keydown", (e) => {
   if (keyCount++ === 0) port.postMessage({ type: "first-key" });
@@ -18,10 +25,10 @@ uIOhook.on("keydown", (e) => {
   const ctrl = ctrlDown || e.ctrlKey;
   if (ctrl && ctrlCombos.length < 20) ctrlCombos.push(`${e.keycode}${e.ctrlKey ? "" : "(flag off)"}`);
   if (ctrl && e.keycode === UiohookKey.C) port.postMessage({ type: "ctrl-c" });
-  // The inventory frames follow the inventory panel: I opens/closes it, Esc closes panels, Enter opens chat
+  // The inventory frames follow the inventory panel: its key (I by default) opens/closes it, Esc closes panels, Enter opens chat
   // (so a typed "i" is not the inventory key). Only these three keys are passed on, never logged.
   else if (!ctrl && !e.altKey && !e.shiftKey && !e.metaKey) {
-    const ui = e.keycode === UiohookKey.I ? "inventory" : e.keycode === UiohookKey.Escape ? "escape" : e.keycode === UiohookKey.Enter ? "enter" : undefined;
+    const ui = e.keycode === inventoryKey ? "inventory" : e.keycode === UiohookKey.Escape ? "escape" : e.keycode === UiohookKey.Enter ? "enter" : undefined;
     if (ui) port.postMessage({ type: "ui-key", key: ui });
   }
 });
