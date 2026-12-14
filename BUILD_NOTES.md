@@ -110,6 +110,21 @@ v0.2 (item verdicts). v0.3+ (overlay frames, OCR, crafting) is out of scope.
 23. **Executable and logo**: the logo (option A, "Summit Trail", `apps/desktop/branding/logo.svg`) is the window and taskbar icon and appears in the header and About. The `.exe` file itself keeps Electron's default icon in Explorer, because you asked for no executable editing (`signAndEditExecutable` is off). To change the logo, replace `branding/logo.svg` and run `node scripts/render-logo.cjs apps/desktop/branding/logo.svg apps/desktop/build-resources`. Windows SmartScreen will warn that the exe is unsigned.
 24. Electron 45's clipboard API returns promises; the watcher uses it that way.
 
+## v0.3 (local Windows thread, 14 Dec 2026)
+
+Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `packageManager`, Git 2.56, gh 2.101, Python 3.13. v0.2.0 source: 61/61 tests, typecheck clean, build ok, app starts with 0 console errors.
+
+**Maxroll `.build` importer** (handover 7a). Guide page: "Choose .build files", or drop the files anywhere on the window. Real fixtures: `packages/core/test/fixtures/maxroll/` (Minion Army Spirit Walker, 5 stages); tests in `test/maxroll.test.ts`.
+
+25. **Stage level** = the lowest `level_interval` start in the file (1, 20, 55, 90, 95). With Maxroll stages the picked stage is the **last stage that starts at or below your level** (PoB stages keep "the stage you work towards").
+26. **In-stage entries** (skills, gear, passives): the entries whose interval contains your level; if none, the next upcoming ones; past the end, the last ones. Example: Early Mapping gear starts at 60, so at 55-59 you already see the level 60 targets.
+27. **Gear targets**: each Required stat line is a target mod without a number, so it is missing when your item lacks that stat (or has under 60% of a number the guide gives, e.g. "2 to Level of all Minion Skills"). "Pseudo" lines (total resistance, elemental resistance, attributes, maximum life, increased maximum ES) are met by any mod adding one of their stats, and use trade pseudo filters. Optional lines are kept for display only. "Weapon Filters Physical DPS" is not a mod and is skipped. Weapon swap, flasks and charms are not compared. `unique_name` makes that unique the target; "Runemastered Ironhead Spear" is resolved to the real base for trade search.
+28. **Ascendancy points**: the guide's ascendancy nodes for the stage, capped by level: 2 from 15, 4 from 35, 6 from 55, 8 from 75. **A guess from 0.x trial pacing**: check against 1.0.
+29. **Passives**: `.build` ids (`attributes37`) are not PoB's numeric ids, so there is no off-path check for Maxroll stages. The next node is guide step (your allocated tree points + 1). Names come from the guide itself: a step's "Next node: X" text names the following step's node; the very first step shows a cleaned id ("Attributes"). No extra tree data needed.
+30. **Gems**: names from Path of Building's gem data (new `packages/data/generated/gems.json`, MIT, `scripts/extract_gems.py`). All 70 gem ids in the 5 files resolve. `.build` has no gem levels, so there are no gem-level gaps for Maxroll stages. Main skill = first skill listed at your level. The crossbow's default attack is skipped. "Companion: {0}" matches any "Companion: <beast>".
+31. **Import**: files with the same planner link as the loaded guide update stages by name (or add them); any other guide is replaced. Stages are stored as validated JSON in the state file. Max 20 files, 4 MB each.
+32. **Fixtures**: the real `.build` files are the guide author's content (helmbreaker on Maxroll). Fine in a private repo; remove them before any public release.
+
 ## Untested
 
 - **Anything on Windows**: double-click start, the global shortcut, always-on-top over the game (needs windowed fullscreen), the Client.txt default paths, the `%APPDATA%` save path, opening links in the browser, high-DPI scaling.

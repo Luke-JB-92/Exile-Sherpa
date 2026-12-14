@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+Exile Sherpa: a read-only desktop coach for Path of Exile 2. It compares the user's character with a guide (one stage per level band), ranks the next activities and gear slots, and gives a verdict (EQUIP / SELL / SALVAGE / CRAFT) for items copied in game with Ctrl+C. Owner: Lukas. Full history and decisions: `builds/HANDOVER.md` and `BUILD_NOTES.md`.
+
+## Hard rules (from Lukas, never break)
+
+- Read-only. No automated mouse or keyboard input. No reading game memory or game files: only `Client.txt` and the clipboard. No GGG API. No scraping maxroll.gg (the user exports `.build` / PoB files himself and imports them).
+- Never touch PoE2 itself (no clicks or typing into the game, also not with computer use). Lukas does the in-game steps.
+- Don't copy code under GPL/AGPL or with an unclear licence. MIT data is fine when credited in `THIRD_PARTY_NOTICES.md` and in `ATTRIBUTION` (`packages/data/src/index.ts`).
+- Never present the app as official: keep "Not affiliated with or endorsed by Grinding Gear Games" in the main window footer and in Settings > About. The overlay card has no "fan-made" tag.
+- Licence: AGPL-3.0-or-later.
+- `signAndEditExecutable` stays `false` unless Lukas says otherwise.
+- On unattended runs: don't stop to ask; pick the most reasonable option, write it down in `BUILD_NOTES.md` (Assumptions) and keep going.
+
+## Commands
+
+pnpm workspace (pnpm 10.28 via `packageManager`), Node 22+ (24 works), TypeScript strict, Vitest.
+
+```powershell
+pnpm install
+pnpm test                                   # all Vitest suites (root vitest.config.ts)
+pnpm vitest run packages/core/test/rank.test.ts      # one file
+pnpm vitest run -t "picks the stage"                 # one test by name
+pnpm typecheck                              # tsc for core, data and desktop (no lint step exists)
+pnpm build                                  # apps/desktop/dist (esbuild main+preload, Vite renderer)
+pnpm --filter @exile-sherpa/desktop start   # run Electron from dist (build first)
+pnpm dist:win                               # apps/desktop/release/Exile-Sherpa-<ver>-win-x64.zip
+```
+
+Desktop env vars: `SHERPA_DEMO=1` (load demo data), `SHERPA_USER_DATA=<dir>` (separate state folder), `SHERPA_SCREENSHOT=<file.png>` (capture window and exit; exit code 2 if the renderer logged errors), `SHERPA_TAB=guide|settings`, `SHERPA_SELFTEST_CLIPBOARD=1`. Use `SHERPA_DEMO=1 SHERPA_SCREENSHOT=...` to verify UI changes with no console errors.
+
+Logo change: from `apps/desktop`, `node ../../scripts/render-logo.cjs branding/logo.svg build-resources`, then copy `icon-512.png` to `icon.png`.
+
+## Architecture
+
+Three packages, data flows one way: `data` + `core` are pure, `apps/desktop` owns all I/O.
+
+- **`packages/core`** (no I/O): `pob.ts` decodes PoB codes (base64url → zlib via fflate → XML via fast-xml-parser) into a `Build`; `itemText.ts` parses Ctrl+C text into an `Item`; `mods.ts` normalises mod text to a `template` (numbers → `#`, "reduced" → "increased" with negated values) and maps templates to `StatKey`s — templates are the join key across the whole app (item comparison, trade stat ids, guide targets). `rank.ts` `detectGaps` produces tiered gaps (1 survival, 2 permanent bonuses, 3 core build, 4 gear target, 5 next stage) and `rank` groups gear gaps by slot into `Recommendation`s (max 3 per panel, score = size/cost). `verdict.ts` judges a copied item against the equipped item and the stage target. `trade.ts` builds trade2 `?q=` URLs. `guide.ts` picks the stage: first stage whose level ≥ character level.
+- **`packages/data`**: generated JSON (`generated/`, made by `scripts/*.py` from Path of Building PoE2 and Exiled Exchange 2, both MIT) for tree ascendancy nodes (numeric PoB ids), item bases, trade stat ids keyed by mod template, campaign bonuses; `ninja.ts` is the cached, rate-limited poe.ninja price client.
+- **`apps/desktop`**: `main/engine.ts` is the whole app state machine, Electron-free so it is unit-tested (`apps/desktop/test/engine.test.ts`). It holds `Persisted` (settings, guide, character code), turns everything into one `ViewState` via `view()`, and handles `SherpaCommand`s. `main/main.ts` wires Electron: window, clipboard polling (400 ms; Electron 45 `clipboard.readText()` is a Promise), Client.txt tail (`logTail.ts`), global shortcut, persistence to `%APPDATA%\Exile Sherpa\exile-sherpa-state.json`, demo loading. Renderer ↔ main is a single channel pair: `sherpa:state` (push full `ViewState`) and `sherpa:cmd` (`SherpaCommand` union in `shared/types.ts`); preload exposes `window.sherpa`. URLs opened from the renderer must pass `ALLOWED_URL` in `engine.ts`. Adding a feature usually means: new field in `ViewState` / new command in `shared/types.ts`, handled in `engine.ts`, rendered in `renderer/App.tsx`.
+- **`test/e2e.test.ts`**: guide PoB codes + character code → both ranked panels → item verdict. Fixtures in `packages/core/test/fixtures` are synthetic (generated by `scripts/make-fixtures.mjs`); real guide fixtures (Maxroll `.build` files) are in `builds/test-data/`.
+
+## Current direction (v0.3)
+
+- Guide input: Maxroll in-game planner `.build` files (JSON, one per stage) are the main guide source; PoB codes stay as a second source. Format and mapping: `builds/HANDOVER.md` section 7a.
+- New main window: "layout D" (`builds/design/layout-D-reference.dc.html` is the spec): header, stage path, 3×3 gear doll with coloured borders, slot detail, "Before the next stage, do" cards, "From your inventory" verdict strip, not-affiliated footer. Colours: bg `#0b0d10`/`#14161a`, panels `#181a1f`/`#1c1f25`, borders `#2c313b`, text `#ece7da`, muted `#9a9ca3`, gold `#e0b866`, red `#ef8a80`, green `#7ccf80`. Fonts: Inter (UI), Marcellus (brand).
+- Overlay add-on: separate frameless, transparent, always-on-top, click-through window (pill + optional card), only shows text from the app. Rules in `builds/HANDOVER.md` section 6.

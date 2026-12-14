@@ -91,6 +91,7 @@ export function modWeight(m: Mod): number {
 }
 
 export function ascendancyPoints(build: Build, tree?: TreeInfo): number | undefined {
+  if (build.ascendancyPoints !== undefined) return build.ascendancyPoints;
   if (!tree) return undefined;
   if (!build.ascendancy) return 0;
   const nodes = new Set(tree.ascendancyNodes[build.ascendancy] ?? []);
@@ -192,9 +193,12 @@ export function detectGaps(ctx: RankContext): Gap[] {
   }
 
   // ---- Tier 3: core build ----------------------------------------------
+  // Gem names compared without case and punctuation ("Sniper's Mark" vs "Snipers Mark").
+  // "Companion: Wolf" counts as the guide's "Companion" (the beast is picked in game).
+  const gemKey = (name: string) => name.split(":")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
   const charGems = new Map<string, number>();
   for (const g of ch.skills.flatMap((s) => s.gems)) {
-    const k = g.name.toLowerCase();
+    const k = gemKey(g.name);
     charGems.set(k, Math.max(charGems.get(k) ?? 0, g.level));
   }
   const mainGroup = gd.skills.find((s) => s.enabled && s.gems.some((g) => !g.support && g.name === gd.mainSkill));
@@ -204,7 +208,7 @@ export function detectGaps(ctx: RankContext): Gap[] {
     const isMain = group === mainGroup;
     for (const g of group.gems) {
       if (!g.enabled) continue;
-      const k = g.name.toLowerCase();
+      const k = gemKey(g.name);
       if (seen.has(k)) continue;
       seen.add(k);
       const have = charGems.get(k);
@@ -244,7 +248,7 @@ export function detectGaps(ctx: RankContext): Gap[] {
       kind: "unspent-passives",
       size: Math.min(2, unspent / 3),
       cost: 1,
-      reason: `Spend ${unspent} unspent passive point${unspent === 1 ? "" : "s"} (guide path)`,
+      reason: `Spend ${unspent} unspent passive point${unspent === 1 ? "" : "s"} (${gd.passiveSteps?.[chTree.length] ? `next node: ${gd.passiveSteps[chTree.length].name}` : "guide path"})`,
     });
   }
   if (gdTree.size > 0) {

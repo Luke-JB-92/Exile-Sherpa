@@ -7,3 +7,4 @@ export * from "./clientLog.js";
 export * from "./trade.js";
 export * from "./rank.js";
 export * from "./verdict.js";
+export * from "./maxroll.js";

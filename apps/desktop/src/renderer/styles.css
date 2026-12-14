@@ -37,10 +37,10 @@ li.tier2 .tier-badge { background: #3e3420; color: #e9cf8c; }
 li.tier3 .tier-badge { background: #1f3440; color: #9fd0ee; }
 li.tier4 .tier-badge { background: #263a28; color: #a8dcab; }
 a { color: var(--accent); cursor: pointer; text-decoration: underline; }
-button { background: #2a2e36; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 9px; cursor: pointer; font: inherit; }
-button:hover { border-color: var(--accent); }
+button, label.button { display: inline-block; } button, label.button { background: #2a2e36; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 9px; cursor: pointer; font: inherit; }
+button:hover, label.button:hover { border-color: var(--accent); }
 button:disabled { opacity: 0.5; cursor: default; }
-button.primary { background: #3d3320; border-color: #6b5a33; }
+button.primary, label.button.primary { background: #3d3320; border-color: #6b5a33; }
 button.ghost { background: none; border-color: transparent; color: var(--muted); }
 button.danger { color: var(--red); }
 input, select, textarea { background: #111317; color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font: inherit; min-width: 0; }

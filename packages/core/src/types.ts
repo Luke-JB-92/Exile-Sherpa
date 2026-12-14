@@ -8,7 +8,9 @@ export type ModKind =
   | "crafted"
   | "fractured"
   | "desecrated"
-  | "unique";
+  | "unique"
+  /** Guide target for a trade pseudo total ("#% total Resistance"): matches any mod adding one of its stats. */
+  | "pseudo";
 
 export interface Mod {
   /** Mod text as shown in game, with range annotations removed. */
@@ -85,6 +87,22 @@ export interface Build {
   mainSkill?: string;
   /** Whether stat totals came from PoB's saved PlayerStat entries. */
   statsFromPob: boolean;
+  /** Guide builds from Maxroll .build files: ascendancy points the guide expects (passive ids are not PoB's). */
+  ascendancyPoints?: number;
+  /** Guide builds from Maxroll .build files: tree passives in allocation order, with display names. */
+  passiveSteps?: { id: string; name: string }[];
+  /** Guide builds from Maxroll .build files: stat priorities and notes per slot. */
+  slotGuides?: Record<string, SlotGuide>;
+}
+
+export interface SlotGuide {
+  baseType: string;
+  /** For example "Int Base". */
+  baseNote?: string;
+  unique?: string;
+  required: string[];
+  optional: string[];
+  notes?: string;
 }
 
 export interface GuideStage {
@@ -95,6 +113,8 @@ export interface GuideStage {
   code: string;
   /** Optional note on the content tier the stage expects (for example "Tier 5 maps"). */
   content?: string;
+  /** "maxroll": code holds a Maxroll .build file (JSON) and level is the level the stage starts at. Default: PoB code. */
+  source?: "pob" | "maxroll";
 }
 
 export interface Guide {

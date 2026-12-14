@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Layout D: Gear doll + inventory picks + movable overlay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0d10}
+a{color:#e0b866}a:hover{color:#f3d08a}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; padding: 32px; display: flex; gap: 32px; font-family: Inter, sans-serif; color: #ece7da; background: #0b0d10">
+  <div style="width: 1016px; height: 836px; background: #14161a; border: 1px solid #2c313b; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid #2c313b">
+      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#1c1f27" stroke="#c8a45a" stroke-width="1.5"/><path d="M6 25 L16 7 L26 25 Z" fill="#d4a650"/><path d="M16 7 L26 25 L20 25 Z" fill="#8a6428"/><circle cx="16" cy="6" r="2" fill="#fff4d6"/></svg>
+      <span style="font-family: Marcellus, serif; font-size: 18px; color: #e0b866">Exile Sherpa</span>
+      <span style="margin-left: auto; font-size: 13px; color: #a7a9ae">Level 58 Deadeye · Lightning Arrow</span>
+    </div>
+
+    <div style="padding: 14px 28px 4px; display: flex; align-items: center; gap: 0">
+      <sc-for list="{{ stages }}" as="s" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; flex: 1">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 180px">
+            <div style="width: 30px; height: 30px; border-radius: 15px; background: {{ s.fill }}; border: 2px solid {{ s.ring }}; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #0c0f10">{{ s.mark }}</div>
+            <div style="font-size: 13px; font-weight: 600; text-align: center">{{ s.label }}</div>
+            <div style="font-size: 12px; color: #9a9ca3">{{ s.sub }}</div>
+          </div>
+          <div style="flex: 1; height: 3px; background: {{ s.line }}; margin-bottom: 40px"></div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="flex: 1; padding: 8px 20px 14px; display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; min-height: 0">
+      <section style="background: #181a1f; border: 1px solid #2c313b; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 12px; letter-spacing: 0.1em; color: #c9b88f">YOUR GEAR VS THE GUIDE</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+          <sc-for list="{{ slots }}" as="sl" hint-placeholder-count="9">
+            <button onClick="{{ sl.pick }}" aria-pressed="{{ sl.on }}" style="height: 74px; background: {{ sl.bg }}; color: #ece7da; border: 2px solid {{ sl.border }}; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px">
+              <span style="font-size: 13px; font-weight: 600">{{ sl.name }}</span>
+              <span style="font-size: 11px; color: {{ sl.color }}">{{ sl.state }}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #a7a9ae">
+          <span><span style="color: #ef8a80">■</span> survival gap</span><span><span style="color: #7ccf80">■</span> guide mods missing</span><span><span style="color: #5a5f69">■</span> on target</span>
+        </div>
+      </section>
+
+      <section style="display: flex; flex-direction: column; gap: 14px; min-width: 0">
+        <div style="background: #1c1f25; border: 1px solid #3a3426; border-radius: 10px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: baseline; gap: 10px">
+            <span style="font-size: 22px; font-weight: 600">{{ cur.name }}</span>
+            <span style="font-size: 13px; color: {{ cur.color }}">{{ cur.state }}</span>
+          </div>
+          <div style="font-size: 13px; color: #a7a9ae">{{ cur.item }}</div>
+          <sc-for list="{{ cur.bars }}" as="b" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <div style="display: flex; justify-content: space-between; font-size: 13px"><span>{{ b.label }}</span><span style="color: #a7a9ae">{{ b.vals }}</span></div>
+              <div style="height: 8px; background: #2a2d33; border-radius: 4px"><div style="width: {{ b.pct }}; height: 8px; background: {{ b.color }}; border-radius: 4px"></div></div>
+            </div>
+          </sc-for>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px">
+            <a href="#trade" style="background: #3d3320; border: 1px solid #6b5a33; color: #ece7da; text-decoration: none; border-radius: 6px; padding: 10px 14px; font-size: 14px">{{ cur.buy }}</a>
+            <span style="font-size: 13px; color: #9a9ca3; align-self: center">{{ cur.craft }}</span>
+          </div>
+        </div>
+        <div style="background: #181a1f; border: 1px solid #2c313b; border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 12px; letter-spacing: 0.1em; color: #c9b88f">BEFORE THE NEXT STAGE, DO</h2>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+            <div style="background: #22252c; border-radius: 8px; padding: 10px; font-size: 13px"><div style="color: #e9b872; font-size: 11px; font-weight: 600">PERMANENT</div>Ascendancy trial (2 pts)</div>
+            <div style="background: #22252c; border-radius: 8px; padding: 10px; font-size: 13px"><div style="color: #6fb3dc; font-size: 11px; font-weight: 600">CORE BUILD</div>Lightning Penetration</div>
+            <div style="background: #22252c; border-radius: 8px; padding: 10px; font-size: 13px"><div style="color: #6fb3dc; font-size: 11px; font-weight: 600">CORE BUILD</div>Spend 2 passive points</div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div style="border-top: 1px solid #2c313b; padding: 14px 20px; display: flex; gap: 20px; align-items: stretch">
+      <div style="width: 230px; display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-size: 12px; letter-spacing: 0.1em; color: #c9b88f">FROM YOUR INVENTORY</h2>
+        <div style="font-size: 12px; color: #9a9ca3">Ctrl+C an item in game. Try one:</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px">
+          <sc-for list="{{ items }}" as="it" hint-placeholder-count="4">
+            <button onClick="{{ it.pick }}" aria-pressed="{{ it.on }}" style="background: {{ it.bg }}; color: #ece7da; border: 1px solid {{ it.border }}; border-radius: 4px; padding: 6px 8px; font-size: 12px; min-height: 32px">{{ it.label }}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="flex: 1; border: 2px solid {{ v.color }}; border-radius: 8px; padding: 12px 14px; display: flex; gap: 16px; align-items: flex-start">
+        <span style="font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: #0c0f10; background: {{ v.color }}; border-radius: 4px; padding: 4px 8px">{{ v.kind }}</span>
+        <div style="display: flex; flex-direction: column; gap: 4px; flex: 1">
+          <div style="font-weight: 600; font-size: 15px">{{ v.title }}</div>
+          <sc-for list="{{ v.lines }}" as="l" hint-placeholder-count="3">
+            <div style="font-size: 13px; color: {{ l.color }}">{{ l.text }}</div>
+          </sc-for>
+        </div>
+        <span style="font-size: 12px; color: #9a9ca3; align-self: flex-end">{{ v.slotNote }}</span>
+      </div>
+    </div>
+    <div style="font-size: 12px; color: #9a9ca3; padding: 8px 20px; border-top: 1px solid #2c313b">Fan-made, read-only tool. Not affiliated with or endorsed by Grinding Gear Games.</div>
+  </div>
+
+  <aside style="width: 328px; display: flex; flex-direction: column; gap: 12px">
+    <h2 style="margin: 0; font-size: 12px; letter-spacing: 0.1em; color: #c9b88f">OVERLAY ADD-ON · IN GAME</h2>
+    <div style="font-size: 14px; color: #a7a9ae; line-height: 1.45">The pill from A with the Summit Trail mark, mirrored from the app. Drag it anywhere on the screen by its grip; the position is remembered per monitor.</div>
+    <div onPointerMove="{{ dragMove }}" onPointerUp="{{ dragEnd }}" onPointerLeave="{{ dragEnd }}" style="position: relative; height: 300px; border-radius: 8px; overflow: hidden; border: 1px solid #2c313b; background: linear-gradient(180deg, #22302f, #0c0f10); touch-action: none; user-select: none">
+      <div style="position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: #8f9a98">Game screen</div>
+      <div style="position: absolute; left: 50%; top: 58%; width: 18px; height: 26px; margin-left: -9px; border-radius: 9px 9px 4px 4px; background: #5b6a68"></div>
+      <sc-if value="{{ overlayOn }}" hint-placeholder-val="{{ true }}">
+        <div style="position: absolute; left: {{ ox }}px; top: {{ oy }}px; width: 260px; display: flex; flex-direction: column; gap: 6px; font-family: Inter, sans-serif">
+          <div title="{{ ov.next }}" style="display: flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; background: rgba(18,20,23,0.94); border: 1px solid {{ gripBorder }}; border-radius: 14px; padding: 0 10px 0 2px; font-size: 11px; min-width: 0">
+            <span onPointerDown="{{ dragStart }}" title="Drag to move" style="flex: none; cursor: grab; color: #8a8d94; padding: 4px 4px; font-size: 12px; letter-spacing: -2px">⋮⋮</span>
+            <svg width="16" height="16" viewBox="0 0 32 32" aria-hidden="true" style="flex: none"><rect x="1" y="1" width="30" height="30" rx="8" fill="#1c1f27" stroke="#c8a45a" stroke-width="1.5"/><path d="M6 25 L16 7 L26 25 Z" fill="#d4a650"/><path d="M16 7 L26 25 L20 25 Z" fill="#8a6428"/><circle cx="16" cy="6" r="2" fill="#fff4d6"/></svg>
+            <span style="flex: none; white-space: nowrap; color: #0c0f10; background: #ef8a80; border-radius: 8px; padding: 1px 6px; font-weight: 700; font-size: 10px">{{ ov.gaps }}</span>
+            <span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ ov.next }}</span>
+          </div>
+          <sc-if value="{{ cardOpen }}" hint-placeholder-val="{{ true }}">
+            <div style="background: rgba(18,20,23,0.96); border: 1px solid #3a3426; border-radius: 8px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; align-items: center; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid #2c313b"><svg width="14" height="14" viewBox="0 0 32 32" aria-hidden="true" style="flex: none"><rect x="1" y="1" width="30" height="30" rx="8" fill="#1c1f27" stroke="#c8a45a" stroke-width="1.5"/><path d="M6 25 L16 7 L26 25 Z" fill="#d4a650"/><path d="M16 7 L26 25 L20 25 Z" fill="#8a6428"/><circle cx="16" cy="6" r="2" fill="#fff4d6"/></svg><span style="font-family: Marcellus, serif; font-size: 12px; color: #e0b866; white-space: nowrap">Exile Sherpa</span></div>
+              <sc-for list="{{ ov.rows }}" as="r" hint-placeholder-count="3">
+                <div style="display: flex; flex-direction: column; gap: 3px; min-width: 0">
+                  <span style="font-size: 9.5px; font-weight: 600; letter-spacing: 0.08em; color: #c9b88f">{{ r.label }}</span>
+                  <span title="{{ r.text }}" style="font-size: 11.5px; line-height: 1.35; color: {{ r.color }}; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{ r.text }}</span>
+                  <sc-if value="{{ r.more }}" hint-placeholder-val="{{ false }}"><span style="font-size: 10px; color: #8a8d94">{{ r.more }}</span></sc-if>
+                </div>
+              </sc-for>
+            </div>
+          </sc-if>
+        </div>
+      </sc-if>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <button onClick="{{ toggleOverlay }}" aria-pressed="{{ overlayOn }}" style="background: #23262b; color: #ece7da; border: 1px solid #3a3f48; border-radius: 6px; padding: 10px 14px; min-height: 44px; font-size: 14px">{{ overlayLabel }}</button>
+      <button onClick="{{ toggleCard }}" style="background: #23262b; color: #ece7da; border: 1px solid #3a3f48; border-radius: 6px; padding: 10px 14px; min-height: 44px; font-size: 14px">{{ cardLabel }}</button>
+      <button onClick="{{ toggleLong }}" aria-pressed="{{ longText }}" style="background: {{ longBg }}; color: #ece7da; border: 1px solid #3a3f48; border-radius: 6px; padding: 10px 14px; min-height: 44px; font-size: 14px">{{ longLabel }}</button>
+      <button onClick="{{ resetPos }}" style="background: transparent; color: #a7a9ae; border: 1px solid #3a3f48; border-radius: 6px; padding: 10px 14px; min-height: 44px; font-size: 14px">Reset position</button>
+    </div>
+    <div style="font-size: 13px; color: #9a9ca3; line-height: 1.45">Ctrl+Shift+S shows or hides it. Clicks pass through to the game everywhere except the grip and the pill. Long text: the pill keeps one line with an ellipsis, card lines wrap to two lines and show the full text on hover.</div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { slot: 'Ring 2', picked: 0, overlayOn: true, cardOpen: true, longText: false, ox: 58, oy: 10, drag: null }; }
+  renderVals() {
+    const R = '#ef8a80', G = '#7ccf80', N = '#5a5f69';
+    const data = {
+      'Helmet': { st: 'on target', c: N }, 'Amulet': { st: 'on target', c: N }, 'Weapon': { st: '+1 skill level', c: G },
+      'Body': { st: 'on target', c: N }, 'Ring 1': { st: 'on target', c: N }, 'Ring 2': { st: 'cold res, life', c: R },
+      'Gloves': { st: 'on target', c: N }, 'Belt': { st: 'Headhunter', c: G }, 'Boots': { st: 'move speed', c: G },
+    };
+    const details = {
+      'Ring 2': { item: 'Ghoul Band, Ruby Ring · guide: Rune Coil', bars: [{ label: 'Cold resistance (total)', vals: '61 / 75%', pct: '81%', color: R }, { label: 'Life on this slot', vals: '0 / 70', pct: '2%', color: R }], buy: 'Trade search ↗', craft: 'or craft on your Ruby Ring' },
+      'Belt': { item: 'Vise Cord, Wide Belt · guide: Headhunter', bars: [{ label: 'Guide unique', vals: 'missing', pct: '0%', color: G }], buy: 'Buy Headhunter, ~3900 ex ↗', craft: 'price from poe.ninja, 12 min old' },
+      'Boots': { item: 'Mire Track, Laced Boots · guide: Gale Stride', bars: [{ label: 'Movement speed', vals: '10 / 30%', pct: '33%', color: G }], buy: 'Trade search ↗', craft: 'or craft on your Laced Boots' },
+      'Weapon': { item: 'Grim Song, Dualstring Bow · guide: Storm Song', bars: [{ label: 'Projectile skill levels', vals: '+1 / +2', pct: '50%', color: G }, { label: 'Physical damage', vals: '70 / 120%', pct: '58%', color: G }], buy: 'Trade search ↗', craft: 'or craft on your Dualstring Bow' },
+    };
+    const sel = this.state.slot;
+    const slots = Object.keys(data).map((name) => {
+      const d = data[name], on = name === sel;
+      return { name, state: d.st, color: d.c === N ? '#9a9ca3' : d.c, border: on ? '#e0b866' : d.c, bg: on ? '#2a2618' : '#1e2126', on, pick: () => this.setState({ slot: name }) };
+    });
+    const det = details[sel] || { item: 'Matches the guide target for this stage', bars: [], buy: 'Nothing to buy', craft: '' };
+    const S = '#a7a9ae', Y = '#e2be55', B = '#6fb3dc';
+    const verdicts = [
+      { kind: 'EQUIP', color: G, slot: 'Ring 2', title: 'Storm Spiral → Ring 2', slotNote: 'Fills the red slot on the doll', lines: [{ text: '+ fills cold res gap (cap reached)', color: G }, { text: '+ adds 68 life (guide 70+)', color: G }, { text: '− loses 25% fire res (still capped)', color: R }] },
+      { kind: 'SALVAGE', color: S, slot: 'Gloves', title: 'Grim Paw gloves', slotNote: 'Compared with your Gloves', lines: [{ text: 'Not an upgrade over your gloves', color: '#ece7da' }, { text: 'Salvage for its 12% quality', color: S }] },
+      { kind: 'SELL', color: Y, slot: null, title: 'Exalted Orb ×7', slotNote: 'Currency, no slot', lines: [{ text: 'Worth about 7 ex (poe.ninja)', color: '#ece7da' }] },
+      { kind: 'CRAFT', color: B, slot: 'Body', title: 'Quilted Vest, item level 82', slotNote: "The guide's Body base", lines: [{ text: "The guide's body armour base", color: '#ece7da' }, { text: 'Identify first: it may already be good', color: S }] },
+    ];
+    const st = this.state;
+    const v = verdicts[st.picked];
+    return {
+      stages: [
+        { label: 'Act 1–3 leveling', sub: 'Lv 30 · done', mark: '✓', fill: '#d4a650', ring: '#d4a650', line: '#d4a650' },
+        { label: 'Campaign end / early maps', sub: 'You: Lv 58 of 65', mark: '2', fill: '#1c1f25', ring: '#e0b866', line: '#2a2d33' },
+        { label: 'Endgame', sub: 'Lv 90', mark: '3', fill: '#1c1f25', ring: '#3a3f48', line: 'transparent' },
+      ],
+      slots,
+      cur: { name: sel, state: data[sel].st, color: data[sel].c === N ? '#9a9ca3' : data[sel].c, ...det },
+      items: ['Rare ring', 'Gloves', 'Exalts', 'Unid. vest'].map((label, i) => ({ label, on: i === st.picked, bg: i === st.picked ? '#2a2618' : '#23262b', border: i === st.picked ? '#e0b866' : '#3a3f48', pick: () => this.setState({ picked: i, ...(verdicts[i].slot ? { slot: verdicts[i].slot } : {}) }) })),
+      v,
+      overlayOn: st.overlayOn,
+      overlayLabel: st.overlayOn ? 'Hide overlay' : 'Show overlay',
+      toggleOverlay: () => this.setState({ overlayOn: !st.overlayOn }),
+      cardOpen: st.cardOpen,
+      cardLabel: st.cardOpen ? 'Pill only' : 'Pill + card',
+      toggleCard: () => this.setState({ cardOpen: !st.cardOpen }),
+      ox: st.ox, oy: st.oy,
+      ov: st.longText ? {
+        gaps: '4 gaps',
+        next: 'Complete the Trial of the Sekhemas for your third and fourth Ascendancy points',
+        rows: [
+          { label: 'UPGRADE', color: '#ece7da', text: 'Ring 2: cold resistance 14% under cap and maximum life 26% below the guide target for this stage', more: '+3 more upgrades in the app' },
+          { label: 'DO NEXT', color: '#ece7da', text: 'Socket Lightning Penetration into Lightning Arrow and spend your two unspent passive points on the guide path', more: '' },
+          { label: 'LAST ITEM', color: v.color, text: 'EQUIP · Storm Spiral, Sapphire Ring of the Polar Expedition → Ring 2, fills the cold resistance gap and adds 68 life', more: '' },
+        ],
+      } : {
+        gaps: '2 gaps',
+        next: 'Ascendancy trial',
+        rows: [
+          { label: 'UPGRADE', color: '#ece7da', text: 'Ring 2: cold res 14% under cap', more: '' },
+          { label: 'LAST ITEM', color: v.color, text: v.kind + ' · ' + v.title, more: '' },
+        ],
+      },
+      longText: st.longText,
+      longLabel: st.longText ? 'Short text' : 'Long text',
+      longBg: st.longText ? '#2a2618' : '#23262b',
+      toggleLong: () => this.setState({ longText: !st.longText, cardOpen: true }),
+      gripBorder: st.drag ? '#e0b866' : '#5a4a2a',
+      dragStart: (e) => { e.preventDefault(); this.setState({ drag: { sx: e.clientX, sy: e.clientY, ox: this.state.ox, oy: this.state.oy } }); },
+      dragMove: (e) => { const d = this.state.drag; if (!d) return; const nx = Math.max(0, Math.min(66, d.ox + e.clientX - d.sx)); const ny = Math.max(0, Math.min(270, d.oy + e.clientY - d.sy)); this.setState({ ox: nx, oy: ny }); },
+      dragEnd: () => { if (this.state.drag) this.setState({ drag: null }); },
+      resetPos: () => this.setState({ ox: 58, oy: 10 }),
+    };
+  }
+}
+</script>
+</body>
+</html>

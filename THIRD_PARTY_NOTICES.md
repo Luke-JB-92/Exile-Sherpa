@@ -10,7 +10,8 @@ Grinding Gear Games. Game data is (c) Grinding Gear Games.
 https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2
 Used for: passive tree ascendancy/notable node ids (tree 1_0) and item base
 names/types, extracted into packages/data/generated/{tree,bases}.json by
-scripts/extract_pob.py. No PoB code is included.
+scripts/extract_pob.py, and gem names (src/Data/Gems.lua), extracted into
+packages/data/generated/gems.json by scripts/extract_gems.py. No PoB code is included.
 
 Path of Building Community:
 

@@ -93,7 +93,7 @@ describe("desktop engine", () => {
     expect(p.guide.stages).toHaveLength(1);
     // unreadable stage code does not crash the view
     const { e } = makeEngine(p);
-    expect(e.view().guide.stages[0].summary).toBe("Unreadable PoB code");
+    expect(e.view().guide.stages[0].summary).toBe("Unreadable guide stage");
   });
 });
 

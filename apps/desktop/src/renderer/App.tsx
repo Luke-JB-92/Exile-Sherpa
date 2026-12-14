@@ -6,6 +6,12 @@ import logoUrl from "../../branding/logo.svg";
 type Tab = "coach" | "guide" | "settings";
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
 
+/** Reads Maxroll .build files picked or dropped by the user and hands them to the engine. */
+async function importBuildFiles(list: FileList | null | undefined) {
+  const picked = Array.from(list ?? []).filter((f) => /\.(build|json)$/i.test(f.name));
+  if (picked.length) void send({ type: "guide:import", files: await Promise.all(picked.map(async (f) => ({ name: f.name, text: await f.text() }))) });
+}
+
 export function App() {
   const [state, setState] = useState<ViewState | null>(null);
   const [tab, setTab] = useState<Tab>(() => (new URLSearchParams(location.search).get("tab") as Tab) || "coach");
@@ -15,7 +21,14 @@ export function App() {
   }, []);
   if (!state) return <div className="loading">Loading…</div>;
   return (
-    <div className="app">
+    <div
+      className="app"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        void importBuildFiles(e.dataTransfer.files);
+      }}
+    >
       <header className="top">
         <span className="brand">
           <img className="logo" src={logoUrl} alt="" width={22} height={22} />
@@ -104,7 +117,10 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
         <div className="empty">
           <p>To get started:</p>
           <ol>
-            <li>In Path of Building (PoE2), open each stage of your guide and copy its build code (Export, Copy). Choose "Add as guide stage".</li>
+            <li>
+              Export each stage of your guide from Maxroll's build planner as a <code>.build</code> file and drop them all here (or use the <a onClick={goGuide}>Guide</a> page).
+              A Path of Building code per stage works too: copy it and choose "Add as guide stage".
+            </li>
             <li>Import your own character in Path of Building, copy its code and choose "Use as character".</li>
           </ol>
           <p className="muted">
@@ -201,12 +217,20 @@ function GuideTab({ s }: { s: ViewState }) {
   return (
     <>
       <section className="panel">
+        <h2>Import a Maxroll guide</h2>
+        <div className="muted">Export each stage from Maxroll's build planner as a .build file, then choose or drop them all at once. Files from the same guide update its stages.</div>
+        <label className="button primary">
+          Choose .build files
+          <input type="file" accept=".build,.json" multiple hidden onChange={(e) => void importBuildFiles(e.target.files).then(() => (e.target.value = ""))} />
+        </label>
+      </section>
+      <section className="panel">
         <h2>Guide</h2>
         <label className="field">
           Name
-          <input defaultValue={s.guide.name} onBlur={(e) => send({ type: "guide:rename", name: e.target.value })} />
+          <input key={s.guide.name} defaultValue={s.guide.name} onBlur={(e) => send({ type: "guide:rename", name: e.target.value })} />
         </label>
-        {s.guide.stages.length === 0 && <div className="muted">No stages yet. Copy or paste a PoB code for each guide stage.</div>}
+        {s.guide.stages.length === 0 && <div className="muted">No stages yet. Import .build files above, or copy or paste a PoB code for each guide stage.</div>}
         {s.guide.stages.map((st) => (
           <div key={st.id} className={`stage ${s.stage?.id === st.id ? "current" : ""}`}>
             <div className="row">

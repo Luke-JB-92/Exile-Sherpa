@@ -145,9 +145,20 @@ export function itemContributions(item: Item | undefined): Partial<Record<StatKe
   return out;
 }
 
+/** Stats a guide "pseudo" target accepts; any one of them satisfies it. Templates as in trade-stats.json. */
+const PSEUDO_STATS: Record<string, StatKey[]> = {
+  "#% total Resistance": ["fireRes", "coldRes", "lightningRes", "chaosRes"],
+  "#% total Elemental Resistance": ["fireRes", "coldRes", "lightningRes"],
+  "# total to Attributes": ["strength", "dexterity", "intelligence"],
+  "#% total increased maximum Energy Shield": ["esPct"],
+  "# total maximum Life": ["life"],
+};
+
 /** Is the mod one of the "build-relevant" templates of a target item? */
 export function sameStat(a: Mod, b: Mod): boolean {
   if (a.template === b.template) return true;
+  const [pseudo, other] = a.kind === "pseudo" ? [a, b] : b.kind === "pseudo" ? [b, a] : [];
+  if (pseudo && other) return Object.keys(modContributions(other)).some((k) => PSEUDO_STATS[pseudo.template]?.includes(k as StatKey));
   const ca = Object.keys(modContributions(a));
   const cb = Object.keys(modContributions(b));
   return ca.length > 0 && ca.length === cb.length && ca.every((k) => cb.includes(k));

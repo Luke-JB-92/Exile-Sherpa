@@ -18,6 +18,7 @@ export interface StageView {
   label: string;
   level: number;
   content?: string;
+  source?: "pob" | "maxroll";
   summary: string;
 }
 
@@ -46,6 +47,7 @@ export type SherpaCommand =
   | { type: "stage:remove"; id: string }
   | { type: "guide:rename"; name: string }
   | { type: "guide:clear" }
+  | { type: "guide:import"; files: { name: string; text: string }[] }
   | { type: "character:clear" }
   | { type: "settings:update"; settings: Partial<Settings> }
   | { type: "item:check"; text: string }

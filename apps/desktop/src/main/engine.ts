@@ -4,6 +4,10 @@ import {
   describeBuild,
   isPobCode,
   itemVerdict,
+  maxrollStageBuild,
+  maxrollStageLevel,
+  parseMaxrollBuild,
+  splitMaxrollName,
   looksLikeItemText,
   newStageId,
   nextStage,
@@ -14,11 +18,13 @@ import {
   summarizeLog,
   type Build,
   type Guide,
+  type GuideStage,
   type LogEvent,
+  type MaxrollBuildFile,
   type LogSummary,
   type PriceIndex,
 } from "@exile-sherpa/core";
-import { baseClass, expectedCampaignBonuses, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
 export const APP_VERSION = "0.2.0";
@@ -56,7 +62,9 @@ export function sanitizePersisted(raw: unknown): Persisted {
   if (r.guide && Array.isArray(r.guide.stages)) {
     p.guide = {
       name: typeof r.guide.name === "string" ? r.guide.name : "My guide",
-      stages: r.guide.stages.filter((s: any) => s && typeof s.code === "string" && typeof s.id === "string"),
+      stages: r.guide.stages
+        .filter((s: any) => s && typeof s.code === "string" && typeof s.id === "string")
+        .map((s: any) => ({ ...s, source: s.source === "maxroll" ? "maxroll" : undefined })),
     };
   }
   if (typeof r.characterCode === "string") p.characterCode = r.characterCode;
@@ -75,6 +83,7 @@ const ALLOWED_URL = /^https:\/\/(www\.pathofexile\.com\/trade2\/|poe\.ninja\/|gi
 export class Engine {
   p: Persisted;
   private builds = new Map<string, Build>();
+  private maxrollFiles = new Map<string, MaxrollBuildFile | null>();
   private character?: Build;
   private pendingCode?: string;
   private pendingSummary?: string;
@@ -111,6 +120,57 @@ export class Engine {
     return b;
   }
 
+  private maxroll(code: string): MaxrollBuildFile | undefined {
+    if (!this.maxrollFiles.has(code)) {
+      try {
+        this.maxrollFiles.set(code, parseMaxrollBuild(code));
+      } catch {
+        this.maxrollFiles.set(code, null);
+      }
+    }
+    return this.maxrollFiles.get(code) ?? undefined;
+  }
+
+  /** The guide target of a stage; Maxroll stages depend on the character level. */
+  stageBuild(st: GuideStage, level: number): Build | undefined {
+    if (st.source !== "maxroll") return this.build(st.code);
+    const f = this.maxroll(st.code);
+    return f && maxrollStageBuild(f, level, { gemName, resolveBase, ascendancy: ascendancyById });
+  }
+
+  /**
+   * Imports Maxroll .build files (one per stage). Files from the guide already loaded (same
+   * planner link) replace stages with the same name or are added; any other guide is replaced.
+   */
+  importBuilds(files: { name: string; text: string }[]) {
+    const parsed: MaxrollBuildFile[] = [];
+    for (const f of Array.isArray(files) ? files.slice(0, 20) : []) {
+      try {
+        if (typeof f?.text !== "string" || f.text.length > 4_000_000) throw new Error("not a readable file");
+        parsed.push(parseMaxrollBuild(f.text));
+      } catch (e) {
+        this.errors.push(`${String(f?.name ?? "File").slice(0, 80)}: ${(e as Error).message}`);
+      }
+    }
+    if (!parsed.length) return this.emit();
+    const link = parsed[0].link;
+    const g = this.p.guide;
+    const sameGuide = g.stages.length > 0 && g.stages.every((s) => s.source === "maxroll" && this.maxroll(s.code)?.link === link);
+    if (!sameGuide) {
+      this.p.guide = { name: splitMaxrollName(parsed[0].name).guide, stages: [] };
+      this.p.settings.stageOverride = null;
+    }
+    for (const file of parsed) {
+      const label = splitMaxrollName(file.name).stage;
+      const stage: GuideStage = { id: newStageId(), label, level: maxrollStageLevel(file), code: JSON.stringify(file), source: "maxroll" };
+      const i = this.p.guide.stages.findIndex((s) => s.label === label);
+      if (i >= 0) this.p.guide.stages[i] = { ...stage, id: this.p.guide.stages[i].id, content: this.p.guide.stages[i].content };
+      else this.p.guide.stages.push(stage);
+    }
+    this.persist();
+    this.emit();
+  }
+
   /** Live level from Client.txt, if it belongs to the loaded character's class. */
   liveLevel(): number | undefined {
     const ch = this.character;
@@ -133,7 +193,7 @@ export class Engine {
     const level = Math.max(this.character?.level ?? 1, live ?? 0);
     const stage = pickStage(this.p.guide, level, s.stageOverride);
     let ranking: ViewState["ranking"];
-    const stageBuild = stage ? this.build(stage.code) : undefined;
+    const stageBuild = stage ? this.stageBuild(stage, level) : undefined;
     if (this.character && stage && stageBuild) {
       const name = this.log.activeChar;
       let campaign: { received: number; expected: number; throughAct: string } | undefined;
@@ -163,8 +223,8 @@ export class Engine {
       guide: {
         name: this.p.guide.name,
         stages: stages.map((st) => {
-          const b = this.build(st.code);
-          return { id: st.id, label: st.label, level: st.level, content: st.content, summary: b ? describeBuild(b) : "Unreadable PoB code" };
+          const b = this.stageBuild(st, st.level);
+          return { id: st.id, label: st.label, level: st.level, content: st.content, source: st.source, summary: b ? describeBuild(b) : "Unreadable guide stage" };
         }),
       },
       stage: stage ? { id: stage.id, label: stage.label, auto: !s.stageOverride || s.stageOverride !== stage.id } : undefined,
@@ -218,7 +278,7 @@ export class Engine {
       const stage = pickStage(this.p.guide, level, this.p.settings.stageOverride);
       const v = itemVerdict(item, {
         character: this.character,
-        stageBuild: stage ? this.build(stage.code) : undefined,
+        stageBuild: stage ? this.stageBuild(stage, level) : undefined,
         stageLabel: stage?.label,
         prices: this.prices,
         thresholds: this.p.settings.thresholds,
@@ -316,6 +376,9 @@ export class Engine {
         this.p.guide.name = cmd.name;
         this.persist();
         break;
+      case "guide:import":
+        this.importBuilds(cmd.files);
+        return;
       case "guide:clear":
         this.p.guide = { name: "My guide", stages: [] };
         this.p.settings.stageOverride = null;

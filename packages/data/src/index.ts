@@ -2,12 +2,13 @@ import treeJson from "../generated/tree.json";
 import basesJson from "../generated/bases.json";
 import tradeStatsJson from "../generated/trade-stats.json";
 import campaignJson from "../generated/campaign-bonuses.json";
+import gemsJson from "../generated/gems.json";
 import type { TreeInfo, TradeStatMap } from "@exile-sherpa/core";
 
 export * from "./ninja.js";
 
 export const ATTRIBUTION = [
-  "Passive tree and item base data: Path of Building Community (PoE2), MIT licence, https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2. Game data (c) Grinding Gear Games.",
+  "Passive tree, item base and gem data: Path of Building Community (PoE2), MIT licence, https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2. Game data (c) Grinding Gear Games.",
   "Trade stat ids: Exiled Exchange 2, MIT licence, https://github.com/Kvan7/Exiled-Exchange-2.",
   "Prices: poe.ninja, https://poe.ninja.",
 ];
@@ -68,4 +69,21 @@ export function expectedCampaignBonuses(highestAct: number): { expected: number;
   const done = campaignActs.filter((a) => a.act < Math.floor(highestAct));
   if (!done.length) return undefined;
   return { expected: done.reduce((s, a) => s + a.bonuses.length, 0), throughAct: done[done.length - 1].label };
+}
+
+const gems: Record<string, string> = (gemsJson as { gems: Record<string, string> }).gems;
+
+/** Gem name for a metadata id ("Metadata/Items/Gem/SupportGemRageThree" -> "Rage III"). */
+export function gemName(id: string): string | undefined {
+  const seg = id.split("/").pop() ?? id;
+  const sup = /^SupportGem(.+?)(Two|Three|Four)?$/.exec(seg); // PoB keys some supports as SkillGem<X>Support<Tier>
+  return gems[seg] ?? (sup ? gems[`SkillGem${sup[1]}Support${sup[2] ?? ""}`] : undefined);
+}
+
+/** Internal ascendancy id from Maxroll ("Huntress2") -> class and ascendancy name (PoB's class order). */
+export function ascendancyById(id: string): { className: string; ascendancy?: string } | undefined {
+  const m = /^([A-Za-z]+?)(\d+)?$/.exec(id);
+  const cls = m && Object.keys(classes).find((c) => c.toLowerCase() === m[1].toLowerCase());
+  if (!cls) return undefined;
+  return { className: cls, ascendancy: m![2] ? classes[cls][Number(m![2]) - 1] : undefined };
 }
