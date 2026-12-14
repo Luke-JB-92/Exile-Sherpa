@@ -34,7 +34,7 @@ describe("overlay text", () => {
     expect(t.rows[2].more).toMatch(/^\+\d+ more upgrades? in the app$/);
     expect(t.rows[4]).toMatchObject({ tone: "green", text: "EQUIP · Storm Spiral → Ring 2, fills cold res gap (+62%, cap reached)" });
     // docked layout: three columns and the last item for the one-line view
-    expect(t.cols.map((c) => c.label)).toEqual(["DO NEXT", "UPGRADE", "LAST ITEM"]);
+    expect(t.cols.map((c) => c.label)).toEqual(["Do next", "Upgrade", "Last item"]);
     expect(t.cols[0]).toMatchObject({ text: v.ranking!.activities[0].title, sub: v.ranking!.activities[0].how });
     expect(t.cols[1].sub).toBe(`Then: ${v.ranking!.gear[1].title}`);
     expect(t.cols[2]).toMatchObject({ text: "EQUIP · Storm Spiral → Ring 2", sub: "fills cold res gap (+62%, cap reached)", tone: "green" });

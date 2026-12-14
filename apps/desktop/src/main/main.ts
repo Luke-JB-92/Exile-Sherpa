@@ -370,7 +370,11 @@ async function handleCommand(cmd: SherpaCommand) {
       overlay?.setIgnoreMouseEvents(!cmd.over, { forward: true });
       return;
     case "overlay:move":
-      if (Number.isFinite(cmd.x) && Number.isFinite(cmd.y)) overlay?.setPosition(Math.round(cmd.x), Math.round(cmd.y));
+      // setBounds with the fixed size, not setPosition: at 150% Windows scaling setPosition grows the window on every call
+      if (overlay && Number.isFinite(cmd.x) && Number.isFinite(cmd.y)) {
+        const { width, height } = overlayBounds();
+        overlay.setBounds({ x: Math.round(cmd.x), y: Math.round(cmd.y), width, height });
+      }
       return;
     case "overlay:moved":
       saveOverlayPosition();

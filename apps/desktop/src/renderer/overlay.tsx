@@ -60,33 +60,33 @@ function Overlay() {
   );
   const gearRow = t.rows.find((r) => r.label === "GEAR CHECK");
 
-  if (o.dock)
+  if (o.dock) {
+    const gaps = t.gaps && (
+      <span className="dgaps" title="Gear slots that need work">
+        <i className="dia red" />
+        {t.gaps}
+      </span>
+    );
+    const keys = (k: string) =>
+      k
+        .replace("CommandOrControl", "Ctrl")
+        .split("+")
+        .map((x) => <kbd key={x}>{x}</kbd>);
     return (
       <div className="dockwrap">
-        <div className={`dock${dragging ? " dragging" : ""}`}>
+        <div className={`dock${dragging ? " dragging" : ""}${o.card ? " open" : ""}`}>
+          <i className="dia cap l" />
+          <i className="dia cap r" />
           {o.card ? (
             <>
-              <div className="dhead">
-                {grip}
-                {logo}
-                <span className="brand">Exile Sherpa</span>
-                {t.who && <span className="who">{t.who}</span>}
-                {badges}
-                <span className="dkeys">{t.keys}</span>
-                <button className="fold" title="Show one line only" {...hot} onClick={toggleCard}>
-                  ▾
-                </button>
-              </div>
-              {gearRow && (
-                <div className="dgc">
-                  {gearRow.text} · {gearRow.more}
-                </div>
-              )}
+              <span className="emblem">
+                <img src={logoUrl} alt="" width={16} height={16} />
+              </span>
               {t.cols.length > 0 ? (
                 <div className="dcols" style={{ gridTemplateColumns: `repeat(${t.cols.length}, minmax(0, 1fr))` }}>
                   {t.cols.map((c) => (
                     <div key={c.label} className="dcol">
-                      <span className="label">{c.label}</span>
+                      <span className="dlabel">{c.label}</span>
                       <span className={`dt ${c.tone ?? ""}`} title={c.text}>
                         {c.text}
                       </span>
@@ -99,23 +99,44 @@ function Overlay() {
                   ))}
                 </div>
               ) : (
-                <div className="dgc muted">{t.next}</div>
+                <div className="dempty">{t.next}</div>
               )}
+              {gearRow && (
+                <div className="dgc">
+                  <i className="dia" />
+                  {gearRow.text} · {gearRow.more}
+                </div>
+              )}
+              <div className="dfoot">
+                {grip}
+                {t.who && <span>{t.who}</span>}
+                {gaps}
+                <span className="dkeys">{keys(s.settings.cardHotkey)}</span>
+                <button className="fold" title="Show one line only" {...hot} onClick={toggleCard}>
+                  Less
+                </button>
+              </div>
             </>
           ) : (
             <div className="dline">
               {grip}
-              {logo}
-              {badges}
+              <img src={logoUrl} alt="" width={16} height={16} />
+              {s.gearCheck.active && <span className="dgcw">Gear check</span>}
+              {gaps}
               <button className="next" title="Show more" {...hot} onClick={toggleCard}>
                 {t.next}
               </button>
-              {t.last && <span className={`dlast ${t.last.tone}`}>Last: {t.last.text}</span>}
+              {t.last && (
+                <span className="dlast" title={t.last.text}>
+                  <span className={t.last.tone}>{t.last.text.split(" · ")[0]}</span> {t.last.text.split(" · ").slice(1).join(" · ")}
+                </span>
+              )}
             </div>
           )}
         </div>
       </div>
     );
+  }
 
   return (
     <div className="ov">

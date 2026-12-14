@@ -38,8 +38,8 @@ export function overlayText(s: ViewState): OverlayText {
   );
   if (acts[1]) rows.push({ label: "DO NEXT", text: acts[1].title, more: acts.length > 2 ? `+${acts.length - 2} more in the app` : undefined });
   const cols: OverlayText["cols"] = [];
-  if (acts[0]) cols.push({ label: "DO NEXT", text: acts[0].title, sub: acts[0].how ?? (acts[1] && `Then: ${acts[1].title}`) });
-  if (gear[0]) cols.push({ label: "UPGRADE", text: gear[0].title, sub: gear[1] && `Then: ${gear[1].title}` });
+  if (acts[0]) cols.push({ label: "Do next", text: acts[0].title, sub: acts[0].how ?? (acts[1] && `Then: ${acts[1].title}`) });
+  if (gear[0]) cols.push({ label: "Upgrade", text: gear[0].title, sub: gear[1] && `Then: ${gear[1].title}` });
   let last: OverlayText["last"];
   const v = s.verdict;
   if (v) {
@@ -47,7 +47,7 @@ export function overlayText(s: ViewState): OverlayText {
     const why = v.reasons.find((r) => r.startsWith("+") || r.startsWith("-"))?.replace(/^[+-]\s*/, "");
     const item = `${kind} · ${v.itemName}${v.verdict === "Equip" && v.slot ? ` → ${v.slot}` : ""}`;
     rows.push({ label: "LAST ITEM", tone, text: `${item}${why ? `, ${why}` : ""}` });
-    cols.push({ label: "LAST ITEM", text: item, sub: why, tone });
+    cols.push({ label: "Last item", text: item, sub: why, tone });
     last = { text: item, tone };
   }
   const level = s.character?.liveLevel ?? s.character?.codeLevel;
