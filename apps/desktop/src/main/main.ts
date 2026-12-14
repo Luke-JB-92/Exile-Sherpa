@@ -157,7 +157,8 @@ function overlayDisplay(): Display {
 }
 
 /** Saved positions are kept apart for the dock and the pill: they are different shapes. */
-const positionKey = (id: string | number) => (engine.p.settings.overlay.dock ? `dock:${id}` : String(id));
+// "hud:" since v0.5.2: dock spots saved by older versions no longer fit the traced shape.
+const positionKey = (id: string | number) => (engine.p.settings.overlay.dock ? `hud:${id}` : String(id));
 
 function overlayBounds() {
   const d = overlayDisplay();

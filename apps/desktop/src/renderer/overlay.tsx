@@ -7,6 +7,7 @@ import "@fontsource/marcellus/latin-400.css";
 import "./overlay.css";
 import type { SherpaCommand, ViewState } from "../shared/types";
 import { overlayText } from "./overlayText";
+import { hudShape } from "./hudShape";
 import logoUrl from "../../branding/logo.svg";
 
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
@@ -15,6 +16,12 @@ function Overlay() {
   const [s, setS] = useState<ViewState | null>(null);
   const drag = useRef<{ sx: number; sy: number; wx: number; wy: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight });
+  useEffect(() => {
+    const onResize = () => setSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   useEffect(() => {
     void window.sherpa.getState().then(setS);
     return window.sherpa.onState(setS);
@@ -72,9 +79,22 @@ function Overlay() {
         .replace("CommandOrControl", "Ctrl")
         .split("+")
         .map((x) => <kbd key={x}>{x}</kbd>);
+    const shape = hudShape(size.w, size.h, o.card);
     return (
       <div className="dockwrap">
-        <div className={`dock${dragging ? " dragging" : ""}${o.card ? " open" : ""}`}>
+        <div className={`plaque${dragging ? " dragging" : ""}${o.card ? " open" : ""}`} style={{ height: shape.top }}>
+          <svg className="frame" width={size.w} height={shape.top} aria-hidden="true">
+            <defs>
+              <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#1b1915" />
+                <stop offset="1" stopColor="#0d0c0a" />
+              </linearGradient>
+            </defs>
+            <path d={shape.fill} fill="url(#stone)" fillOpacity={0.96} />
+            {/* bronze double line: a wide bronze stroke with a dark core */}
+            <path d={shape.edge} fill="none" stroke={dragging ? "#c9a45c" : "#6a5634"} strokeWidth={3} strokeLinejoin="round" />
+            <path d={shape.edge} fill="none" stroke="#0b0a08" strokeWidth={1} strokeLinejoin="round" />
+          </svg>
           <i className="dia cap l" />
           <i className="dia cap r" />
           {o.card ? (
@@ -82,32 +102,34 @@ function Overlay() {
               <span className="emblem">
                 <img src={logoUrl} alt="" width={16} height={16} />
               </span>
-              {t.cols.length > 0 ? (
-                <div className="dcols" style={{ gridTemplateColumns: `repeat(${t.cols.length}, minmax(0, 1fr))` }}>
-                  {t.cols.map((c) => (
-                    <div key={c.label} className="dcol">
-                      <span className="dlabel">{c.label}</span>
-                      <span className={`dt ${c.tone ?? ""}`} title={c.text}>
-                        {c.text}
-                      </span>
-                      {c.sub && (
-                        <span className="dsub" title={c.sub}>
-                          {c.sub}
+              <div className="pmain" style={{ bottom: shape.band }}>
+                {t.cols.length > 0 ? (
+                  <div className="dcols" style={{ gridTemplateColumns: `repeat(${t.cols.length}, minmax(0, 1fr))` }}>
+                    {t.cols.map((c) => (
+                      <div key={c.label} className="dcol">
+                        <span className="dlabel">{c.label}</span>
+                        <span className={`dt ${c.tone ?? ""}`} title={c.text}>
+                          {c.text}
                         </span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="dempty">{t.next}</div>
-              )}
-              {gearRow && (
-                <div className="dgc">
-                  <i className="dia" />
-                  {gearRow.text} · {gearRow.more}
-                </div>
-              )}
-              <div className="dfoot">
+                        {c.sub && (
+                          <span className="dsub" title={c.sub}>
+                            {c.sub}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="dempty">{t.next}</div>
+                )}
+                {gearRow && (
+                  <div className="dgc">
+                    <i className="dia" />
+                    {gearRow.text} · {gearRow.more}
+                  </div>
+                )}
+              </div>
+              <div className="pfoot" style={{ height: shape.band, left: shape.footLeft, right: shape.footRight }}>
                 {grip}
                 {t.who && <span>{t.who}</span>}
                 {gaps}
@@ -118,7 +140,7 @@ function Overlay() {
               </div>
             </>
           ) : (
-            <div className="dline">
+            <div className="dline" style={{ bottom: shape.band }}>
               {grip}
               <img src={logoUrl} alt="" width={16} height={16} />
               {s.gearCheck.active && <span className="dgcw">Gear check</span>}
