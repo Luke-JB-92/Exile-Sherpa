@@ -24,15 +24,13 @@ export interface Settings {
 
 export interface OverlaySettings {
   enabled: boolean;
-  /** Show the card under the pill. */
+  /** Expanded: do next, upgrade and last item; else one line. */
   card: boolean;
-  /** Saved position per display id; display is the one it was last on. */
-  positions: Record<string, { x: number; y: number }>;
+  /** Saved spot per display id: top-left, bottom edge (b), width (w) and expanded height (h). Display is the one it was last on. */
+  positions: Record<string, { x: number; y: number; b?: number; w?: number; h?: number }>;
   display?: string;
   /** Size in percent (75-200). */
   scale: number;
-  /** Wide strip at the bottom centre, between PoE2's flask panel and skill bar, instead of the pill. */
-  dock: boolean;
 }
 
 export interface StageView {
@@ -94,6 +92,7 @@ export type SherpaCommand =
   | { type: "overlay:hover"; over: boolean }
   | { type: "overlay:move"; x: number; y: number }
   | { type: "overlay:moved" }
+  | { type: "overlay:resize"; phase: "start" | "move" | "end" }
   | { type: "overlay:reset" }
   | { type: "gear:toggle" }
   | { type: "gear:clear" }

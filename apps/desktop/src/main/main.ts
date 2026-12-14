@@ -144,36 +144,36 @@ function watchPob() {
   readPobFile(path);
 }
 
-// ---- Overlay add-on: a small, click-through, always-on-top window that only shows text from the app.
-import { dockBounds } from "./dock";
-const OVERLAY_W = 300;
-const OVERLAY_H = 600; // fixed: the card is clamped inside, so it never grows down over the game
+// ---- Overlay add-on: a click-through, always-on-top panel that only shows text from the app.
+// The window is the panel. Its position, width and expanded height are saved per display.
+const ROW_H = 36; // one-line bar, CSS px at 100%
+const DEF_W = 720;
+const DEF_H = 176; // expanded
+const MIN_W = 280;
+const MIN_H = 112;
 const overlayScale = () => engine.p.settings.overlay.scale / 100;
-const overlaySize = () => ({ width: Math.round(OVERLAY_W * overlayScale()), height: Math.round(OVERLAY_H * overlayScale()) });
+const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
 function overlayDisplay(): Display {
   const id = engine.p.settings.overlay.display;
   return screen.getAllDisplays().find((d) => String(d.id) === id) ?? screen.getPrimaryDisplay();
 }
 
-/** Saved positions are kept apart for the dock and the pill: they are different shapes. */
-// "hud:" since v0.5.2: dock spots saved by older versions no longer fit the traced shape.
-const positionKey = (id: string | number) => (engine.p.settings.overlay.dock ? `hud:${id}` : String(id));
-
 function overlayBounds() {
+  const o = engine.p.settings.overlay;
   const d = overlayDisplay();
-  const saved = engine.p.settings.overlay.positions[positionKey(d.id)];
-  if (engine.p.settings.overlay.dock) return dockBounds(d.bounds, saved);
   const wa = d.workArea;
+  const sc = overlayScale();
+  const raw = o.positions[String(d.id)];
+  const ok = (v?: number) => (Number.isFinite(v) ? v : undefined); // the state file is user-editable
+  const saved = raw && ok(raw.x) !== undefined && ok(raw.y) !== undefined ? { x: raw.x, y: raw.y, b: ok(raw.b), w: ok(raw.w), h: ok(raw.h) } : undefined;
+  const width = Math.round(clamp(saved?.w ?? DEF_W * sc, MIN_W * sc, wa.width));
+  const height = Math.round(o.card ? clamp(saved?.h ?? DEF_H * sc, MIN_H * sc, wa.height) : ROW_H * sc);
   // Default: top edge, a quarter in from the left (clear of the boss bar and the minimap).
-  const { width, height } = overlaySize();
-  const p = saved ?? { x: wa.x + Math.round(wa.width / 4 - width / 2), y: wa.y + 8 };
-  return {
-    width,
-    height,
-    x: Math.min(Math.max(p.x, wa.x), wa.x + wa.width - width),
-    y: Math.min(Math.max(p.y, wa.y), wa.y + wa.height - 40),
-  };
+  const x = saved?.x ?? wa.x + Math.round(wa.width / 4 - width / 2);
+  // In the lower half the panel grows upward, so expanding never pushes it off the bottom.
+  const y = saved?.b !== undefined && saved.b > wa.y + wa.height / 2 ? saved.b - height : (saved?.y ?? wa.y + 8);
+  return { width, height, x: clamp(x, wa.x, wa.x + wa.width - width), y: clamp(y, wa.y, wa.y + wa.height - height) };
 }
 
 function createOverlay() {
@@ -183,7 +183,7 @@ function createOverlay() {
     transparent: true,
     backgroundColor: "#00000000",
     hasShadow: false,
-    resizable: false,
+    resizable: false, // sized by the panel's own handle
     minimizable: false,
     maximizable: false,
     fullscreenable: false,
@@ -226,7 +226,33 @@ function saveOverlayPosition() {
   const b = overlay.getBounds();
   const id = String(screen.getDisplayMatching(b).id);
   const o = engine.p.settings.overlay;
-  engine.command({ type: "settings:update", settings: { overlay: { ...o, display: id, positions: { ...o.positions, [positionKey(id)]: { x: b.x, y: b.y } } } } });
+  const old = o.positions[id];
+  const spot = { ...old, x: b.x, y: b.y, b: b.y + b.height, w: b.width, ...(o.card ? { h: b.height } : {}) };
+  engine.command({ type: "settings:update", settings: { overlay: { ...o, display: id, positions: { ...o.positions, [id]: spot } } } });
+}
+
+let resizeFrom: { cx: number; cy: number; b: Electron.Rectangle } | undefined;
+/** Resize follows the real cursor: the renderer only says start, move and end. */
+function resizeOverlay(phase: "start" | "move" | "end") {
+  if (!overlay) return;
+  if (phase === "start") {
+    const c = screen.getCursorScreenPoint();
+    resizeFrom = { cx: c.x, cy: c.y, b: overlay.getBounds() };
+    return;
+  }
+  if (!resizeFrom) return;
+  const c = screen.getCursorScreenPoint();
+  const { b } = resizeFrom;
+  const wa = screen.getDisplayMatching(b).workArea;
+  const sc = overlayScale();
+  const card = engine.p.settings.overlay.card;
+  const width = Math.round(clamp(b.width + c.x - resizeFrom.cx, MIN_W * sc, wa.x + wa.width - b.x));
+  const height = card ? Math.round(clamp(b.height + c.y - resizeFrom.cy, MIN_H * sc, wa.y + wa.height - b.y)) : b.height;
+  overlay.setBounds({ x: b.x, y: b.y, width, height });
+  if (phase === "end") {
+    resizeFrom = undefined;
+    saveOverlayPosition();
+  }
 }
 
 function startLogTail() {
@@ -380,9 +406,13 @@ async function handleCommand(cmd: SherpaCommand) {
     case "overlay:moved":
       saveOverlayPosition();
       break;
+    case "overlay:resize":
+      resizeOverlay(cmd.phase);
+      if (cmd.phase !== "end") return;
+      break;
     case "overlay:reset": {
       const o = engine.p.settings.overlay;
-      const { [positionKey(overlayDisplay().id)]: _drop, ...rest } = o.positions;
+      const { [String(overlayDisplay().id)]: _drop, ...rest } = o.positions;
       engine.command({ type: "settings:update", settings: { overlay: { ...o, positions: rest } } });
       overlay?.setBounds(overlayBounds());
       break;
@@ -398,7 +428,7 @@ async function handleCommand(cmd: SherpaCommand) {
   const after = engine.p.settings;
   if (after.hotkey !== before.hotkey || after.cardHotkey !== before.cardHotkey || after.gearHotkey !== before.gearHotkey) registerHotkeys();
   if (after.pobBuildFile !== before.pobBuildFile) watchPob();
-  if (after.overlay.scale !== before.overlay.scale || after.overlay.dock !== before.overlay.dock) applyOverlayScale();
+  if (after.overlay.scale !== before.overlay.scale || after.overlay.card !== before.overlay.card) applyOverlayScale();
   if (after.alwaysOnTop !== before.alwaysOnTop) applyWindowSettings();
   if (after.overlay.enabled !== before.overlay.enabled) syncOverlay();
   if (after.clientTxtPath !== before.clientTxtPath) startLogTail();

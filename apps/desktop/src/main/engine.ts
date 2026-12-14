@@ -33,7 +33,7 @@ import {
 import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.5.3";
+export const APP_VERSION = "0.6.0";
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -49,7 +49,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clipboardWatch: true,
   stageOverride: null,
   thresholds: { ...DEFAULT_THRESHOLDS },
-  overlay: { enabled: true, card: true, positions: {}, scale: 100, dock: true },
+  overlay: { enabled: true, card: true, positions: {}, scale: 100 },
 };
 
 export interface Persisted {

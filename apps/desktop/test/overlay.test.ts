@@ -12,14 +12,13 @@ describe("overlay text", () => {
     expect(overlayText(e.view())).toEqual({
       gaps: "",
       next: "Load your guide and character in the app",
-      rows: [],
-      keys: "Ctrl+Shift+D card · Ctrl+Shift+G gear check · Ctrl+Shift+S hide",
       who: "",
       cols: [],
       last: undefined,
+      gear: undefined,
     });
   });
-  it("demo: next step in the pill, upgrade / do next / last item in the card", () => {
+  it("demo: next step in one line, do next / upgrade / last item when expanded", () => {
     const e = new Engine(emptyPersisted(), { save: () => {}, emit: () => {} });
     [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
     e.useCode(demo("character.txt"), "character");
@@ -29,11 +28,6 @@ describe("overlay text", () => {
     expect(t.next).toBe(v.ranking!.activities[0].title);
     expect(t.next).not.toMatch(/^Next:/);
     expect(t.gaps).toMatch(/^\d+ gaps$/);
-    expect(t.rows.map((r) => r.label)).toEqual(["HOW", "UPGRADE", "THEN UPGRADE", "DO NEXT", "LAST ITEM"]);
-    expect(t.rows[0].text).toBe(v.ranking!.activities[0].how);
-    expect(t.rows[2].more).toMatch(/^\+\d+ more upgrades? in the app$/);
-    expect(t.rows[4]).toMatchObject({ tone: "green", text: "EQUIP · Storm Spiral → Ring 2, fills cold res gap (+62%, cap reached)" });
-    // docked layout: three columns and the last item for the one-line view
     expect(t.cols.map((c) => c.label)).toEqual(["Do next", "Upgrade", "Last item"]);
     expect(t.cols[0]).toMatchObject({ text: v.ranking!.activities[0].title, sub: v.ranking!.activities[0].how });
     expect(t.cols[1].sub).toBe(`Then: ${v.ranking!.gear[1].title}`);
@@ -46,6 +40,6 @@ describe("overlay text", () => {
     e.useCode(demo("character.txt"), "character");
     e.command({ type: "gear:toggle" });
     e.onClipboard(demo("ring-upgrade.txt"));
-    expect(overlayText(e.view()).rows[0]).toMatchObject({ label: "GEAR CHECK", text: "Recorded: Ring 1", more: "Ctrl+Shift+G when done" });
+    expect(overlayText(e.view()).gear).toEqual({ text: "Recorded: Ring 1", more: "Ctrl+Shift+G when done" });
   });
 });

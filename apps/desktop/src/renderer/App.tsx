@@ -687,20 +687,17 @@ function SettingsTab({ s }: { s: ViewState }) {
       <section className="panel">
         <h2>In-game overlay</h2>
         <div className="muted">
-          A small pill (and optional card) over the game with your next step, your best upgrade and the last copied item. Drag it by its ⋮⋮ grip; the position is
-          remembered per monitor. Clicks pass through it to the game everywhere except the pill and the card. Use windowed fullscreen in game.
+          A small panel over the game with your next step, your best upgrade and the last copied item. Move it by its ⋮⋮ grip and size it by its corner
+          handle; the spot and size are remembered per monitor. Clicks pass through it to the game except on the grip, the handle and its buttons. Use windowed
+          fullscreen in game.
         </div>
         <label className="check">
           <input type="checkbox" checked={st.overlay.enabled} onChange={(e) => set({ overlay: { ...st.overlay, enabled: e.target.checked } })} /> Show the overlay (
           {st.hotkey.replace("CommandOrControl", "Ctrl")})
         </label>
         <label className="check">
-          <input type="checkbox" checked={st.overlay.dock} onChange={(e) => set({ overlay: { ...st.overlay, dock: e.target.checked } })} /> Dock at the bottom centre,
-          between the flasks and the skill bar (off: small pill at the top)
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Show more: three columns in the
-          dock, or the card under the pill (or click the overlay text)
+          <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Expanded: do next, upgrade and last item
+          (or click the overlay text, or {st.cardHotkey.replace("CommandOrControl", "Ctrl")} in game)
         </label>
         <label className="field inline">
           <span className="grow">Overlay size: {st.overlay.scale}%</span>
@@ -714,7 +711,7 @@ function SettingsTab({ s }: { s: ViewState }) {
           />
         </label>
         <div className="row">
-          <button onClick={() => send({ type: "overlay:reset" })}>Reset position</button>
+          <button onClick={() => send({ type: "overlay:reset" })}>Reset position and size</button>
           {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}
         </div>
       </section>
