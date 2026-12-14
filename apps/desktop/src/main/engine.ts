@@ -33,7 +33,7 @@ import {
 import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.4.3";
+export const APP_VERSION = "0.4.4";
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {

@@ -169,6 +169,9 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 61. **LGPL dependency, approved by Lukas on 14 Dec 2026**: uiohook-napi is MIT, but its native core libuiohook is LGPL-3.0-or-later. It ships unmodified as a separate, replaceable file (app.asar.unpacked), with the LGPL/GPL texts in `licenses/`, which LGPL allows and which fits AGPL. No LGPL code is copied into Sherpa's source. Lukas confirmed LGPL libraries are fine this way.
 62. Ctrl+C is noticed in every app, not only PoE2 (no foreground-window check without more native code). Only item text and PoB codes are kept.
 
+63. **Key listener in its own process** (v0.4.4): in 0.4.2/0.4.3 the listener started but never got a key on Lukas's PC. A side-by-side test showed uiohook works in plain Node and in an idle Electron app, so the likely cause is Windows dropping a low-level hook whose thread answers too slowly (Sherpa's main process is busy at startup). It now runs in an Electron utility process (`dist/main/keys.cjs`) that only listens and posts "ctrl-c" to the app; restarted up to 3 times if it dies. `%APPDATA%\Exile Sherpa\diagnostics.log` records listener start, first key, each Ctrl+C, each clipboard read (length and kind; first lines only for items) and each PoB file read.
+64. **Frost Bomb missing** is upstream: PoB's import of Lukas's character (14:22) had Lightning Arrow, Escape Shot and Bow Shot only. PoB can only import what GGG's website has; it probably updates after a zone change (not confirmed).
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Untested

@@ -1,10 +1,9 @@
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, screen, shell, type Display } from "electron";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, screen, shell, utilityProcess, type Display, type UtilityProcess } from "electron";
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
-import { uIOhook, UiohookKey } from "uiohook-napi";
 import type { SherpaCommand } from "../shared/types";
 import demoStage1 from "../../demo/guide-stage-1.txt";
 import demoStage2 from "../../demo/guide-stage-2.txt";
@@ -279,21 +278,33 @@ async function readCopied() {
  * Listens (never sends) for the user's own Ctrl+C anywhere, then reads the clipboard once,
  * after the game has had time to put the item text there. Text that is not an item or PoB code is dropped.
  */
+let keys: UtilityProcess | undefined;
+let keyRestarts = 0;
+let quitting = false;
 function startKeyListener() {
-  let keysSeen = 0;
-  try {
-    uIOhook.on("keydown", (e) => {
-      if (++keysSeen === 1) diag("key listener: first key press received");
-      if (e.keycode !== UiohookKey.C || !e.ctrlKey) return;
+  keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile Sherpa key listener" });
+  keys.on("message", (m: { type: string; message?: string }) => {
+    if (m.type === "started") diag(`key listener started (Sherpa ${APP_VERSION}, helper process)`);
+    else if (m.type === "first-key") diag("key listener: first key press received");
+    else if (m.type === "error") {
+      diag(`key listener failed: ${m.message}`);
+      engine.keyListenError = `Ctrl+C detection is not available (${m.message}). Use Guide → Check an item.`;
+      engine.emit();
+    } else if (m.type === "ctrl-c") {
       diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"})`);
       if (engine.p.settings.clipboardWatch) setTimeout(() => void readCopied(), 250);
-    });
-    uIOhook.start();
-    diag(`key listener started (Sherpa ${APP_VERSION})`);
-  } catch (e) {
-    diag(`key listener failed: ${(e as Error).message}`);
-    engine.keyListenError = `Ctrl+C detection is not available (${(e as Error).message}). Use Guide → Check an item.`;
-  }
+    }
+  });
+  keys.on("exit", (code) => {
+    keys = undefined;
+    if (quitting) return;
+    diag(`key listener stopped (code ${code})`);
+    if (++keyRestarts <= 3) setTimeout(startKeyListener, 2000);
+    else {
+      engine.keyListenError = "Ctrl+C detection stopped. Restart Exile Sherpa, or use Guide → Check an item.";
+      engine.emit();
+    }
+  });
 }
 
 async function handleCommand(cmd: SherpaCommand) {
@@ -484,11 +495,8 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
-  try {
-    uIOhook.stop();
-  } catch {
-    /* not started */
-  }
+  quitting = true;
+  keys?.kill();
   tail?.stop();
   if (saveTimer) {
     clearTimeout(saveTimer);
