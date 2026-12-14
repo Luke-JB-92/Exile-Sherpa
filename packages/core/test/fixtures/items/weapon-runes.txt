@@ -1,0 +1,26 @@
+Item Class: Bows
+Rarity: Rare
+Oblivion Branch
+Obliterator Bow
+--------
+Quality: +20% (augmented)
+Physical Damage: 288-534 (augmented)
+Critical Hit Chance: 8.45% (augmented)
+Attacks per Second: 1.27 (augmented)
+--------
+Requires: Level 78, 163 Dex
+--------
+Sockets: S S S
+--------
+Item Level: 80
+--------
+38% increased Physical Damage (rune)
+--------
+50% reduced Projectile Range (implicit)
+--------
+151% increased Physical Damage
+Adds 21 to 39 Physical Damage
+15% increased Attack Speed
++3.45% to Critical Hit Chance (crafted)
+--------
+Corrupted

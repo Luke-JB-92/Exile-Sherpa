@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+	<Build level="65" targetVersion="0_1" className="Ranger" ascendClassName="Deadeye" mainSocketGroup="1" characterLevelAutoMode="false">
+		<PlayerStat stat="Life" value="1700"/>
+		<PlayerStat stat="EnergyShield" value="0"/>
+		<PlayerStat stat="FireResist" value="75"/>
+		<PlayerStat stat="ColdResist" value="75"/>
+		<PlayerStat stat="LightningResist" value="75"/>
+		<PlayerStat stat="ChaosResist" value="0"/>
+		<PlayerStat stat="Spirit" value="100"/>
+	</Build>
+	<Tree activeSpec="1">
+		<Spec title="Main" treeVersion="1_0" classId="2" ascendClassId="1" nodes="52,55,94,116,143,261,336,338,372,479,665,712,750,934,1087,1104,1155,1169,1352,1403,1420,1448,1466,1502,1506,1546,1594,1603,1823,1861,2021,2113,2134,2138,2226,2254,2335,2344,2394,2397,2511,2575,2645,2745,2814,2843,2863,2967,2999,3188,3215,3281,3348,3492,3567,3608,3663,3688,3698,3823,3894,3896,3921,3985,30,3987,5817,12033" masteryEffects=""/>
+	</Tree>
+	<Skills activeSkillSet="1" defaultGemLevel="normalMaximum">
+		<SkillSet id="1">
+			<Skill enabled="true" slot="" label="Main" mainActiveSkill="1">
+				<Gem nameSpec="Lightning Arrow" skillId="LightningArrow" gemId="Metadata/Items/Gems/SkillGemLightningArrow" level="16" quality="0" enabled="true"/>
+				<Gem nameSpec="Chain" skillId="SupportChain" gemId="Metadata/Items/Gems/SupportGemChain" level="1" quality="0" enabled="true"/>
+				<Gem nameSpec="Lightning Penetration" skillId="SupportLightningPenetration" gemId="Metadata/Items/Gems/SupportGemLightningPenetration" level="1" quality="0" enabled="true"/>
+			</Skill>
+			<Skill enabled="true" slot="" label="Aura" mainActiveSkill="1">
+				<Gem nameSpec="Herald of Thunder" skillId="HeraldofThunder" gemId="Metadata/Items/Gems/SkillGemHeraldofThunder" level="12" quality="0" enabled="true"/>
+			</Skill>
+		</SkillSet>
+	</Skills>
+	<Items activeItemSet="1">
+		<Item id="1">
+Rarity: RARE
+Storm Song
+Dualstring Bow
+Item Level: 70
+Implicits: 0
+120% increased Physical Damage
+Adds 5 to 100 Lightning Damage
++2 to Level of all Projectile Skills
+		</Item>
+		<Item id="2">
+Rarity: RARE
+Grim Visor
+Leatherbound Hood
+Item Level: 70
+Implicits: 0
++80 to maximum Life
++30% to Fire Resistance
++100 to Evasion Rating
+		</Item>
+		<Item id="3">
+Rarity: RARE
+Dusk Wrap
+Quilted Vest
+Item Level: 75
+Implicits: 0
++110 to maximum Life
++31% to Lightning Resistance
++150 to Evasion Rating
+		</Item>
+		<Item id="4">
+Rarity: RARE
+Storm Grip
+Suede Bracers
+Item Level: 70
+Implicits: 0
++60 to maximum Life
+8% increased Attack Speed
++28% to Cold Resistance
+		</Item>
+		<Item id="5">
+Rarity: RARE
+Gale Stride
+Laced Boots
+Item Level: 70
+Implicits: 0
+30% increased Movement Speed
++70 to maximum Life
++30% to Lightning Resistance
+		</Item>
+		<Item id="6">
+Rarity: RARE
+Spirit Charm
+Jade Amulet
+Item Level: 72
+Implicits: 1
++20 to Dexterity
++50 to maximum Life
++2 to Level of all Projectile Skills
++26% to Fire Resistance
+		</Item>
+		<Item id="7">
+Rarity: RARE
+Dire Loop
+Sapphire Ring
+Item Level: 75
+Implicits: 1
++25% to Cold Resistance
++60 to maximum Life
++31% to Lightning Resistance
+		</Item>
+		<Item id="8">
+Rarity: RARE
+Rune Coil
+Ruby Ring
+Item Level: 75
+Implicits: 1
++25% to Fire Resistance
++70 to maximum Life
++34% to Cold Resistance
+		</Item>
+		<Item id="9">
+Rarity: UNIQUE
+Headhunter
+Heavy Belt
+Item Level: 80
+Implicits: 0
++60 to Strength
++60 to Dexterity
++60 to maximum Life
+		</Item>
+		<ItemSet id="1" useSecondWeaponSet="false">
+			<Slot name="Weapon 1" itemId="1"/>
+			<Slot name="Helmet" itemId="2"/>
+			<Slot name="Body Armour" itemId="3"/>
+			<Slot name="Gloves" itemId="4"/>
+			<Slot name="Boots" itemId="5"/>
+			<Slot name="Amulet" itemId="6"/>
+			<Slot name="Ring 1" itemId="7"/>
+			<Slot name="Ring 2" itemId="8"/>
+			<Slot name="Belt" itemId="9"/>
+		</ItemSet>
+	</Items>
+	<Config/>
+</PathOfBuilding2>

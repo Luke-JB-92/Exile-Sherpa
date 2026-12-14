@@ -1,0 +1,9 @@
+{
+  "source": "Compiled from community campaign guides (poe-vault.com) for PoE2 0.4/0.5. Acts 5-6 of 1.0 are not covered and the 1.0 list is unconfirmed.",
+  "acts": [
+    { "act": 1, "label": "Act 1", "bonuses": ["+10% Cold Resistance (Beira)", "Weapon set points (Crowbell)", "+30 Spirit (King in the Mists)", "Weapon set points (Una's Lute)", "+20 Maximum Life (Candlemass)"] },
+    { "act": 2, "label": "Act 2", "bonuses": ["Weapon set points (Kabala)", "Charm bonus (Valley of the Titans)", "Weapon set points (Final Letter)", "+10% Lightning Resistance (Sisters of Garukhan)"] },
+    { "act": 3, "label": "Act 3", "bonuses": ["Weapon set points (Mighty Silverfist)", "+20 Spirit (Ignagduk)", "Venom Vial choice", "+10% Fire Resistance (Blackjaw)", "Weapon set points (Sacrificial Heart)"] },
+    { "act": 4, "label": "Act 4", "bonuses": ["Weapon set points (Blind Beast)", "Tattoo choice (Halls of the Dead)", "+5% Maximum Mana (Silent Hall)", "Weapon set points (Trail of the Ancestors)", "Flask recovery choice (Abandoned Prison)", "Defences choice (Shark Fin)"] }
+  ]
+}

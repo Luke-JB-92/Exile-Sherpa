@@ -1,0 +1,25 @@
+import { describe, it, expect } from "vitest";
+import { treeInfo, resolveBase, baseClass, tradeStats, classes, expectedCampaignBonuses } from "../src/index.js";
+
+describe("game data", () => {
+  it("has ascendancies for the 1.0 tree", () => {
+    expect(Object.keys(treeInfo.ascendancyNodes)).toContain("Deadeye");
+    expect(treeInfo.ascendancyNodes.Deadeye.length).toBeGreaterThan(8);
+    expect(classes.Ranger).toContain("Deadeye");
+    expect(treeInfo.classStarts.length).toBeGreaterThan(0);
+  });
+  it("resolves magic item bases", () => {
+    expect(resolveBase("Crackling Temple Maul of the Brute")).toBe("Temple Maul");
+    expect(resolveBase("Sapphire Ring")).toBe("Sapphire Ring");
+    expect(baseClass("Sapphire Ring")).toBe("Ring");
+    expect(resolveBase("Nothing Like A Base")).toBeUndefined();
+  });
+  it("maps common mods to trade stat ids", () => {
+    expect(tradeStats["# to maximum Life"]?.explicit).toMatch(/^explicit\.stat_/);
+    expect(tradeStats["#% increased Movement Speed"]?.explicit).toMatch(/^explicit\.stat_/);
+  });
+  it("counts expected campaign bonuses for completed acts", () => {
+    expect(expectedCampaignBonuses(1)).toBeUndefined();
+    expect(expectedCampaignBonuses(3)?.expected).toBe(9);
+  });
+});

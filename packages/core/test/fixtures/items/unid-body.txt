@@ -1,0 +1,11 @@
+Item Class: Body Armours
+Rarity: Rare
+Quilted Vest
+--------
+Evasion Rating: 312
+--------
+Requires: Level 65, 121 Dex
+--------
+Item Level: 82
+--------
+Unidentified

@@ -1,0 +1,14 @@
+Item Class: Boots
+Rarity: Magic
+Runner's Laced Boots of the Squall
+--------
+Evasion Rating: 98
+--------
+Requires: Level 40, 52 (augmented) Dex
+--------
+Sockets: S 
+--------
+Item Level: 66
+--------
+15% increased Movement Speed
++19% to Lightning Resistance

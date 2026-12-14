@@ -1,0 +1,18 @@
+Item Class: Gloves
+Rarity: Rare
+Grim Paw
+Stocky Mitts
+--------
+Quality: +12% (augmented)
+Armour: 88 (augmented)
+--------
+Requires: Level 30, 40 Str
+--------
+Item Level: 33
+--------
++9 to Strength
+12% increased Stun Threshold
++5 to Accuracy Rating
+Some future mod line that the parser has never seen
+--------
+Corrupted

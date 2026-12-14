@@ -1,0 +1,71 @@
+import treeJson from "../generated/tree.json";
+import basesJson from "../generated/bases.json";
+import tradeStatsJson from "../generated/trade-stats.json";
+import campaignJson from "../generated/campaign-bonuses.json";
+import type { TreeInfo, TradeStatMap } from "@exile-sherpa/core";
+
+export * from "./ninja.js";
+
+export const ATTRIBUTION = [
+  "Passive tree and item base data: Path of Building Community (PoE2), MIT licence, https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2. Game data (c) Grinding Gear Games.",
+  "Trade stat ids: Exiled Exchange 2, MIT licence, https://github.com/Kvan7/Exiled-Exchange-2.",
+  "Prices: poe.ninja, https://poe.ninja.",
+];
+
+interface TreeJson {
+  ascendancies: Record<string, { start: number | null; nodes: number[]; notables: number[] }>;
+  classes: Record<string, string[]>;
+  notables: Record<string, string>;
+  classStarts: number[];
+}
+const tree = treeJson as unknown as TreeJson;
+
+export const treeInfo: TreeInfo = {
+  ascendancyNodes: Object.fromEntries(Object.entries(tree.ascendancies).map(([k, v]) => [k, v.nodes])),
+  classStarts: tree.classStarts,
+};
+export const classes: Record<string, string[]> = tree.classes;
+
+export interface BaseInfo {
+  type: string;
+  subType?: string;
+  level?: number;
+  implicit?: string;
+}
+export const bases: Record<string, BaseInfo> = (basesJson as { bases: Record<string, BaseInfo> }).bases;
+export const tradeStats: TradeStatMap = tradeStatsJson as TradeStatMap;
+
+const baseNamesByLength = Object.keys(bases).sort((a, b) => b.length - a.length);
+
+/** Finds the base type inside a magic/normal item name ("Crackling Temple Maul of the Brute" -> "Temple Maul"). */
+export function resolveBase(nameLine: string): string | undefined {
+  const n = nameLine.replace(/^Superior\s+/, "");
+  if (bases[n]) return n;
+  for (const b of baseNamesByLength) {
+    const i = n.indexOf(b);
+    if (i >= 0 && (i === 0 || n[i - 1] === " ") && (i + b.length === n.length || n[i + b.length] === " ")) return b;
+  }
+  return undefined;
+}
+
+/** PoB base "type" ("Ring", "Body Armour", ...) for an item base, used when item text has no Item Class. */
+export function baseClass(baseType: string): string | undefined {
+  return bases[baseType]?.type;
+}
+
+export interface CampaignAct {
+  act: number;
+  label: string;
+  bonuses: string[];
+}
+export const campaignActs: CampaignAct[] = (campaignJson as { acts: CampaignAct[] }).acts;
+
+/**
+ * Expected number of permanent bonuses for acts fully passed (act < highestAct).
+ * Returns undefined when no act is complete yet.
+ */
+export function expectedCampaignBonuses(highestAct: number): { expected: number; throughAct: string } | undefined {
+  const done = campaignActs.filter((a) => a.act < Math.floor(highestAct));
+  if (!done.length) return undefined;
+  return { expected: done.reduce((s, a) => s + a.bonuses.length, 0), throughAct: done[done.length - 1].label };
+}

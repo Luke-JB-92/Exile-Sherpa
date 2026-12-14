@@ -1,0 +1,443 @@
+import type { Build, GuideStage, Item, Mod, PriceIndex, Thresholds, TreeInfo } from "./types.js";
+import { DEFAULT_THRESHOLDS } from "./types.js";
+import { STAT_LABEL, itemContributions, modContributions, modLabel, sameStat, type StatKey } from "./mods.js";
+import { buildTradeUrl, filterForMod, resFilter, type TradeFilter, type TradeStatMap } from "./trade.js";
+
+export type Tier = 1 | 2 | 3 | 4 | 5;
+export type Panel = "activity" | "gear";
+
+export interface Gap {
+  tier: Tier;
+  panel: Panel;
+  kind: string;
+  slot?: string;
+  /** Size of the gap, roughly 0..3. */
+  size: number;
+  /** Rough cost of fixing it, 1 (cheap/fast) .. 10. */
+  cost: number;
+  /** Short reason fragment, for example "cold res 14% under cap". */
+  reason: string;
+  /** Trade filters that would close this gap (gear gaps). */
+  filters?: TradeFilter[];
+  /** Stats this gap is about (used to avoid repeating a stat in one slot line). */
+  stats?: StatKey[];
+  /** Per-mod reason parts for tier 4 gaps. */
+  parts?: { stats: StatKey[]; text: string }[];
+}
+
+export interface Recommendation {
+  tier: Tier;
+  score: number;
+  title: string;
+  /** "How" line for gear: buy/trade/craft. */
+  how?: string;
+  url?: string;
+  slot?: string;
+  priceEx?: number;
+}
+
+export interface RankResult {
+  activities: Recommendation[];
+  gear: Recommendation[];
+  gaps: Gap[];
+}
+
+export interface RankContext {
+  character: Build;
+  stage: GuideStage;
+  stageBuild: Build;
+  nextStage?: GuideStage;
+  /** Live level from Client.txt, if newer than the PoB code. */
+  liveLevel?: number;
+  tree?: TreeInfo;
+  prices?: PriceIndex;
+  tradeStats?: TradeStatMap;
+  thresholds?: Partial<Thresholds>;
+  league?: string;
+  /** Campaign permanent bonuses: received vs expected so far, only when the log covers the whole campaign. */
+  campaign?: { received: number; expected: number; throughAct: string };
+  maxPerPanel?: number;
+}
+
+export const RES_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt"];
+const ELEMENTS: { key: "fireRes" | "coldRes" | "lightningRes"; stat: "fireRes" | "coldRes" | "lightningRes" }[] = [
+  { key: "fireRes", stat: "fireRes" },
+  { key: "coldRes", stat: "coldRes" },
+  { key: "lightningRes", stat: "lightningRes" },
+];
+
+const STAT_WEIGHT: Partial<Record<StatKey, number>> = {
+  life: 1.2,
+  lifePct: 1.2,
+  energyShield: 1.0,
+  esPct: 1.0,
+  fireRes: 1.0,
+  coldRes: 1.0,
+  lightningRes: 1.0,
+  chaosRes: 0.6,
+  movementSpeed: 1.5,
+  skillLevels: 1.5,
+  spirit: 1.2,
+  mana: 0.5,
+  strength: 0.5,
+  dexterity: 0.5,
+  intelligence: 0.5,
+};
+
+export function modWeight(m: Mod): number {
+  const keys = Object.keys(modContributions(m)) as StatKey[];
+  if (!keys.length) return 0.7;
+  return Math.max(...keys.map((k) => STAT_WEIGHT[k] ?? 0.6));
+}
+
+export function ascendancyPoints(build: Build, tree?: TreeInfo): number | undefined {
+  if (!tree) return undefined;
+  if (!build.ascendancy) return 0;
+  const nodes = new Set(tree.ascendancyNodes[build.ascendancy] ?? []);
+  return build.passives.filter((n) => nodes.has(n)).length;
+}
+
+function allAscNodes(tree?: TreeInfo): Set<number> {
+  const s = new Set<number>();
+  if (tree) for (const ids of Object.values(tree.ascendancyNodes)) for (const id of ids) s.add(id);
+  return s;
+}
+
+function relevantMods(item: Item | undefined): Mod[] {
+  return (item?.mods ?? []).filter((m) => m.kind !== "enchant" && m.kind !== "rune");
+}
+
+function findStatMod(item: Item | undefined, target: Mod): Mod | undefined {
+  return relevantMods(item).find((m) => sameStat(m, target));
+}
+
+function fmt(n: number): string {
+  return String(Math.round(n));
+}
+
+/** Detects all gaps between the character and the guide stage, per the brief's tier table. */
+export function detectGaps(ctx: RankContext): Gap[] {
+  const t: Thresholds = { ...DEFAULT_THRESHOLDS, ...ctx.thresholds };
+  const ch = ctx.character;
+  const gd = ctx.stageBuild;
+  const gaps: Gap[] = [];
+  const level = Math.max(ch.level, ctx.liveLevel ?? 0);
+
+  // ---- Tier 1: survival -------------------------------------------------
+  for (const { key, stat } of ELEMENTS) {
+    const have = ch.stats[stat];
+    if (have === undefined) continue;
+    // Target is the cap, or the guide stage's own value when the guide itself is below the cap (leveling stages).
+    const guideRes = gd.stats[stat];
+    const target = guideRes !== undefined ? Math.min(t.resCap, guideRes) : t.resCap;
+    const missing = target - have;
+    if (missing <= 0) continue;
+    const slot = bestSlotForStat(ch, gd, key);
+    gaps.push({
+      tier: 1,
+      panel: "gear",
+      kind: "resist",
+      slot,
+      size: Math.min(3, missing / 25),
+      cost: 2,
+      stats: [key],
+      reason: target < t.resCap ? `${STAT_LABEL[key]} ${fmt(missing)}% below guide (${fmt(target)}%)` : `${STAT_LABEL[key]} ${fmt(missing)}% under cap`,
+      filters: [resFilter(key, missing)].filter(Boolean) as TradeFilter[],
+    });
+  }
+  for (const pool of ["life", "energyShield"] as const) {
+    const have = ch.stats[pool];
+    const want = gd.stats[pool];
+    if (have === undefined || !want || (pool === "energyShield" && want < 100)) continue;
+    const frac = (want - have) / want;
+    if (frac <= t.lifeEsGapFraction) continue;
+    const slot = bestSlotForStat(ch, gd, pool);
+    gaps.push({
+      tier: 1,
+      panel: "gear",
+      kind: pool,
+      slot,
+      size: Math.min(3, frac * 4),
+      cost: 3,
+      stats: [pool],
+      reason: `${pool === "life" ? "life" : "energy shield"} ${fmt(frac * 100)}% below guide (${fmt(have)} vs ${fmt(want)})`,
+      filters: [resFilter(pool, Math.max(30, (want - have) / 3))].filter(Boolean) as TradeFilter[],
+    });
+  }
+
+  // ---- Tier 2: permanent bonuses ---------------------------------------
+  const chAsc = ascendancyPoints(ch, ctx.tree);
+  const gdAsc = ascendancyPoints(gd, ctx.tree);
+  if (chAsc !== undefined && gdAsc !== undefined && gdAsc > chAsc) {
+    const behind = gdAsc - chAsc;
+    gaps.push({
+      tier: 2,
+      panel: "activity",
+      kind: "ascendancy",
+      size: behind / 2,
+      cost: 2,
+      reason: `Ascendancy trial: ${behind} point${behind === 1 ? "" : "s"} behind guide stage "${ctx.stage.label}"`,
+    });
+  }
+  if (ctx.campaign && ctx.campaign.expected > ctx.campaign.received) {
+    const missed = ctx.campaign.expected - ctx.campaign.received;
+    gaps.push({
+      tier: 2,
+      panel: "activity",
+      kind: "quest-bonus",
+      size: missed / 2,
+      cost: 3,
+      reason: `Missed permanent bonuses: ${ctx.campaign.received} of ${ctx.campaign.expected} through ${ctx.campaign.throughAct}`,
+    });
+  }
+
+  // ---- Tier 3: core build ----------------------------------------------
+  const charGems = new Map<string, number>();
+  for (const g of ch.skills.flatMap((s) => s.gems)) {
+    const k = g.name.toLowerCase();
+    charGems.set(k, Math.max(charGems.get(k) ?? 0, g.level));
+  }
+  const mainGroup = gd.skills.find((s) => s.enabled && s.gems.some((g) => !g.support && g.name === gd.mainSkill));
+  const seen = new Set<string>();
+  for (const group of gd.skills) {
+    if (!group.enabled) continue;
+    const isMain = group === mainGroup;
+    for (const g of group.gems) {
+      if (!g.enabled) continue;
+      const k = g.name.toLowerCase();
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const have = charGems.get(k);
+      if (have === undefined) {
+        if (g.support && !isMain) continue; // only the main skill's supports count as core
+        gaps.push({
+          tier: 3,
+          panel: "activity",
+          kind: g.support ? "missing-support" : "missing-gem",
+          size: isMain ? 2 : g.support ? 1 : 0.8,
+          cost: 1,
+          reason: g.support
+            ? `Get support gem ${g.name} for ${gd.mainSkill ?? "your main skill"}`
+            : `Get missing ${isMain ? "main " : ""}skill gem: ${g.name}`,
+        });
+      } else if (!g.support && g.level - have >= t.gemLevelGap) {
+        gaps.push({
+          tier: 3,
+          panel: "activity",
+          kind: "gem-level",
+          size: ((g.level - have) / 4) * (isMain ? 1.5 : 1),
+          cost: 2,
+          reason: `Level ${g.name} to ${g.level} (now ${have}, guide: ${g.level})`,
+        });
+      }
+    }
+  }
+  const ascSet = allAscNodes(ctx.tree);
+  const starts = new Set(ctx.tree?.classStarts ?? []);
+  const chTree = ch.passives.filter((n) => !ascSet.has(n) && !starts.has(n));
+  const gdTree = new Set(gd.passives.filter((n) => !ascSet.has(n) && !starts.has(n)));
+  const unspent = level - 1 - chTree.length;
+  if (unspent > 0 && ch.passives.length > 0) {
+    gaps.push({
+      tier: 3,
+      panel: "activity",
+      kind: "unspent-passives",
+      size: Math.min(2, unspent / 3),
+      cost: 1,
+      reason: `Spend ${unspent} unspent passive point${unspent === 1 ? "" : "s"} (guide path)`,
+    });
+  }
+  if (gdTree.size > 0) {
+    const offPath = chTree.filter((n) => !gdTree.has(n)).length;
+    if (offPath >= 3) {
+      gaps.push({
+        tier: 3,
+        panel: "activity",
+        kind: "off-path-passives",
+        size: Math.min(2, offPath / 10),
+        cost: 4,
+        reason: `Respec ${offPath} passives that are off the guide's tree`,
+      });
+    }
+  }
+
+  // ---- Tier 4: gear targets --------------------------------------------
+  for (const [slot, target] of Object.entries(gd.items)) {
+    if (/^(Flask|Charm)/.test(slot)) continue;
+    const mine = ch.items[slot];
+    if (target.rarity === "Unique") {
+      if (mine?.name === target.name) continue;
+      gaps.push({
+        tier: 4,
+        panel: "gear",
+        kind: "unique",
+        slot,
+        size: 1.5,
+        cost: 3,
+        reason: `guide uses ${target.name}`,
+      });
+      continue;
+    }
+    const missing: Mod[] = [];
+    for (const m of relevantMods(target)) {
+      if (!Object.keys(modContributions(m)).length && m.kind === "implicit") continue;
+      const have = findStatMod(mine, m);
+      if (!have) missing.push(m);
+      else if ((m.values[0] ?? 0) > 0 && (have.values[0] ?? 0) < 0.6 * (m.values[0] ?? 0)) missing.push(m);
+    }
+    if (!missing.length) continue;
+    const weight = missing.reduce((s, m) => s + modWeight(m), 0);
+    const parts = missing
+      .slice()
+      .sort((a, b) => modWeight(b) - modWeight(a))
+      .map((m) => {
+        const have = findStatMod(mine, m);
+        const tv = m.values[0];
+        const text = have
+          ? `low ${modLabel(m)} (${have.values[0]} vs ${tv})`
+          : `no ${modLabel(m)}${tv !== undefined ? ` (guide: ${tv}${m.template.includes("%") ? "%" : ""})` : ""}`;
+        return { stats: Object.keys(modContributions(m)) as StatKey[], text };
+      });
+    const label = parts.slice(0, 2).map((p) => p.text);
+    gaps.push({
+      tier: 4,
+      panel: "gear",
+      kind: "target-mods",
+      slot,
+      size: Math.min(3, weight / 2),
+      cost: mine ? 3 : 2,
+      reason: label.join(", ") + (missing.length > 2 ? ` +${missing.length - 2} more` : ""),
+      parts,
+      filters: ctx.tradeStats
+        ? (missing.map((m) => filterForMod(m, ctx.tradeStats!)).filter(Boolean) as TradeFilter[])
+        : undefined,
+    });
+  }
+  return gaps;
+}
+
+function bestSlotForStat(ch: Build, gd: Build, key: StatKey): string {
+  let best = RES_SLOTS[0];
+  let bestScore = -Infinity;
+  for (const slot of RES_SLOTS) {
+    const mine = ch.items[slot];
+    const target = gd.items[slot];
+    let score = 0;
+    if (!mine) score += 3;
+    const mineHas = (itemContributions(mine)[key] ?? 0) > 0;
+    const targetHas = (itemContributions(target)[key] ?? 0) > 0;
+    if (targetHas) score += 2;
+    if (!mineHas) score += 1;
+    if (mine?.rarity === "Unique" && target?.name !== mine.name) score -= 0.5;
+    if (mine?.rarity === "Unique" && target?.name === mine.name) score -= 3;
+    // Fewer valuable mods on the current item: cheaper to replace.
+    score -= relevantMods(mine).filter((m) => modWeight(m) >= 1).length * 0.25;
+    if (score > bestScore) {
+      bestScore = score;
+      best = slot;
+    }
+  }
+  return best;
+}
+
+const TIER_NAME: Record<Tier, string> = { 1: "survival", 2: "permanent bonus", 3: "core build", 4: "gear target", 5: "next stage" };
+export function tierName(t: Tier): string {
+  return TIER_NAME[t];
+}
+
+/** Ranks gaps into the two panels (max 3 each by default). */
+export function rank(ctx: RankContext): RankResult {
+  const t: Thresholds = { ...DEFAULT_THRESHOLDS, ...ctx.thresholds };
+  const max = ctx.maxPerPanel ?? 3;
+  const gaps = detectGaps(ctx);
+  const league = ctx.league ?? "Standard";
+
+  // Gear: group by slot.
+  const bySlot = new Map<string, Gap[]>();
+  for (const g of gaps.filter((g) => g.panel === "gear" && g.slot)) {
+    bySlot.set(g.slot!, [...(bySlot.get(g.slot!) ?? []), g]);
+  }
+  const gear: Recommendation[] = [];
+  for (const [slot, list] of bySlot) {
+    list.sort((a, b) => a.tier - b.tier || b.size / b.cost - a.size / a.cost);
+    const tier = list[0].tier;
+    const score = list.reduce((s, g) => s + g.size / g.cost, 0);
+    const target = ctx.stageBuild.items[slot];
+    const mine = ctx.character.items[slot];
+    // Don't repeat a stat already named by a higher-tier gap in this slot.
+    const named = new Set(list.filter((g) => g.stats).flatMap((g) => g.stats!));
+    const reasons = list
+      .map((g) => {
+        if (!g.parts) return g.reason;
+        const left = g.parts.filter((p) => !p.stats.length || !p.stats.every((k) => named.has(k)));
+        if (!left.length) return "";
+        return left.slice(0, 2).map((p) => p.text).join(", ") + (left.length > 2 ? ` +${left.length - 2} more` : "");
+      })
+      .filter(Boolean);
+    let how: string;
+    let url: string | undefined;
+    let priceEx: number | undefined;
+    const uniqueGap = list.find((g) => g.kind === "unique");
+    if (uniqueGap && target?.name) {
+      priceEx = ctx.prices?.uniques[target.name];
+      how = `Buy ${target.name}${priceEx !== undefined ? `, ~${formatEx(priceEx)} (poe.ninja)` : " (price unknown offline)"}`;
+      url = buildTradeUrl({ league, unique: { name: target.name, baseType: target.baseType } });
+    } else {
+      const filters = dedupeFilters(list.flatMap((g) => g.filters ?? []));
+      priceEx = t.rareUpgradeEstimateEx ?? undefined;
+      how = `Trade search${priceEx !== undefined ? `, ~${formatEx(priceEx)}` : ""}`;
+      url = buildTradeUrl({ league, slot, filters });
+      if (target && mine && (mine.baseType === target.baseType || mine.rarity === "Normal" || mine.rarity === "Magic")) {
+        how += `, or craft on your ${mine.baseType} (craft paths come later)`;
+      } else if (target && !mine) {
+        how += `; base to look for: ${target.baseType}`;
+      }
+    }
+    gear.push({ tier, score, title: `${slot}: ${reasons.join("; ")}`, how, url, slot, priceEx });
+  }
+  gear.sort((a, b) => a.tier - b.tier || b.score - a.score);
+  const topGear = gear.slice(0, max);
+
+  // Activities.
+  const activities: Recommendation[] = gaps
+    .filter((g) => g.panel === "activity")
+    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason }));
+  for (const g of topGear) {
+    if (g.priceEx === undefined) continue;
+    const need = g.priceEx - (t.currencyOnHandEx ?? 0);
+    if (t.currencyOnHandEx !== null && need <= 0) continue;
+    activities.push({
+      tier: g.tier,
+      score: 0.4 / Math.max(1, need / 10),
+      title: `Farm about ${formatEx(Math.max(1, need))} for the ${g.slot} upgrade`,
+    });
+  }
+  const hasCoreGaps = gaps.some((g) => g.tier <= 4);
+  if (!hasCoreGaps) {
+    activities.push({
+      tier: 5,
+      score: 1,
+      title: ctx.nextStage
+        ? `Stage "${ctx.stage.label}" done: push to "${ctx.nextStage.label}"${ctx.nextStage.content ? ` (${ctx.nextStage.content})` : ` (guide level ${ctx.nextStage.level})`}`
+        : `Stage "${ctx.stage.label}" done: last guide stage reached, farm for upgrades`,
+    });
+  }
+  activities.sort((a, b) => a.tier - b.tier || b.score - a.score);
+  return { activities: activities.slice(0, max), gear: topGear, gaps };
+}
+
+function dedupeFilters(filters: TradeFilter[]): TradeFilter[] {
+  const m = new Map<string, TradeFilter>();
+  for (const f of filters) {
+    const prev = m.get(f.id);
+    if (!prev || (f.min ?? 0) > (prev.min ?? 0)) m.set(f.id, f);
+  }
+  return [...m.values()];
+}
+
+export function formatEx(ex: number): string {
+  if (ex >= 100) return `${Math.round(ex)} ex`;
+  if (ex >= 10) return `${Math.round(ex)} ex`;
+  if (ex >= 1) return `${Math.round(ex * 10) / 10} ex`;
+  return `${Math.round(ex * 100) / 100} ex`;
+}
