@@ -15,6 +15,7 @@
   "devDependencies": {
     "@exile-sherpa/core": "workspace:*",
     "@exile-sherpa/data": "workspace:*",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
@@ -29,17 +30,41 @@
     "appId": "app.exilesherpa.desktop",
     "productName": "Exile Sherpa",
     "executableName": "Exile Sherpa",
-    "directories": { "output": "release", "buildResources": "build-resources" },
-    "files": ["dist/**", "package.json"],
-    "extraMetadata": { "main": "dist/main/main.cjs" },
+    "directories": {
+      "output": "release",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "dist/**",
+      "package.json"
+    ],
+    "extraMetadata": {
+      "main": "dist/main/main.cjs"
+    },
     "asar": true,
     "npmRebuild": false,
     "nodeGypRebuild": false,
     "buildDependenciesFromSource": false,
     "artifactName": "Exile-Sherpa-${version}-win-${arch}.${ext}",
-    "extraResources": [{ "from": "../../LICENSE", "to": "LICENSE.txt" }, { "from": "../../THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" }],
+    "extraResources": [
+      {
+        "from": "../../LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "../../THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      }
+    ],
     "win": {
-      "target": [{ "target": "zip", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "signAndEditExecutable": false
     }
   }

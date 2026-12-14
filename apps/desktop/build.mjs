@@ -2,7 +2,7 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
 import react from "@vitejs/plugin-react";
-import { rmSync } from "node:fs";
+import { rmSync, mkdirSync, copyFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -20,4 +20,6 @@ await viteBuild({
   logLevel: "warn",
   build: { outDir: join(here, "dist/renderer"), emptyOutDir: true, target: "chrome130" },
 });
+mkdirSync(join(here, "dist/icons"), { recursive: true });
+for (const f of ["icon.ico", "icon-256.png", "icon-64.png"]) copyFileSync(join(here, "build-resources", f), join(here, "dist/icons", f));
 console.log("build ok");

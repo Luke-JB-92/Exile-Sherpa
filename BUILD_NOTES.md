@@ -107,7 +107,7 @@ v0.2 (item verdicts). v0.3+ (overlay frames, OCR, crafting) is out of scope.
 20. **Not-affiliated notice**: in the footer of every page and in Settings, About.
 21. **Default shortcut** Ctrl+Shift+S. I found no clash with Exiled Exchange 2's defaults, but check it in game.
 22. **Test data**: you hadn't uploaded test data yet, so every PoB code is a **synthetic** build. A script writes them to PoB2's XML schema, taken from PoB's source (`Build.lua`, `ItemsTab.lua`, `PassiveSpec.lua`, `SkillsTab.lua`), with real 1.0 ascendancy node ids. The item texts are hand-written in the 0.x Ctrl+C format.
-23. **Executable**: no custom icon or version info, because `signAndEditExecutable` is off (that's what avoids Wine). The exe has the default Electron icon. Windows SmartScreen will warn that it's unsigned.
+23. **Executable and logo**: the logo (option A, "Summit Trail", `apps/desktop/branding/logo.svg`) is the window and taskbar icon and appears in the header and About. The `.exe` file itself keeps Electron's default icon in Explorer, because you asked for no executable editing (`signAndEditExecutable` is off). To change the logo, replace `branding/logo.svg` and run `node scripts/render-logo.cjs apps/desktop/branding/logo.svg apps/desktop/build-resources`. Windows SmartScreen will warn that the exe is unsigned.
 24. Electron 45's clipboard API returns promises; the watcher uses it that way.
 
 ## Untested

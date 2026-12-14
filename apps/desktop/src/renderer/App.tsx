@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Recommendation } from "@exile-sherpa/core";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
+import logoUrl from "../../branding/logo.svg";
 
 type Tab = "coach" | "guide" | "settings";
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
@@ -16,7 +17,10 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <span className="brand">Exile Sherpa</span>
+        <span className="brand">
+          <img className="logo" src={logoUrl} alt="" width={22} height={22} />
+          Exile Sherpa
+        </span>
         <nav>
           {(["coach", "guide", "settings"] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>
@@ -336,7 +340,11 @@ function SettingsTab({ s }: { s: ViewState }) {
       </section>
       <section className="panel about">
         <h2>About</h2>
-        <p>Exile Sherpa {s.version}. Read-only: it reads the clipboard and Client.txt only. No game memory, no automated input, no GGG API.</p>
+        <p className="about-head">
+          <img src={logoUrl} alt="Exile Sherpa logo" width={48} height={48} />
+          <span>Exile Sherpa {s.version}</span>
+        </p>
+        <p>Read-only: it reads the clipboard and Client.txt only. No game memory, no automated input, no GGG API.</p>
         <p>Not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
         <p>
           Uses data from Path of Building Community (PoE2, MIT), trade stat ids from Exiled Exchange 2 (MIT) and prices from poe.ninja. See THIRD_PARTY_NOTICES.md in

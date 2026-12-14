@@ -181,6 +181,8 @@ function createWindow() {
     backgroundColor: "#14161a",
     alwaysOnTop: engine.p.settings.alwaysOnTop,
     autoHideMenuBar: true,
+    // Window and taskbar icon. The .exe file icon itself stays Electron's default (no executable editing).
+    icon: join(__dirname, "../icons", process.platform === "win32" ? "icon.ico" : "icon-256.png"),
     show: true,
     webPreferences: {
       preload: join(__dirname, "../preload/preload.cjs"),
@@ -232,6 +234,8 @@ app.on("second-instance", () => {
   win?.show();
   win?.focus();
 });
+
+if (process.platform === "win32") app.setAppUserModelId("app.exilesherpa.desktop");
 
 app.whenReady().then(() => {
   engine = new Engine(sanitizePersisted(readJson(statePath())), {
