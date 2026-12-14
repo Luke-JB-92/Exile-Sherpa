@@ -21,5 +21,6 @@ describe("game data", () => {
   it("counts expected campaign bonuses for completed acts", () => {
     expect(expectedCampaignBonuses(1)).toBeUndefined();
     expect(expectedCampaignBonuses(3)?.expected).toBe(9);
+    expect(expectedCampaignBonuses(7)).toEqual({ expected: 29, throughAct: "Act 6" }); // 1.0: six acts
   });
 });

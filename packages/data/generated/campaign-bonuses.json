@@ -1,9 +1,11 @@
 {
-  "source": "Compiled from community campaign guides (poe-vault.com) for PoE2 0.4/0.5. Acts 5-6 of 1.0 are not covered and the 1.0 list is unconfirmed.",
+  "source": "PoE2 1.0 campaign rewards, compiled from outputlag.com's 1.0 checklist (verified on 1.0, 12 Dec 2026). One entry per reward that should show as its own Client.txt line; the three Act 4 tattoos count as three. Not yet checked against a real 1.0 log for Acts 4 to 6.",
   "acts": [
-    { "act": 1, "label": "Act 1", "bonuses": ["+10% Cold Resistance (Beira)", "Weapon set points (Crowbell)", "+30 Spirit (King in the Mists)", "Weapon set points (Una's Lute)", "+20 Maximum Life (Candlemass)"] },
-    { "act": 2, "label": "Act 2", "bonuses": ["Weapon set points (Kabala)", "Charm bonus (Valley of the Titans)", "Weapon set points (Final Letter)", "+10% Lightning Resistance (Sisters of Garukhan)"] },
-    { "act": 3, "label": "Act 3", "bonuses": ["Weapon set points (Mighty Silverfist)", "+20 Spirit (Ignagduk)", "Venom Vial choice", "+10% Fire Resistance (Blackjaw)", "Weapon set points (Sacrificial Heart)"] },
-    { "act": 4, "label": "Act 4", "bonuses": ["Weapon set points (Blind Beast)", "Tattoo choice (Halls of the Dead)", "+5% Maximum Mana (Silent Hall)", "Weapon set points (Trail of the Ancestors)", "Flask recovery choice (Abandoned Prison)", "Defences choice (Shark Fin)"] }
+    { "act": 1, "label": "Act 1", "bonuses": ["+10% Cold Resistance (Beira, Clearfell)", "Weapon set points (The Crowbell, Hunting Grounds)", "+30 Spirit (Gembloom Skull, King in the Mists, Freythorn)", "Weapon set points (Una's Lute)", "Bonus maximum Life (Candlemass, Ogham Manor)"] },
+    { "act": 2, "label": "Act 2", "bonuses": ["Weapon set points (Kabala, Keth)", "+1 Charm slot and clan bonus (Clan Relics, Valley of the Titans)", "Weapon set points (Final Letter, Deshar)", "+10% Lightning Resistance (Sisters of Garukhan, Spires of Deshar)"] },
+    { "act": 3, "label": "Act 3", "bonuses": ["Weapon set points (Mighty Silverfist, Jungle Ruins)", "Venom Draught choice (Servi)", "+10% Fire Resistance (Blackjaw, Jiquani's Machinarium)", "+30 Spirit (Gemrot Skull, Ignagduk, Azak Bog)", "Weapon set points (Sacrificial Heart, Aggorat)"] },
+    { "act": 4, "label": "Act 4", "bonuses": ["Weapon set points (Mist-shrouded Tome, Journey's End)", "Weapon set points (Tattoo of Hinekora, Yama the White)", "5% increased maximum Mana (Navali's Rest, Eye of Hinekora)", "Tattoo (Tawhoa's Test)", "Tattoo (Tasalio's Test)", "Tattoo (Ngamahu's Test)", "Karui Lesson choice (Shark Fin, Whakapanu Island)", "Flask recovery choice (Goddess of Justice, Abandoned Prison)", "+10% Lightning Resistance (Sulphite Potion, Isle of Kin)"] },
+    { "act": 5, "label": "Act 5", "bonuses": ["+40 Spirit (Gemcrust Skull, Blighted Crypt)", "Weapon set points (Thrax, Grand Arena)", "Weapon set points (Armando, Den of Pleasure)", "5% increased maximum Life (Mysterious Vial, The Cisterns)"] },
+    { "act": 6, "label": "Act 6", "bonuses": ["Weapon set points (Oriana, Oriana's Dream)", "Weapon set points (The Beast, Nexus of Nightmare)"] }
   ]
 }

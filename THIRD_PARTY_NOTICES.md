@@ -108,7 +108,7 @@ https://poe.ninja — item and currency prices are fetched at runtime from the
 public PoE2 economy API, cached, and at most once per endpoint per 10 minutes.
 
 ### Campaign bonus list
-Compiled from public community guides (poe-vault.com) for PoE2 0.4/0.5.
+Compiled in our own words from public community guides: poe-vault.com (PoE2 0.4/0.5), updated to 1.0 (six acts) from outputlag.com's 1.0 checklist. Only the facts (which reward is where) are used.
 
 ## Runtime libraries (bundled)
 
