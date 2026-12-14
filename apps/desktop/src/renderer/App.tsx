@@ -142,6 +142,15 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
             <div className="doll">
               {doll!.map((d) => (
                 <button key={d.slot} className={`tile st-${d.state}${d.slot === cur!.slot ? " on" : ""}`} aria-pressed={d.slot === cur!.slot} onClick={() => setSlot(d.slot)}>
+                  {d.icon && (
+                    <img
+                      className={`tile-icon${d.icon.target ? " target" : ""}`}
+                      src={d.icon.url}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => (e.currentTarget.style.display = "none")}
+                    />
+                  )}
                   <span className="tile-name">{SLOT_NAME[d.slot] ?? d.slot}</span>
                   <span className="tile-state">{d.short}</span>
                   {s.gearCheck.equipped.includes(d.slot) && <span className="tile-flag" title="From your gear check (Ctrl+C), not from Path of Building">Ctrl+C</span>}
@@ -284,7 +293,7 @@ function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => 
       ),
     },
     {
-      done: !!s.settings.pobBuildFile && !s.pob.error,
+      done: !!s.settings.pobBuildFile && !s.pob.error && !s.pob.warning,
       title: "Let Sherpa follow that build",
       body: <PobPicker s={s} />,
     },
@@ -355,6 +364,8 @@ function PobPicker({ s }: { s: ViewState }) {
       </span>
       {s.pob.error ? (
         <span className="warn">{s.pob.error}</span>
+      ) : cur && s.pob.warning ? (
+        <span className="warn">{s.pob.warning}</span>
       ) : cur && s.pob.lastRead ? (
         <span className="ok">Following it: read {new Date(s.pob.lastRead).toLocaleTimeString()}. Save in PoB (Ctrl+S) to update.</span>
       ) : !s.pob.builds.length ? (

@@ -21,6 +21,8 @@ export interface DollSlot {
   /** Guide stat lines without numbers (Maxroll stat priorities), met or not. */
   checks: { text: string; met: boolean; optional?: boolean }[];
   notes?: string;
+  /** Picture link (set by the app): the equipped item's, or the guide target's when the slot is empty. */
+  icon?: { url: string; target: boolean };
   /** The equipped item as the game shows it, for the hover tooltip. */
   tooltip?: { name: string; rarity: string; lines: { text: string; kind: string }[] };
   buy?: { label: string; url: string };

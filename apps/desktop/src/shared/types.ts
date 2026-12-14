@@ -56,7 +56,7 @@ export interface ViewState {
   /** Gear check: copied items count as equipped while active. */
   gearCheck: { active: boolean; captured: string[]; equipped: string[] };
   /** Path of Building saved builds (file names) and the followed file's status. */
-  pob: { folder?: string; builds: string[]; lastRead?: number; error?: string };
+  pob: { folder?: string; builds: string[]; lastRead?: number; error?: string; warning?: string };
   verdict?: Verdict & { itemName: string; at: number };
   /** Last copied items' verdicts, newest first (max 4). */
   recentVerdicts: (Verdict & { itemName: string; at: number })[];

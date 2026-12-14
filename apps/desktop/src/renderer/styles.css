@@ -104,8 +104,8 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .card h2 { margin: 0; }
 .doll { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.tile { position: relative; height: 74px; background: #1e2126; border: 2px solid var(--grey); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px; min-width: 0; }
-.tile-name { font-size: 13px; font-weight: 600; }
+.tile { position: relative; height: 112px; background: #1e2126; border: 2px solid var(--grey); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px; min-width: 0; }
+.tile-name { font-size: 13px; font-weight: 600; line-height: 1.1; }
 .tile-state { font-size: 11px; color: var(--muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tile.st-survival { border-color: var(--red); }
 .tile.st-survival .tile-state { color: var(--red); }
@@ -114,6 +114,8 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .tile.st-mods .tile-state { color: var(--orange); }
 /* Selected: keep the state colour, add a light outline so it never reads as a state. */
 .tile.on { background: #262a31; outline: 2px solid var(--text); outline-offset: 2px; }
+.tile-icon { height: 48px; max-width: 80%; object-fit: contain; }
+.tile-icon.target { opacity: 0.3; filter: grayscale(1); }
 .tile-flag { position: absolute; top: 4px; right: 5px; font-size: 9px; color: var(--blue); }
 /* Hover tooltip: the equipped item, in the game's colours. */
 .tip { display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 280px; background: #0d0e10; border: 1px solid #4a4030; border-radius: 6px; padding: 8px 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); pointer-events: none; }

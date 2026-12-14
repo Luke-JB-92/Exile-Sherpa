@@ -3,15 +3,23 @@ import basesJson from "../generated/bases.json";
 import tradeStatsJson from "../generated/trade-stats.json";
 import campaignJson from "../generated/campaign-bonuses.json";
 import gemsJson from "../generated/gems.json";
+import iconsJson from "../generated/icons.json";
 import type { TreeInfo, TradeStatMap } from "@exile-sherpa/core";
 
 export * from "./ninja.js";
 
 export const ATTRIBUTION = [
   "Passive tree, item base and gem data: Path of Building Community (PoE2), MIT licence, https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2. Game data (c) Grinding Gear Games.",
-  "Trade stat ids: Exiled Exchange 2, MIT licence, https://github.com/Kvan7/Exiled-Exchange-2.",
+  "Trade stat ids and item picture links: Exiled Exchange 2, MIT licence, https://github.com/Kvan7/Exiled-Exchange-2. Item pictures (c) Grinding Gear Games, loaded from web.poecdn.com.",
   "Prices: poe.ninja, https://poe.ninja.",
 ];
+
+const icons = iconsJson as Record<string, string>;
+/** Picture link for an item: the unique's own picture, else its base type's. */
+export function itemIcon(name: string | undefined, baseType: string | undefined): string | undefined {
+  const path = (name && icons[name]) || (baseType && icons[baseType]);
+  return path ? `https://web.poecdn.com/${path}` : undefined;
+}
 
 interface TreeJson {
   ascendancies: Record<string, { start: number | null; nodes: number[]; notables: number[] }>;

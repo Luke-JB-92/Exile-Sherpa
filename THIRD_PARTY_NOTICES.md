@@ -40,7 +40,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 https://github.com/Kvan7/Exiled-Exchange-2
 Used for: the mapping of mod text to pathofexile.com trade stat ids,
 extracted into packages/data/generated/trade-stats.json by
-scripts/trade_stats.py. Its Client.txt and item text documentation were used
+scripts/trade_stats.py, and the item picture links (base types and uniques)
+extracted into packages/data/generated/icons.json by scripts/item_icons.py.
+The pictures themselves belong to Grinding Gear Games and are loaded from
+their public image server (web.poecdn.com); none are bundled. Its Client.txt and item text documentation were used
 as a format reference; the parsers here are written from scratch.
 
 MIT License

@@ -27,6 +27,16 @@ describe("Path of Building saved file as the character", () => {
     e.usePobXml(xml, "Icy main.xml"); // same content (e.g. a save without changes): nothing new
     expect(saved.length).toBe(n);
   });
+  it("warns when the saved build has no items or skills (PoB import not done)", () => {
+    const { e } = setup();
+    const empty = '<PathOfBuilding2><Build className="Ranger" level="1"/><Skills><SkillSet id="1"/></Skills><Items/><Tree activeSpec="1"><Spec nodes="50459"/></Tree></PathOfBuilding2>';
+    e.usePobXml(empty, "ranger_1.0.xml");
+    const v = e.view();
+    expect(v.pob.warning).toMatch(/ranger_1\.0\.xml has no items and no skills/);
+    expect(v.hint).toBe(v.pob.warning);
+    e.usePobXml(decodePobCode(demo("character.txt")), "ranger_1.0.xml");
+    expect(e.view().pob.warning).toBeUndefined();
+  });
   it("reports an unreadable file without dropping the character", () => {
     const { e } = setup();
     e.useCode(demo("character.txt"), "character");
@@ -76,5 +86,18 @@ describe("gear check", () => {
     expect(e.view().gearCheck.captured).toEqual(["Ring 1", "Ring 2"]);
     e.onClipboard("Item Class: Stackable Currency\nRarity: Currency\nExalted Orb\n--------\nStack Size: 3/20");
     expect(e.view().gearCheck.captured).toEqual(["Ring 1", "Ring 2"]);
+  });
+});
+
+describe("item pictures", () => {
+  it("doll tiles get a picture link (own item, else the guide's, dimmed); none offline", () => {
+    const { e } = setup();
+    loadGuide(e);
+    e.useCode(demo("character.txt"), "character");
+    const ring = e.view().doll!.find((d) => d.slot === "Ring 2")!;
+    expect(ring.icon).toMatchObject({ target: false });
+    expect(ring.icon!.url).toMatch(/^https:\/\/web\.poecdn\.com\/gen\/image\//);
+    e.command({ type: "settings:update", settings: { offline: true } });
+    expect(e.view().doll!.every((d) => !d.icon)).toBe(true);
   });
 });

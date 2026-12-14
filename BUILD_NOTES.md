@@ -161,6 +161,10 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 55. **Hover tooltip**: the equipped item's mods grouped like the game (enchant/rune, implicit, explicit) in game-like colours. Item pictures: later (batch 2).
 56. **Getting started checklist**: ticks itself off from the app state (guide, PoB build saved, watcher, character, Client.txt). "Hide" closes it; Settings can show it again.
 
+57. **Empty PoB save warning** (v0.4.1): Lukas's followed `ranger_1.0.xml` held no items, no skills and only the class start node, so gems "didn't update". Sherpa can't fix that from its side (gems only come from PoB; PoE2 item text has no gems). It now warns when the followed build has no items or no skills and says which PoB import buttons to use.
+58. **Item pictures** (v0.4.1): picture links per base type and unique from Exiled Exchange 2's `items.ndjson` (MIT), extracted by `scripts/item_icons.py` into `packages/data/generated/icons.json` (2,363 names). The pictures are GGG's, loaded at runtime from their public image server `web.poecdn.com` (the one the trade site uses); none are bundled, no game files are read. An empty slot shows the guide's item dimmed. Offline mode shows no pictures. CSP allows images from that host only.
+59. **No Ctrl+S macro for PoB**: Ctrl+S only saves what PoB already has; it doesn't fetch new data from the game. Gems and gear only change in PoB after its character import (two buttons), which needs a click and GGG's rate limits. A macro would also break the "no automated input" rule. The gear check covers gear between imports.
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Untested

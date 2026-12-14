@@ -30,10 +30,10 @@ import {
   type LogSummary,
   type PriceIndex,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.4.0";
+export const APP_VERSION = "0.4.1";
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -170,12 +170,17 @@ export class Engine {
       return this.emit();
     }
     const code = encodePobCode(xml);
+    // An empty save usually means PoB's character import was not done (or failed) before Ctrl+S.
+    const missing = [!Object.keys(b.items).length && "items", !b.skills.length && "skills"].filter(Boolean);
+    const warning = missing.length
+      ? `${fileName} has no ${missing.join(" and no ")}. In PoB: Import/Export → Character import → import passive tree, then items and skills → Ctrl+S.`
+      : undefined;
     if (code !== this.p.characterCode) {
       this.setCharacter(code, b);
-      this.hint = `Character updated from Path of Building (${fileName}).`;
+      this.hint = warning ?? `Character updated from Path of Building (${fileName}).`;
       this.persist();
     }
-    this.pobInfo = { ...this.pobInfo, lastRead: Date.now(), error: undefined };
+    this.pobInfo = { ...this.pobInfo, lastRead: Date.now(), error: undefined, warning };
     this.emit();
   }
 
@@ -319,6 +324,15 @@ export class Engine {
       const r = rank(ctx);
       ranking = { activities: r.activities, gear: r.gear };
       doll = gearDoll(ctx, r.gaps, r.gear);
+      if (!s.offline) {
+        const ch = ctx.character;
+        for (const d of doll) {
+          const mine = ch.items[d.slot];
+          const want = stageBuild.items[d.slot];
+          const url = mine ? itemIcon(mine.name, mine.baseType) : want && itemIcon(want.name, want.baseType);
+          if (url) d.icon = { url, target: !mine };
+        }
+      }
     }
     const nPrices = Object.keys(this.prices.uniques).length + Object.keys(this.prices.currency).length;
     return {
