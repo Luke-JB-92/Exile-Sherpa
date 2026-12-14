@@ -30,10 +30,10 @@ import {
   type LogSummary,
   type PriceIndex,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.5.2";
+export const APP_VERSION = "0.5.3";
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -408,6 +408,7 @@ export class Engine {
         prices: this.prices,
         thresholds: this.p.settings.thresholds,
         baseClass: baseClass(item.baseType),
+        weaponBase,
       });
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
     } catch (e) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parsePobCode, parseItemText, itemVerdict } from "../src/index.js";
+import { parsePobCode, parseItemText, itemVerdict, weaponDps } from "../src/index.js";
 import { fixture } from "./helpers.js";
 
 const character = parsePobCode(fixture("pob/character.txt"));
@@ -45,5 +45,34 @@ describe("item verdicts", () => {
     const v = itemVerdict(parseItemText(fixture("items/ring-upgrade.txt")), {});
     expect(["Sell", "Salvage", "Craft base"]).toContain(v.verdict);
     expect(v.reasons.length).toBeGreaterThan(0);
+  });
+
+  describe("weapons: damage and quality count", () => {
+    // Lukas's case: a white Superior Crude Bow (9% quality, 7-10) was judged SALVAGE although it beat his bow.
+    const bow = (q: number) =>
+      parseItemText(
+        `Item Class: Bows\nRarity: Normal\n${q ? "Superior " : ""}Crude Bow\n--------\n${q ? `Quality: +${q}% (augmented)\n` : ""}Physical Damage: 6-9\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.20\n--------\nItem Level: 3\n`,
+        { resolveBase: (n) => n.replace(/^Superior /, "") },
+      );
+    const weaponBase = (b: string) => (b === "Crude Bow" ? [6, 9, 0, 0, 1.2] : undefined);
+    const withBow = (q: number) => ({ ...ctx, stageBuild: undefined, weaponBase, character: { ...character, items: { ...character.items, "Weapon 1": bow(q) } } });
+    it("Equip: more damage from quality", () => {
+      const v = itemVerdict(bow(9), withBow(0));
+      expect(v.verdict).toBe("Equip");
+      expect(v.slot).toBe("Weapon 1");
+      expect(v.reasons[0]).toBe("+ 13% more weapon DPS (10.2 vs 9.0)");
+    });
+    it("not an upgrade: less damage, and says so", () => {
+      const v = itemVerdict(bow(0), withBow(9));
+      expect(v.verdict).not.toBe("Equip");
+      expect(v.reasons.join("\n")).toContain("- 12% less weapon DPS (9.0 vs 10.2)");
+    });
+    it("local mods: added damage, increased physical damage and attack speed", () => {
+      const magic = parseItemText(
+        "Item Class: Bows\nRarity: Magic\nHeavy Crude Bow of Skill\n--------\nPhysical Damage: 9-13\n--------\nItem Level: 5\n--------\nAdds 1 to 2 Physical Damage\n40% increased Physical Damage\n10% increased Attack Speed\n",
+        { resolveBase: () => "Crude Bow" },
+      );
+      expect(weaponDps(magic, [6, 9, 0, 0, 1.2])).toBeCloseTo(((10 + 15) / 2) * 1.2 * 1.1, 5);
+    });
   });
 });

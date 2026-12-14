@@ -23,29 +23,24 @@ body { font: 11px/1.35 Inter, "Segoe UI", system-ui, sans-serif; color: #ece7da;
 .gc { flex: none; white-space: nowrap; color: #0c0f10; background: #e0b866; border-radius: 8px; padding: 1px 6px; font-weight: 700; font-size: 10px; }
 .keys { font-size: 9.5px; color: #7d8088; border-top: 1px solid #2c313b; padding-top: 7px; }
 
-/* Docked layout: the negative of PoE2's bottom HUD (outline traced in hudShape.ts), drawn as an SVG
-   plaque at the bottom of a taller transparent window. Own drawing, no game art. 4px grid; 14 / 12 / 11. */
+/* Docked layout: the negative of PoE2's bottom HUD (shape in hudShape.ts), a recessed bar at the bottom of
+   a taller transparent window. The HUD forms its edges; ours only on the top and left. Own drawing, no game art.
+   4px grid; 14 / 12 / 11. */
 .dockwrap { position: fixed; inset: 0; }
 .plaque { position: absolute; left: 0; right: 0; bottom: 0; font-size: 14px; line-height: 20px; color: #ece7da; }
 .frame { position: absolute; inset: 0; overflow: visible; }
 .plaque img { flex: none; display: block; }
-/* gold diamonds: the plaque's top corners and the gaps marker */
+/* gold diamond: the gaps marker */
 .dia { display: inline-block; flex: none; width: 6px; height: 6px; transform: rotate(45deg); background: #c9a45c; box-shadow: 0 0 0 1px #2a2318; }
 .dia.red { background: #ef8a80; }
-.dia.cap { position: absolute; top: -2px; width: 7px; height: 7px; }
-.dia.cap.l { left: -2px; }
-.dia.cap.r { right: -2px; }
-.emblem { position: absolute; top: -12px; left: 50%; width: 24px; height: 24px; margin-left: -12px; transform: rotate(45deg);
-  background: #14120f; border: 1px solid #6a5634; box-shadow: inset 0 0 0 2px #0a0908; display: grid; place-items: center; }
-.emblem img { transform: rotate(-45deg); }
 
-.dline { position: absolute; left: 4px; right: 12px; top: 4px; display: flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0; }
+.dline { position: absolute; top: 5px; bottom: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; min-width: 0; }
 .dline .next { font-size: 14px; }
 .dlast { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: #9a9ca3; font-size: 12px; padding-left: 12px; border-left: 1px solid rgba(201, 164, 92, 0.2); }
 .dgaps { flex: none; display: inline-flex; align-items: center; gap: 8px; color: #ef8a80; font-size: 12px; }
 .dgcw { flex: none; color: #e0b866; font-size: 12px; }
 
-.pmain { position: absolute; left: 8px; right: 8px; top: 16px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.pmain { position: absolute; right: 8px; top: 9px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
 .dcols { display: grid; }
 .dcol { display: flex; flex-direction: column; min-width: 0; padding: 0 16px; border-left: 1px solid rgba(201, 164, 92, 0.2); }
 .dcol:first-child { border-left: 0; }
@@ -54,7 +49,7 @@ body { font: 11px/1.35 Inter, "Segoe UI", system-ui, sans-serif; color: #ece7da;
 .dsub { font-size: 12px; line-height: 16px; color: #9a9ca3; }
 .dempty { padding: 0 16px; }
 .dgc { display: flex; align-items: center; gap: 8px; padding: 4px 16px 0; color: #e0b866; font-size: 12px; }
-.pfoot { position: absolute; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 0 4px; border-top: 1px solid rgba(201, 164, 92, 0.2);
+.pfoot { position: absolute; bottom: 0; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border-top: 1px solid rgba(201, 164, 92, 0.16);
   color: #9a9ca3; font-size: 12px; white-space: nowrap; min-width: 0; }
 .dkeys { margin-left: auto; display: inline-flex; gap: 4px; }
 kbd { font: 11px/16px Inter, "Segoe UI", sans-serif; color: #9a9ca3; padding: 0 4px; border: 1px solid #3a3122; border-bottom-width: 2px; border-radius: 3px; background: #14120f; }

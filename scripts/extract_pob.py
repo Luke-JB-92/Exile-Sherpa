@@ -1,6 +1,7 @@
 import re,sys,json,os
 pob=sys.argv[1]; out=sys.argv[2]
-tree=open(os.path.join(pob,'src/TreeData/1_0/tree.lua'),encoding='utf-8').read().split('\n')
+src=os.path.join(pob,'src') if os.path.isdir(os.path.join(pob,'src')) else pob  # source checkout or installed PoB
+tree=open(os.path.join(src,'TreeData/1_0/tree.lua'),encoding='utf-8').read().split('\n')
 # nodes section
 start=next(i for i,l in enumerate(tree) if l=='\tnodes={')
 nodes={}
@@ -41,7 +42,7 @@ for cm in re.finditer(r'\n\t\t\[\d+\]=\{\n\t\t\tascendancies=\{(.*?)\n\t\t\t\},(
     if nm: classes[nm.group(1)]=ids
 # bases
 bases={}
-bd=os.path.join(pob,'src/Data/Bases')
+bd=os.path.join(src,'Data/Bases')
 for f in sorted(os.listdir(bd)):
     s=open(os.path.join(bd,f),encoding='utf-8').read()
     for m in re.finditer(r'itemBases\["[^"]+"\] = \{(.*?)\n\}',s,re.S):
@@ -57,6 +58,12 @@ for f in sorted(os.listdir(bd)):
         if sub: e['subType']=sub.group(1)
         if lvl: e['level']=int(lvl.group(1))
         if imp: e['implicit']=imp.group(1).replace('\\n','\n')
+        wp=re.search(r'\n\tweapon = \{([^}]*)\}',b)
+        if wp:
+            # attack weapons only: [phys min, phys max, elemental+chaos min, max, attacks per second]
+            g=lambda k: float((re.search(k+r' = ([\d.]+)',wp.group(1)) or [0,0])[1])
+            ele=['Fire','Cold','Lightning','Chaos']
+            e['w']=[g('PhysicalMin'),g('PhysicalMax'),sum(g(x+'Min') for x in ele),sum(g(x+'Max') for x in ele),g('AttackRateBase')]
         bases.setdefault(name.group(1),e)
 json.dump({'source':'Path of Building Community (PoE2), MIT licence; tree 1_0; item data (c) Grinding Gear Games','ascendancies':asc,'classes':classes,'notables':named,'classStarts':starts},open(os.path.join(out,'tree.json'),'w'),separators=(',',':'))
 json.dump({'source':'Path of Building Community (PoE2), MIT licence; item data (c) Grinding Gear Games','bases':bases},open(os.path.join(out,'bases.json'),'w'),separators=(',',':'))

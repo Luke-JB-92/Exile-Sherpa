@@ -85,24 +85,21 @@ function Overlay() {
         <div className={`plaque${dragging ? " dragging" : ""}${o.card ? " open" : ""}`} style={{ height: shape.top }}>
           <svg className="frame" width={size.w} height={shape.top} aria-hidden="true">
             <defs>
-              <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#1b1915" />
-                <stop offset="1" stopColor="#0d0c0a" />
+              <linearGradient id="recess" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#070706" />
+                <stop offset="0.25" stopColor="#100f0c" />
+                <stop offset="1" stopColor="#17150f" />
               </linearGradient>
             </defs>
-            <path d={shape.fill} fill="url(#stone)" fillOpacity={0.96} />
-            {/* bronze double line: a wide bronze stroke with a dark core */}
-            <path d={shape.edge} fill="none" stroke={dragging ? "#c9a45c" : "#6a5634"} strokeWidth={3} strokeLinejoin="round" />
-            <path d={shape.edge} fill="none" stroke="#0b0a08" strokeWidth={1} strokeLinejoin="round" />
+            <path d={shape.fill} fill="url(#recess)" fillOpacity={0.96} />
+            {/* stone molding with a gold inlay, only where the HUD itself gives no edge */}
+            <path d={shape.rim} fill="none" stroke="#1d1b17" strokeWidth={5} />
+            <path d={shape.rim} fill="none" stroke={dragging ? "#c9a45c" : "#4b473f"} strokeWidth={3} />
+            <path d={shape.rim} fill="none" stroke="#8c7444" strokeWidth={1} />
           </svg>
-          <i className="dia cap l" />
-          <i className="dia cap r" />
           {o.card ? (
             <>
-              <span className="emblem">
-                <img src={logoUrl} alt="" width={16} height={16} />
-              </span>
-              <div className="pmain" style={{ bottom: shape.band }}>
+              <div className="pmain" style={{ left: shape.left + 4, bottom: 28 }}>
                 {t.cols.length > 0 ? (
                   <div className="dcols" style={{ gridTemplateColumns: `repeat(${t.cols.length}, minmax(0, 1fr))` }}>
                     {t.cols.map((c) => (
@@ -129,8 +126,9 @@ function Overlay() {
                   </div>
                 )}
               </div>
-              <div className="pfoot" style={{ height: shape.band, left: shape.footLeft, right: shape.footRight }}>
+              <div className="pfoot" style={{ left: shape.left + 4, right: shape.footRight }}>
                 {grip}
+                <img src={logoUrl} alt="" width={14} height={14} />
                 {t.who && <span>{t.who}</span>}
                 {gaps}
                 <span className="dkeys">{keys(s.settings.cardHotkey)}</span>
@@ -140,7 +138,7 @@ function Overlay() {
               </div>
             </>
           ) : (
-            <div className="dline" style={{ bottom: shape.band }}>
+            <div className="dline" style={{ left: shape.left + 4, right: shape.footRight * 0.6 }}>
               {grip}
               <img src={logoUrl} alt="" width={16} height={16} />
               {s.gearCheck.active && <span className="dgcw">Gear check</span>}

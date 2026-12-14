@@ -25,6 +25,43 @@ export interface VerdictContext {
   thresholds?: Partial<Thresholds>;
   /** Item class of a base type, from game data, when the item text lacks "Item Class". */
   baseClass?: string;
+  /** Base damage of an attack weapon base: [phys min, phys max, ele+chaos min, max, attacks per second]. */
+  weaponBase?: (baseType: string) => readonly number[] | undefined;
+}
+
+/**
+ * Weapon damage per second from its base, quality and local mods (as the game's tooltip computes it:
+ * quality and "% increased Physical Damage" scale the physical part, attack speed scales everything).
+ */
+export function weaponDps(item: Item | undefined, base: readonly number[] | undefined): number | undefined {
+  if (!item || !base) return undefined;
+  let [pMin, pMax, eMin, eMax, aps] = base;
+  let incPhys = item.quality ?? 0;
+  let ias = 0;
+  for (const m of item.mods) {
+    const t = m.template.toLowerCase();
+    if (t === "adds # to # physical damage") [pMin, pMax] = [pMin + m.values[0], pMax + m.values[1]];
+    else if (/^adds # to # (fire|cold|lightning|chaos) damage$/.test(t)) [eMin, eMax] = [eMin + m.values[0], eMax + m.values[1]];
+    else if (t === "#% increased physical damage") incPhys += m.values[0];
+    else if (t === "#% increased attack speed") ias += m.values[0];
+  }
+  const q = 1 + incPhys / 100; // the tooltip rounds each scaled number: Crude Bow 6-9 at 9% quality shows 7-10
+  return ((Math.round(pMin * q) + Math.round(pMax * q)) / 2 + (eMin + eMax) / 2) * aps * (1 + ias / 100);
+}
+
+/** Score for a weapon DPS change, on the same scale as itemValue: +10% DPS is about +45 life. */
+function dpsScore(newDps: number | undefined, oldDps: number | undefined): number {
+  if (!newDps) return 0;
+  if (!oldDps) return 20; // a weapon where there was none (or a caster weapon)
+  return 60 * Math.log(newDps / oldDps);
+}
+
+function dpsReason(newDps: number | undefined, oldDps: number | undefined): { w: number; line: string } | undefined {
+  if (!newDps || !oldDps) return newDps ? { w: 99, line: `+ weapon DPS ${newDps.toFixed(1)}` } : undefined;
+  const pct = Math.round((newDps / oldDps - 1) * 100);
+  if (pct === 0) return undefined;
+  const line = `${pct > 0 ? "+" : "-"} ${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} weapon DPS (${newDps.toFixed(1)} vs ${oldDps.toFixed(1)})`;
+  return { w: Math.abs(pct) * 3, line };
 }
 
 const RES_KEYS: StatKey[] = ["fireRes", "coldRes", "lightningRes"];
@@ -64,7 +101,7 @@ function itemValue(item: Item | undefined, ch: Build | undefined, target: Item |
   return v;
 }
 
-function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number): string[] {
+function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, wb?: VerdictContext["weaponBase"]): string[] {
   const a = itemContributions(newItem);
   const b = itemContributions(old);
   const keys = new Set([...Object.keys(a), ...Object.keys(b)] as StatKey[]);
@@ -92,6 +129,8 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
       out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `- loses ${Math.round(-d)}${pct} ${label}${note}` });
     }
   }
+  const dps = wb && dpsReason(weaponDps(newItem, wb(newItem.baseType)), old && weaponDps(old, wb(old.baseType)));
+  if (dps) out.push(dps);
   out.sort((x, y) => y.w - x.w);
   return out.slice(0, 4).map((o) => o.line);
 }
@@ -133,7 +172,8 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     const target = gd?.items[slot];
     const oldV = itemValue(old, ch, target, t.resCap, old);
     const newV = itemValue(item, ch, target, t.resCap, old);
-    const gain = newV - oldV;
+    const wb = ctx.weaponBase;
+    const gain = newV - oldV + (wb ? dpsScore(weaponDps(item, wb(item.baseType)), old && weaponDps(old, wb(old.baseType))) : 0);
     if (!best || gain > best.gain) best = { slot, gain, newV, oldV };
   }
 
@@ -150,7 +190,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   if (best && ch && best.gain > Math.max(2, best.oldV * 0.05)) {
     const old = ch.items[best.slot];
     const target = gd?.items[best.slot];
-    const reasons = diffReasons(item, old, ch, target, t.resCap);
+    const reasons = diffReasons(item, old, ch, target, t.resCap, ctx.weaponBase);
     if (target?.rarity === "Unique" && item.name === target.name) reasons.unshift(`+ guide target unique for ${best.slot}`);
     if (!old) reasons.unshift(`+ fills an empty ${best.slot} slot`);
     if (reqNote) reasons.push(reqNote);
@@ -160,7 +200,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const reasons: string[] = [];
   if (best && ch) {
     const old = ch.items[best.slot];
-    const diff = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap).filter((l) => l.startsWith("-")).slice(0, 2);
+    const diff = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx.weaponBase).filter((l) => l.startsWith("-")).slice(0, 2);
     reasons.push(`Not an upgrade over your ${best.slot}${old ? ` (${old.name ?? old.baseType})` : ""}`);
     reasons.push(...diff);
   } else if (!ch) {

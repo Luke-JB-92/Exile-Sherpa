@@ -40,8 +40,10 @@ export interface BaseInfo {
   subType?: string;
   level?: number;
   implicit?: string;
+  /** Attack weapons: [physical min, max, elemental + chaos min, max, attacks per second]. */
+  w?: [number, number, number, number, number];
 }
-export const bases: Record<string, BaseInfo> = (basesJson as { bases: Record<string, BaseInfo> }).bases;
+export const bases: Record<string, BaseInfo> = (basesJson as unknown as { bases: Record<string, BaseInfo> }).bases;
 export const tradeStats: TradeStatMap = tradeStatsJson as TradeStatMap;
 
 const baseNamesByLength = Object.keys(bases).sort((a, b) => b.length - a.length);
@@ -55,6 +57,12 @@ export function resolveBase(nameLine: string): string | undefined {
     if (i >= 0 && (i === 0 || n[i - 1] === " ") && (i + b.length === n.length || n[i + b.length] === " ")) return b;
   }
   return undefined;
+}
+
+/** Base damage of an attack weapon, or undefined (not a weapon, or a caster staff/wand/sceptre). */
+export function weaponBase(baseType: string): BaseInfo["w"] {
+  // PoB stores normal and magic items under their full name ("Superior Crude Bow", "Heavy Crude Bow of Skill")
+  return bases[baseType]?.w ?? bases[resolveBase(baseType) ?? ""]?.w;
 }
 
 /** PoB base "type" ("Ring", "Body Armour", ...) for an item base, used when item text has no Item Class. */
