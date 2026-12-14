@@ -42,7 +42,7 @@ export function overlayText(s: ViewState): OverlayText {
   const cal = s.frames.calibrating;
   const fk = keyLabel(s.settings.framesHotkey);
   const notice: OverlayText["notice"] = cal
-    ? { title: "Mark inventory", text: `Hover the ${cal === 1 ? "top-left" : "bottom-right"} inventory cell`, more: `then press ${fk}` }
+    ? { title: "Mark inventory", text: `Point at the ${cal === 1 ? "top-left" : "bottom-right"} corner of the inventory grid`, more: `then press ${fk}` }
     : gc.active
       ? { title: "Gear check", text: gc.captured.length ? `Recorded: ${gc.captured.join(", ")}` : "Hover each equipped item and press Ctrl+C", more: `${keyLabel(s.settings.gearHotkey)} when done` }
       : undefined;

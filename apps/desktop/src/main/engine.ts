@@ -37,7 +37,7 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.7.0";
+export const APP_VERSION = "0.7.1";
 const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage" };
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
@@ -604,7 +604,7 @@ export class Engine {
               this.framesShown = true;
               this.hint = "Inventory marked. Ctrl+C items in it, then press the frames key to see their colours.";
               this.persist();
-            } else this.hint = "Those two points don't look like the inventory's corner cells. Start again from Settings.";
+            } else this.hint = "Those two points don't look like the inventory's corners. Start again from Settings.";
           }
         } else this.framesShown = !this.framesShown;
         break;

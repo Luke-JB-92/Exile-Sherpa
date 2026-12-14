@@ -5,7 +5,7 @@
 export const INV_COLS = 12;
 export const INV_ROWS = 5;
 
-/** Screen points (DIP) at the centres of the top-left and bottom-right inventory cells. */
+/** Screen points (DIP) at the outer top-left and bottom-right corners of the inventory grid. */
 export interface InvGrid {
   x0: number;
   y0: number;
@@ -25,9 +25,10 @@ export interface InvFrame {
 
 /** Cell size and the grid's outer top-left corner. */
 export function gridGeometry(g: InvGrid) {
-  const cw = (g.x1 - g.x0) / (INV_COLS - 1);
-  const ch = (g.y1 - g.y0) / (INV_ROWS - 1);
-  return { cw, ch, left: g.x0 - cw / 2, top: g.y0 - ch / 2, width: cw * INV_COLS, height: ch * INV_ROWS };
+  // Corners, not cell centres: people point at the grid's corners (Lukas's first try, v0.7.0).
+  const cw = (g.x1 - g.x0) / INV_COLS;
+  const ch = (g.y1 - g.y0) / INV_ROWS;
+  return { cw, ch, left: g.x0, top: g.y0, width: g.x1 - g.x0, height: g.y1 - g.y0 };
 }
 
 /** A grid needs the second corner right of and below the first, with cells of a sane size. */

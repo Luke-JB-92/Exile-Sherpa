@@ -726,7 +726,7 @@ function SettingsTab({ s }: { s: ViewState }) {
           Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them.
           Sherpa never reads the screen: it only uses where your mouse was when you pressed a key. Frames clear when you enter a new area.
           {s.frames.calibrating
-            ? ` Now: open your inventory, hover the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} cell and press ${st.framesHotkey.replace("CommandOrControl", "Ctrl")}.`
+            ? ` Now: open your inventory, point at the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} corner of the grid and press ${st.framesHotkey.replace("CommandOrControl", "Ctrl")}.`
             : s.frames.grid
               ? ` Inventory marked; ${s.frames.items.length} framed.`
               : " First mark your inventory once."}

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { addFrame, gridGeometry, placeItem, validGrid } from "../src/index.js";
 
-// 12 x 5 grid, 50 px cells: top-left cell centre (1025, 625), bottom-right (1575, 825)
-const g = { x0: 1025, y0: 625, x1: 1575, y1: 825 };
+// 12 x 5 grid, 50 px cells: outer corners (1000, 600) and (1600, 850)
+const g = { x0: 1000, y0: 600, x1: 1600, y1: 850 };
 
 describe("inventory frames", () => {
   it("grid geometry from the two corner cells", () => {
     expect(gridGeometry(g)).toMatchObject({ cw: 50, ch: 50, left: 1000, top: 600, width: 600, height: 250 });
     expect(validGrid(g)).toBe(true);
-    expect(validGrid({ x0: 1575, y0: 825, x1: 1025, y1: 625 })).toBe(false); // corners swapped
+    expect(validGrid({ x0: 1600, y0: 850, x1: 1000, y1: 600 })).toBe(false); // corners swapped
   });
   it("places an item around the cursor, inside the grid", () => {
     expect(placeItem(g, { x: 1030, y: 630 }, 1, 1)).toEqual({ col: 0, row: 0, w: 1, h: 1 });

@@ -161,9 +161,9 @@ describe("Client.txt tail", () => {
     const { e } = makeEngine();
     e.command({ type: "frames:calibrate" });
     expect(e.view().frames.calibrating).toBe(1);
-    e.command({ type: "frames:toggle", at: { x: 1025, y: 625 } });
-    e.command({ type: "frames:toggle", at: { x: 1575, y: 825 } });
-    expect(e.view().frames).toMatchObject({ calibrating: 0, shown: true, grid: { x0: 1025, y0: 625, x1: 1575, y1: 825 } });
+    e.command({ type: "frames:toggle", at: { x: 1000, y: 600 } });
+    e.command({ type: "frames:toggle", at: { x: 1600, y: 850 } });
+    expect(e.view().frames).toMatchObject({ calibrating: 0, shown: true, grid: { x0: 1000, y0: 600, x1: 1600, y1: 850 } });
     e.onClipboard(demo("ring-upgrade.txt"), { x: 1030, y: 630 });
     expect(e.view().frames.items).toEqual([expect.objectContaining({ col: 0, row: 0, w: 1, h: 1 })]);
     e.onClipboard(demo("ring-upgrade.txt"), { x: 500, y: 500 }); // copied outside the inventory: no frame

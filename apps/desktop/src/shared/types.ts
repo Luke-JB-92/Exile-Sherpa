@@ -12,7 +12,7 @@ export interface Settings {
   gearHotkey: string;
   /** Global shortcut: show or hide the inventory frames (and mark the corners while calibrating). */
   framesHotkey: string;
-  /** Inventory grid on screen (DIP): centres of the top-left and bottom-right cells. */
+  /** Inventory grid on screen (DIP): its outer top-left and bottom-right corners. */
   inventory?: { x0: number; y0: number; x1: number; y1: number };
   /** Path of Building's saved build file to follow as the character ("" = off). */
   pobBuildFile: string;

@@ -11,8 +11,8 @@ function Frames() {
   }, []);
   const g = s?.frames.grid;
   if (!s || !g) return null;
-  const cw = (g.x1 - g.x0) / 11; // 12 x 5 cells, the same geometry as core's gridGeometry
-  const ch = (g.y1 - g.y0) / 4;
+  const cw = (g.x1 - g.x0) / 12; // 12 x 5 cells between the outer corners, as core's gridGeometry
+  const ch = (g.y1 - g.y0) / 5;
   return (
     <>
       {s.frames.items.map((f) => (
