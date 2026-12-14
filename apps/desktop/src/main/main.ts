@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, screen, shell, utilityProcess, type Display, type UtilityProcess } from "electron";
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
 import { basename, isAbsolute, join, relative } from "node:path";
+import { execFile } from "node:child_process";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
@@ -278,6 +279,25 @@ async function readCopied() {
  * Listens (never sends) for the user's own Ctrl+C anywhere, then reads the clipboard once,
  * after the game has had time to put the item text there. Text that is not an item or PoB code is dropped.
  */
+/**
+ * Windows hides key presses aimed at an admin window from normal programs. If PoE2 is set to
+ * "Run as administrator" (compatibility flag), Ctrl+C in game can't be seen: say so.
+ */
+function checkGameAdminFlag() {
+  if (process.platform !== "win32") return;
+  execFile("reg", ["query", "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers"], { windowsHide: true }, (err, out) => {
+    if (err) return;
+    const line = String(out)
+      .split(/\r?\n/)
+      .find((l) => /PathOfExile[^\\]*\.exe/i.test(l) && /RUNASADMIN/i.test(l));
+    if (!line) return;
+    diag("PoE2 has the 'Run as administrator' compatibility flag");
+    engine.keyListenError =
+      "PoE2 is set to run as administrator, so Sherpa can't see Ctrl+C in game. Fix: right-click PathOfExileSteam.exe → Properties → Compatibility → untick \"Run this program as an administrator\".";
+    engine.emit();
+  });
+}
+
 let keys: UtilityProcess | undefined;
 let keyRestarts = 0;
 let quitting = false;
@@ -482,6 +502,7 @@ app.whenReady().then(() => {
   startLogTail();
   if (DEMO) loadDemo();
   startKeyListener();
+  checkGameAdminFlag();
   if (process.env.SHERPA_SELFTEST_CLIPBOARD) {
     // Self-test: put a PoB code, then an item on the real clipboard and read each once, as after a Ctrl+C.
     setTimeout(() => void clipboard.writeText(demoStage2).then(readCopied), 800);
