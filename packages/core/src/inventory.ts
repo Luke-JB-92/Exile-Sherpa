@@ -21,6 +21,8 @@ export interface InvFrame {
   /** Verdict colour: green, yellow, blue, salvage. */
   tone: string;
   label: string;
+  /** Fingerprint of the item's text: a new frame for the same item replaces its old one (it was moved). */
+  key?: string;
 }
 
 /** Cell size and the grid's outer top-left corner. */
@@ -52,8 +54,8 @@ export function placeItem(g: InvGrid, p: { x: number; y: number }, w: number, h:
   return { col, row, w, h };
 }
 
-/** Adds a frame; frames it overlaps are gone (that space now holds the new item). */
+/** Adds a frame; frames it overlaps are gone (that space now holds the new item), and so is the same item's old frame. */
 export function addFrame(frames: InvFrame[], f: InvFrame): InvFrame[] {
   const hit = (a: InvFrame) => a.col < f.col + f.w && f.col < a.col + a.w && a.row < f.row + f.h && f.row < a.row + a.h;
-  return [...frames.filter((a) => !hit(a)), f];
+  return [...frames.filter((a) => !hit(a) && !(f.key && a.key === f.key)), f];
 }

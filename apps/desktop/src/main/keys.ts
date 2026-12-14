@@ -18,6 +18,12 @@ uIOhook.on("keydown", (e) => {
   const ctrl = ctrlDown || e.ctrlKey;
   if (ctrl && ctrlCombos.length < 20) ctrlCombos.push(`${e.keycode}${e.ctrlKey ? "" : "(flag off)"}`);
   if (ctrl && e.keycode === UiohookKey.C) port.postMessage({ type: "ctrl-c" });
+  // The inventory frames follow the inventory panel: I opens/closes it, Esc closes panels, Enter opens chat
+  // (so a typed "i" is not the inventory key). Only these three keys are passed on, never logged.
+  else if (!ctrl && !e.altKey && !e.shiftKey && !e.metaKey) {
+    const ui = e.keycode === UiohookKey.I ? "inventory" : e.keycode === UiohookKey.Escape ? "escape" : e.keycode === UiohookKey.Enter ? "enter" : undefined;
+    if (ui) port.postMessage({ type: "ui-key", key: ui });
+  }
 });
 uIOhook.on("keyup", (e) => {
   if (CTRL.has(e.keycode)) ctrlDown = false;

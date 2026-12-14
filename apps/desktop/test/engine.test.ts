@@ -170,6 +170,20 @@ describe("Client.txt tail", () => {
     expect(e.view().frames.items).toHaveLength(1);
     e.command({ type: "frames:toggle", at: { x: 0, y: 0 } });
     expect(e.view().frames.shown).toBe(false);
+    // the inventory key shows and hides them; Esc hides; while chat is open (Enter), I is typing
+    e.command({ type: "frames:key", key: "inventory" });
+    expect(e.view().frames.shown).toBe(true);
+    e.command({ type: "frames:key", key: "escape" });
+    expect(e.view().frames.shown).toBe(false);
+    e.command({ type: "frames:key", key: "enter" });
+    e.command({ type: "frames:key", key: "inventory" });
+    expect(e.view().frames.shown).toBe(false);
+    e.command({ type: "frames:key", key: "escape" }); // closes chat only
+    e.command({ type: "frames:key", key: "inventory" });
+    expect(e.view().frames.shown).toBe(true);
+    // the same item copied in another cell: one frame, at the new spot
+    e.onClipboard(demo("ring-upgrade.txt"), { x: 1330, y: 680 });
+    expect(e.view().frames.items).toEqual([expect.objectContaining({ col: 6, row: 1 })]);
     e.command({ type: "frames:clear" });
     expect(e.view().frames.items).toEqual([]);
   });

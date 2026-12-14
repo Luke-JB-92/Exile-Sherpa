@@ -61,7 +61,7 @@ export interface ViewState {
   /** Gear check: copied items count as equipped while active. */
   gearCheck: { active: boolean; captured: string[]; equipped: string[] };
   /** Inventory frames: items copied over the grid, shown on a hotkey. calibrating: 1 = top-left cell next, 2 = bottom-right. */
-  frames: { shown: boolean; calibrating: 0 | 1 | 2; grid?: { x0: number; y0: number; x1: number; y1: number }; items: { col: number; row: number; w: number; h: number; tone: string; label: string }[] };
+  frames: { shown: boolean; calibrating: 0 | 1 | 2; grid?: { x0: number; y0: number; x1: number; y1: number }; items: { col: number; row: number; w: number; h: number; tone: string; label: string; key?: string }[] };
   /** Path of Building saved builds (file names) and the followed file's status. */
   pob: { folder?: string; builds: string[]; lastRead?: number; error?: string; warning?: string };
   verdict?: Verdict & { itemName: string; at: number };
@@ -105,6 +105,8 @@ export type SherpaCommand =
   | { type: "frames:toggle"; at?: { x: number; y: number } }
   | { type: "frames:calibrate" }
   | { type: "frames:clear" }
+  /** From the key listener: the game's inventory key, Esc or Enter (chat). */
+  | { type: "frames:key"; key: "inventory" | "escape" | "enter" }
   | { type: "gear:clear" }
   | { type: "pob:browse" }
   | { type: "card:toggle" }

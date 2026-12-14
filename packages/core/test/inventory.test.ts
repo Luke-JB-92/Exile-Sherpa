@@ -24,5 +24,8 @@ describe("inventory frames", () => {
     const c = { col: 0, row: 0, w: 2, h: 2, tone: "salvage", label: "c" };
     expect(addFrame(addFrame([a], b), c)).toEqual([c]);
     expect(addFrame([a], b)).toEqual([a, b]);
+    // the same item (same key) copied in another spot: it was moved, the old frame goes
+    const moved = { ...b, col: 5, key: "k" };
+    expect(addFrame([a, { ...b, key: "k" }], moved)).toEqual([a, moved]);
   });
 });

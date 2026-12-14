@@ -382,7 +382,7 @@ let keyRestarts = 0;
 let quitting = false;
 function startKeyListener() {
   keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile Sherpa key listener" });
-  keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[] }) => {
+  keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[]; key?: "inventory" | "escape" | "enter" }) => {
     if (m.type === "stats") diag(`keys in the last 30 s: ${(m.keys ?? 1) - 1}, Ctrl shortcuts (key codes; C = ${46}): ${m.ctrlCombos?.join(", ") || "none"}`);
     else if (m.type === "started") diag(`key listener started (Sherpa ${APP_VERSION}, helper process)`);
     else if (m.type === "first-key") diag("key listener: first key press received");
@@ -390,6 +390,8 @@ function startKeyListener() {
       diag(`key listener failed: ${m.message}`);
       engine.keyListenError = `Ctrl+C detection is not available (${m.message}). Use Guide → Check an item.`;
       engine.emit();
+    } else if (m.type === "ui-key" && m.key) {
+      engine.command({ type: "frames:key", key: m.key });
     } else if (m.type === "ctrl-c") {
       diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"})`);
       const at = screen.getCursorScreenPoint(); // where the item is, for the inventory frames

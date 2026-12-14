@@ -37,7 +37,14 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.7.1";
+export const APP_VERSION = "0.7.2";
+/** Short fingerprint of copied item text, to know the same item when it is copied again. */
+function textKey(text: string): string {
+  let h = 5381;
+  const t = text.trim();
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return `${t.length}:${h >>> 0}`;
+}
 const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage" };
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
@@ -193,6 +200,8 @@ export class Engine {
   private framesShown = false;
   private calibrating: 0 | 1 | 2 = 0;
   private calA?: { x: number; y: number };
+  /** Enter opens and closes the game chat; while it is open, I is typing, not the inventory key. */
+  private chatOpen = false;
 
   /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */
   private setCharacter(code: string, b: Build) {
@@ -462,7 +471,11 @@ export class Engine {
       const grid = this.p.settings.inventory;
       const size = itemSize(item.name, item.baseType);
       const spot = grid && at && placeItem(grid, at, size.w, size.h);
-      if (spot) this.frames = addFrame(this.frames, { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}` });
+      if (spot) {
+        // key: the same item copied again elsewhere was moved, so its old frame goes
+        this.frames = addFrame(this.frames, { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}`, key: textKey(text) });
+        this.framesShown = true; // copied over the grid: the inventory is open
+      }
     } catch (e) {
       this.errors.push(`Could not read the copied item: ${(e as Error).message}`);
     }
@@ -607,6 +620,13 @@ export class Engine {
             } else this.hint = "Those two points don't look like the inventory's corners. Start again from Settings.";
           }
         } else this.framesShown = !this.framesShown;
+        break;
+      case "frames:key":
+        if (cmd.key === "enter") this.chatOpen = !this.chatOpen;
+        else if (cmd.key === "escape") {
+          if (this.chatOpen) this.chatOpen = false;
+          else this.framesShown = false;
+        } else if (!this.chatOpen && !this.calibrating) this.framesShown = !this.framesShown;
         break;
       case "frames:clear":
         this.frames = [];
