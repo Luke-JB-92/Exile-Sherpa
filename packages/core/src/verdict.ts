@@ -25,9 +25,13 @@ export interface VerdictContext {
   thresholds?: Partial<Thresholds>;
   /** Item class of a base type, from game data, when the item text lacks "Item Class". */
   baseClass?: string;
-  /** Base damage of an attack weapon base: [phys min, phys max, ele+chaos min, max, attacks per second]. */
+  /** Base damage of an attack weapon base: [phys min, phys max, ele+chaos min, max, attacks per second, crit chance %]. */
   weaponBase?: (baseType: string) => readonly number[] | undefined;
+  /** Base defences of an armour piece: [armour, evasion, energy shield]. */
+  defenceBase?: (baseType: string) => readonly number[] | undefined;
 }
+
+const lc = (m: { template: string }) => m.template.toLowerCase();
 
 /**
  * Weapon damage per second from its base, quality and local mods (as the game's tooltip computes it:
@@ -38,15 +42,119 @@ export function weaponDps(item: Item | undefined, base: readonly number[] | unde
   let [pMin, pMax, eMin, eMax, aps] = base;
   let incPhys = item.quality ?? 0;
   let ias = 0;
+  let crit = base[5] ?? 0;
+  let incCrit = 0;
   for (const m of item.mods) {
-    const t = m.template.toLowerCase();
+    const t = lc(m);
     if (t === "adds # to # physical damage") [pMin, pMax] = [pMin + m.values[0], pMax + m.values[1]];
     else if (/^adds # to # (fire|cold|lightning|chaos) damage$/.test(t)) [eMin, eMax] = [eMin + m.values[0], eMax + m.values[1]];
     else if (t === "#% increased physical damage") incPhys += m.values[0];
     else if (t === "#% increased attack speed") ias += m.values[0];
+    else if (t === "#% to critical hit chance") crit += m.values[0];
+    else if (t === "#% increased critical hit chance") incCrit += m.values[0];
   }
+  const critMult = 1 + (crit * (1 + incCrit / 100)) / 100; // a crit adds +100% damage (PoE2 base bonus)
   const q = 1 + incPhys / 100; // the tooltip rounds each scaled number: Crude Bow 6-9 at 9% quality shows 7-10
-  return ((Math.round(pMin * q) + Math.round(pMax * q)) / 2 + (eMin + eMax) / 2) * aps * (1 + ias / 100);
+  return ((Math.round(pMin * q) + Math.round(pMax * q)) / 2 + (eMin + eMax) / 2) * aps * (1 + ias / 100) * critMult;
+}
+
+/** Spell power of a caster weapon or focus, relative: spell damage and cast speed (skill levels count elsewhere). */
+export function spellPower(item: Item | undefined): number {
+  let dmg = 0;
+  let cast = 0;
+  for (const m of item?.mods ?? []) {
+    const t = lc(m);
+    if (t === "#% increased spell damage") dmg += m.values[0];
+    else if (t === "#% increased cast speed") cast += m.values[0];
+  }
+  return (1 + dmg / 100) * (1 + cast / 100);
+}
+const CASTER = /^(Wand|Staff|Sceptre|Focus)$/;
+
+export interface Defences {
+  armour: number;
+  evasion: number;
+  energyShield: number;
+}
+/**
+ * An armour piece's defences. Copied items show the final numbers (with quality) as properties; PoB
+ * items don't, so those are computed as the tooltip does: (base + local flat) x (1 + quality + local %).
+ */
+export function itemDefences(item: Item, base: readonly number[]): Defences {
+  const prop = (k: string) => {
+    const n = parseInt((item.properties[k] ?? "").replace(/\D/g, ""), 10);
+    return Number.isNaN(n) ? undefined : n;
+  };
+  const shown = { armour: prop("Armour"), evasion: prop("Evasion Rating"), energyShield: prop("Energy Shield") };
+  if (shown.armour !== undefined || shown.evasion !== undefined || shown.energyShield !== undefined)
+    return { armour: shown.armour ?? 0, evasion: shown.evasion ?? 0, energyShield: shown.energyShield ?? 0 };
+  const flat = [base[0] ?? 0, base[1] ?? 0, base[2] ?? 0];
+  const inc = [0, 0, 0];
+  const names = ["armour", "evasion", "energy shield"];
+  for (const m of item.mods) {
+    const t = lc(m);
+    const f = /^# to (armour|evasion rating|maximum energy shield)$/.exec(t);
+    if (f) flat[f[1].startsWith("armour") ? 0 : f[1].startsWith("evasion") ? 1 : 2] += m.values[0];
+    const p = /^#% increased (.+)$/.exec(t);
+    if (p) names.forEach((n, i) => (p[1].includes(n) && !p[1].includes("maximum") ? (inc[i] += m.values[0]) : 0));
+  }
+  const [a, e, es] = flat.map((x, i) => Math.round(x * (1 + ((item.quality ?? 0) + inc[i]) / 100)));
+  return { armour: a, evasion: e, energyShield: es };
+}
+const NO_DEF: Defences = { armour: 0, evasion: 0, energyShield: 0 };
+const DEF_KEYS: (keyof Defences)[] = ["armour", "evasion", "energyShield"];
+/** Relative, so it works at every level: +31 armour on 29 scores about 15 (~120 life), +100 on 500 about 5. */
+const defGain = (n: number, o: number) => 25 * Math.log((n + 10) / (o + 10));
+
+/** Extra score beyond the mods: weapon damage, spell power, armour defences. Same scale as itemValue. */
+function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?: string): number {
+  const wb = ctx.weaponBase;
+  let s = 0;
+  if (wb) s += dpsScore(weaponDps(item, wb(item.baseType)), old && weaponDps(old, wb(old.baseType)));
+  if (cls && CASTER.test(cls) && !wb?.(item.baseType)) s += 60 * Math.log(spellPower(item) / spellPower(old));
+  const db = ctx.defenceBase;
+  if (db) {
+    const nb = db(item.baseType);
+    const ob = old && db(old.baseType);
+    if (nb || ob) {
+      const n = nb ? itemDefences(item, nb) : NO_DEF;
+      const o = ob && old ? itemDefences(old, ob) : NO_DEF;
+      for (const k of DEF_KEYS) s += defGain(n[k], o[k]);
+    }
+  }
+  return s;
+}
+
+function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls?: string): { w: number; line: string }[] {
+  const out: { w: number; line: string }[] = [];
+  const wb = ctx.weaponBase;
+  const dps = wb && dpsReason(weaponDps(item, wb(item.baseType)), old && weaponDps(old, wb(old.baseType)));
+  if (dps) out.push(dps);
+  if (cls && CASTER.test(cls) && !wb?.(item.baseType)) {
+    const pct = Math.round((spellPower(item) / spellPower(old) - 1) * 100);
+    if (pct) out.push({ w: Math.abs(pct) * 3, line: `${pct > 0 ? "+" : "-"} ${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} spell damage and cast speed` });
+  }
+  const db = ctx.defenceBase;
+  const nb = db?.(item.baseType);
+  const ob = old && db?.(old.baseType);
+  if (nb || ob) {
+    const n = nb ? itemDefences(item, nb) : NO_DEF;
+    const o = ob && old ? itemDefences(old, ob) : NO_DEF;
+    const label: Record<keyof Defences, string> = { armour: "armour", evasion: "evasion", energyShield: "energy shield" };
+    for (const k of DEF_KEYS) {
+      const d = n[k] - o[k];
+      if (Math.abs(d) < 1) continue;
+      out.push({ w: Math.abs(defGain(n[k], o[k])) * 3, line: d > 0 ? `+ adds ${d} ${label[k]}` : `- loses ${-d} ${label[k]}` });
+    }
+  }
+  return out;
+}
+
+/** Mod stats, without the energy shield of armour pieces: that is counted with their defences. */
+function contributions(item: Item | undefined, ctx: VerdictContext) {
+  const c = itemContributions(item);
+  if (item && ctx.defenceBase?.(item.baseType)) delete c.energyShield;
+  return c;
 }
 
 /** Score for a weapon DPS change, on the same scale as itemValue: +10% DPS is about +45 life. */
@@ -74,9 +182,9 @@ function uncapped(ch: Build, k: StatKey): number | undefined {
 }
 
 /** Value of an item for this character: weighted stats, resistances only count up to the cap. */
-function itemValue(item: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, without?: Item): number {
+function itemValue(item: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, without: Item | undefined, ctx: VerdictContext): number {
   if (!item) return 0;
-  const c = itemContributions(item);
+  const c = contributions(item, ctx);
   const base = itemContributions(without);
   let v = 0;
   for (const [k, val] of Object.entries(c) as [StatKey, number][]) {
@@ -101,9 +209,9 @@ function itemValue(item: Item | undefined, ch: Build | undefined, target: Item |
   return v;
 }
 
-function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, wb?: VerdictContext["weaponBase"]): string[] {
-  const a = itemContributions(newItem);
-  const b = itemContributions(old);
+function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, ctx: VerdictContext, cls?: string): string[] {
+  const a = contributions(newItem, ctx);
+  const b = contributions(old, ctx);
   const keys = new Set([...Object.keys(a), ...Object.keys(b)] as StatKey[]);
   const out: { w: number; line: string }[] = [];
   for (const k of keys) {
@@ -129,8 +237,7 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
       out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `- loses ${Math.round(-d)}${pct} ${label}${note}` });
     }
   }
-  const dps = wb && dpsReason(weaponDps(newItem, wb(newItem.baseType)), old && weaponDps(old, wb(old.baseType)));
-  if (dps) out.push(dps);
+  out.push(...baseReasons(newItem, old, ctx, cls));
   out.sort((x, y) => y.w - x.w);
   return out.slice(0, 4).map((o) => o.line);
 }
@@ -170,10 +277,9 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   for (const slot of slots) {
     const old = ch?.items[slot];
     const target = gd?.items[slot];
-    const oldV = itemValue(old, ch, target, t.resCap, old);
-    const newV = itemValue(item, ch, target, t.resCap, old);
-    const wb = ctx.weaponBase;
-    const gain = newV - oldV + (wb ? dpsScore(weaponDps(item, wb(item.baseType)), old && weaponDps(old, wb(old.baseType))) : 0);
+    const oldV = itemValue(old, ch, target, t.resCap, old, ctx);
+    const newV = itemValue(item, ch, target, t.resCap, old, ctx);
+    const gain = newV - oldV + baseScore(item, old, ctx, ctx.baseClass);
     if (!best || gain > best.gain) best = { slot, gain, newV, oldV };
   }
 
@@ -190,7 +296,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   if (best && ch && best.gain > Math.max(2, best.oldV * 0.05)) {
     const old = ch.items[best.slot];
     const target = gd?.items[best.slot];
-    const reasons = diffReasons(item, old, ch, target, t.resCap, ctx.weaponBase);
+    const reasons = diffReasons(item, old, ch, target, t.resCap, ctx, ctx.baseClass);
     if (target?.rarity === "Unique" && item.name === target.name) reasons.unshift(`+ guide target unique for ${best.slot}`);
     if (!old) reasons.unshift(`+ fills an empty ${best.slot} slot`);
     if (reqNote) reasons.push(reqNote);
@@ -200,7 +306,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const reasons: string[] = [];
   if (best && ch) {
     const old = ch.items[best.slot];
-    const diff = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx.weaponBase).filter((l) => l.startsWith("-")).slice(0, 2);
+    const diff = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx, ctx.baseClass).filter((l) => l.startsWith("-")).slice(0, 2);
     reasons.push(`Not an upgrade over your ${best.slot}${old ? ` (${old.name ?? old.baseType})` : ""}`);
     reasons.push(...diff);
   } else if (!ch) {

@@ -47,7 +47,9 @@ export interface BaseInfo {
   level?: number;
   implicit?: string;
   /** Attack weapons: [physical min, max, elemental + chaos min, max, attacks per second]. */
-  w?: [number, number, number, number, number];
+  w?: [number, number, number, number, number, number];
+  /** Armour pieces: base [armour, evasion, energy shield]. */
+  d?: [number, number, number];
 }
 export const bases: Record<string, BaseInfo> = (basesJson as unknown as { bases: Record<string, BaseInfo> }).bases;
 export const tradeStats: TradeStatMap = tradeStatsJson as TradeStatMap;
@@ -69,6 +71,11 @@ export function resolveBase(nameLine: string): string | undefined {
 export function weaponBase(baseType: string): BaseInfo["w"] {
   // PoB stores normal and magic items under their full name ("Superior Crude Bow", "Heavy Crude Bow of Skill")
   return bases[baseType]?.w ?? bases[resolveBase(baseType) ?? ""]?.w;
+}
+
+/** Base defences of an armour piece, or undefined. */
+export function defenceBase(baseType: string): BaseInfo["d"] {
+  return bases[baseType]?.d ?? bases[resolveBase(baseType) ?? ""]?.d;
 }
 
 /** PoB base "type" ("Ring", "Body Armour", ...) for an item base, used when item text has no Item Class. */

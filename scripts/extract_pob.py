@@ -62,10 +62,16 @@ for f in sorted(os.listdir(bd)):
         if imp: e['implicit']=imp.group(1).replace('\\n','\n')
         wp=re.search(r'\n\tweapon = \{([^}]*)\}',b)
         if wp:
-            # attack weapons only: [phys min, phys max, elemental+chaos min, max, attacks per second]
+            # attack weapons only: [phys min, phys max, elemental+chaos min, max, attacks per second, crit chance %]
             g=lambda k: float((re.search(k+r' = ([\d.]+)',wp.group(1)) or [0,0])[1])
             ele=['Fire','Cold','Lightning','Chaos']
-            e['w']=[g('PhysicalMin'),g('PhysicalMax'),sum(g(x+'Min') for x in ele),sum(g(x+'Max') for x in ele),g('AttackRateBase')]
+            e['w']=[g('PhysicalMin'),g('PhysicalMax'),sum(g(x+'Min') for x in ele),sum(g(x+'Max') for x in ele),g('AttackRateBase'),g('CritChanceBase')]
+        ar=re.search(r'\n\tarmour = \{([^}]*)\}',b)
+        if ar:
+            # base defences: [armour, evasion, energy shield]
+            g=lambda k: float((re.search(r'\b'+k+r' = ([\d.]+)',ar.group(1)) or [0,0])[1])
+            dv=[g('Armour'),g('Evasion'),g('EnergyShield')]
+            if any(dv): e['d']=dv
         bases.setdefault(name.group(1),e)
 json.dump({'source':'Path of Building Community (PoE2), MIT licence; tree 1_0; item data (c) Grinding Gear Games','ascendancies':asc,'classes':classes,'notables':named,'classStarts':starts,'ids':strids},open(os.path.join(out,'tree.json'),'w'),separators=(',',':'))
 json.dump({'source':'Path of Building Community (PoE2), MIT licence; item data (c) Grinding Gear Games','bases':bases},open(os.path.join(out,'bases.json'),'w'),separators=(',',':'))

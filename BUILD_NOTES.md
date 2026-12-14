@@ -190,11 +190,13 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 
 74. **Campaign bonuses for 1.0's six acts** (v0.6.0, roadmap; 10 said Acts 5-6 were missing). `campaign-bonuses.json` is now the 1.0 list (29 rewards: Acts 1-6), from outputlag.com's checklist (verified on 1.0, 12 Dec 2026), in our own words; facts only. One entry per reward that should log its own line; the three Act 4 tattoos count as three. Acts 5 and 6 are assumed to use zone ids `G5_`/`G6_` like Acts 1-4: not seen in a real log yet. Not checked against a real 1.0 log for Acts 4 to 6, so the count may be off by the odd reward that logs no line.
 
+75. **Better item verdicts** (v0.7.0, the work package from 70). `bases.json` also carries weapon crit chance (`w[5]`) and armour-piece base defences (`d`: armour, evasion, energy shield; 1012 bases), from PoB (MIT). (a) Weapon DPS includes crit: base + local "+#% to Critical Hit Chance", times local "% increased Critical Hit Chance"; a crit adds +100% damage (PoE2's base bonus); crit damage bonus mods are not counted. (b) Caster weapons (wands, staves without attack damage, sceptres, foci): local "% increased Spell Damage" and "% increased Cast Speed" as one relative score ("+ 18% more spell damage and cast speed"); skill levels already counted. Only applied to those item classes, since we don't know if the character casts. (c) Armour pieces: armour, evasion and ES from the tooltip for copied items (with quality), computed for PoB items as (base + local flat) x (1 + quality + local %). Scored relatively, 25 x ln((new+10)/(old+10)) per defence, so it works at every level. This also fixes a bug: a copied ES helmet counted its full ES while the equipped PoB helmet only counted its ES mod. Still not covered: block, ward, movement penalty, global defence mods on jewellery, and which defence the build actually uses.
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Future work packages
 
-- **Weapon verdicts, next steps** (Lukas, 14 Dec 2026): crit chance in weapon DPS; caster weapons (staves, wands and sceptres: spell damage, not attack damage); armour, evasion and energy shield, and quality on armour pieces.
+- ~~Weapon verdicts, next steps~~: done in v0.7.0 (75).
 
 ## Untested
 

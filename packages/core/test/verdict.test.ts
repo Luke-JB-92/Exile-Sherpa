@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parsePobCode, parseItemText, itemVerdict, weaponDps } from "../src/index.js";
+import { parsePobCode, parseItemText, itemVerdict, itemDefences, makeMod, weaponDps } from "../src/index.js";
 import { fixture } from "./helpers.js";
 
 const character = parsePobCode(fixture("pob/character.txt"));
@@ -73,6 +73,39 @@ describe("item verdicts", () => {
         { resolveBase: () => "Crude Bow" },
       );
       expect(weaponDps(magic, [6, 9, 0, 0, 1.2])).toBeCloseTo(((10 + 15) / 2) * 1.2 * 1.1, 5);
+    });
+  });
+
+  describe("crit, caster weapons and armour defences", () => {
+    const item = (t: string, base: string) => parseItemText(t, { resolveBase: () => base });
+    const withSlot = (slot: string, it: ReturnType<typeof parseItemText>) => ({ ...ctx, stageBuild: undefined, character: { ...character, items: { ...character.items, [slot]: it } } });
+    it("weapon DPS counts crit chance (+100% damage per crit)", () => {
+      const b = item("Item Class: Bows\nRarity: Magic\nCrude Bow of Precision\n--------\nItem Level: 5\n--------\n+2% to Critical Hit Chance\n", "Crude Bow");
+      expect(weaponDps(b, [6, 9, 0, 0, 1.2, 5])).toBeCloseTo(7.5 * 1.2 * 1.07, 5);
+    });
+    it("armour: computed for PoB items (base, flat, quality, %), read from the tooltip for copied ones", () => {
+      const pobHelm = { ...item("Rarity: Magic\nRusted Greathelm\n", "Rusted Greathelm"), quality: 20, mods: [makeMod("+10 to Armour", "explicit"), makeMod("20% increased Armour", "explicit")] };
+      expect(itemDefences(pobHelm, [29, 0, 0])).toEqual({ armour: 55, evasion: 0, energyShield: 0 }); // (29+10) x 1.4
+      const copied = item("Item Class: Helmets\nRarity: Normal\nRusted Greathelm\n--------\nArmour: 60 (augmented)\n--------\nItem Level: 8\n", "Rusted Greathelm");
+      expect(itemDefences(copied, [29, 0, 0]).armour).toBe(60);
+    });
+    it("Equip: a helmet with more armour; energy shield is not counted twice", () => {
+      const defenceBase = (b: string) => (b === "Rusted Greathelm" ? [29, 0, 0] : b === "Twig Circlet" ? [0, 0, 20] : undefined);
+      const old = item("Rarity: Normal\nRusted Greathelm\n", "Rusted Greathelm");
+      const better = item("Item Class: Helmets\nRarity: Normal\nRusted Greathelm\n--------\nArmour: 60 (augmented)\n--------\nItem Level: 8\n", "Rusted Greathelm");
+      const v = itemVerdict(better, { ...withSlot("Helmet", old), defenceBase, baseClass: "Helmet" });
+      expect(v.verdict).toBe("Equip");
+      expect(v.reasons).toContain("+ adds 31 armour");
+      // same ES: the copied tooltip shows 30 (base 20 + 10); the PoB item has the base and the +10 mod
+      const esOld = { ...item("Rarity: Magic\nTwig Circlet\n", "Twig Circlet"), mods: [makeMod("+10 to maximum Energy Shield", "explicit")] };
+      const esNew = item("Item Class: Helmets\nRarity: Magic\nTwig Circlet\n--------\nEnergy Shield: 30 (augmented)\n--------\nItem Level: 8\n--------\n+10 to maximum Energy Shield\n", "Twig Circlet");
+      expect(itemVerdict(esNew, { ...withSlot("Helmet", esOld), defenceBase, baseClass: "Helmet" }).verdict).not.toBe("Equip");
+    });
+    it("Equip: a wand with more spell damage", () => {
+      const wand = (pct: number) => item(`Item Class: Wands\nRarity: Magic\nApprentice's Withered Wand\n--------\nItem Level: 5\n--------\n${pct}% increased Spell Damage\n`, "Withered Wand");
+      const v = itemVerdict(wand(30), { ...withSlot("Weapon 1", wand(10)), baseClass: "Wand", weaponBase: () => undefined });
+      expect(v.verdict).toBe("Equip");
+      expect(v.reasons[0]).toBe("+ 18% more spell damage and cast speed");
     });
   });
 });

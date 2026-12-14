@@ -30,7 +30,7 @@ import {
   type LogSummary,
   type PriceIndex,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
 export const APP_VERSION = "0.6.0";
@@ -441,6 +441,7 @@ export class Engine {
         thresholds: this.p.settings.thresholds,
         baseClass: baseClass(item.baseType),
         weaponBase,
+        defenceBase,
       });
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
     } catch (e) {
