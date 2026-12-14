@@ -17,7 +17,7 @@ for l in tree[start+1:]:
     m=re.match(r'^\t\t\t(\w+)=(.*?),?$',l)
     if m:
         k,v=m.groups()
-        if k in('ascendancyName','name'): cur[k]=json.loads(v) if v.startswith('"') else v
+        if k in('ascendancyName','name','stringId'): cur[k]=json.loads(v) if v.startswith('"') else v
         elif k in('isAscendancyStart','isNotable','isKeystone','isJewelSocket','isMastery','isAttribute'): cur[k]=(v=='true')
         elif k=='classesStart': cur['classStart']=True
 asc={}; named={}
@@ -31,6 +31,8 @@ for n in nodes.values():
     if n.get('isNotable') or n.get('isKeystone'):
         named[n['id']]=n.get('name')
 starts=[n['id'] for n in nodes.values() if n.get('classStart')]
+# string ids (Client.txt "allocated passive skill id: auras1", Maxroll .build passives) -> PoB node ids
+strids={n['stringId']:n['id'] for n in nodes.values() if n.get('stringId')}
 # classes
 classes={}
 txt='\n'.join(tree)
@@ -65,6 +67,6 @@ for f in sorted(os.listdir(bd)):
             ele=['Fire','Cold','Lightning','Chaos']
             e['w']=[g('PhysicalMin'),g('PhysicalMax'),sum(g(x+'Min') for x in ele),sum(g(x+'Max') for x in ele),g('AttackRateBase')]
         bases.setdefault(name.group(1),e)
-json.dump({'source':'Path of Building Community (PoE2), MIT licence; tree 1_0; item data (c) Grinding Gear Games','ascendancies':asc,'classes':classes,'notables':named,'classStarts':starts},open(os.path.join(out,'tree.json'),'w'),separators=(',',':'))
+json.dump({'source':'Path of Building Community (PoE2), MIT licence; tree 1_0; item data (c) Grinding Gear Games','ascendancies':asc,'classes':classes,'notables':named,'classStarts':starts,'ids':strids},open(os.path.join(out,'tree.json'),'w'),separators=(',',':'))
 json.dump({'source':'Path of Building Community (PoE2), MIT licence; item data (c) Grinding Gear Games','bases':bases},open(os.path.join(out,'bases.json'),'w'),separators=(',',':'))
 print(len(nodes),len(asc),{k:len(v['nodes']) for k,v in list(asc.items())[:5]},classes,len(bases), sorted(set(b['type'] for b in bases.values())))

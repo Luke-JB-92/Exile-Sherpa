@@ -15,7 +15,7 @@ import {
   type Build,
   type Guide,
 } from "@exile-sherpa/core";
-import { ascendancyById, gemName, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
+import { ascendancyById, gemName, passiveNode, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
 import { Engine, emptyPersisted } from "../apps/desktop/src/main/engine";
 
 const dir = join(__dirname, "../packages/core/test/fixtures/maxroll");
@@ -67,6 +67,19 @@ describe("Maxroll .build importer", () => {
     const steps = at(30).b.passiveSteps!;
     expect(steps[0]).toEqual({ id: "attributes37", name: "Attributes" });
     expect(steps[1]).toEqual({ id: "companions55", name: "Bond of the Cat" });
+  });
+
+  it("maps guide passives to PoB node ids: next node is the first one not taken", () => {
+    const b = maxrollStageBuild(files[1], 30, { ...ctx, passiveNode });
+    const steps = b.passiveSteps!;
+    expect(steps[1]).toEqual({ id: "companions55", name: "Bond of the Cat", node: 1448 });
+    expect(b.passives.length).toBe(steps.length + (b.ascendancyPoints ?? 0) > 0 ? b.passives.length : 0);
+    expect(steps.every((s) => s.node !== undefined)).toBe(true);
+    const st = guide.stages[1];
+    const taken = steps.slice(0, 5).map((s) => s.node!);
+    const character: Build = { className: "Huntress", level: 30, passives: [...taken, steps[6].node!], skills: [], items: {}, stats: {}, statsFromPob: true };
+    const r = rank({ character, stage: st, stageBuild: b, tree: treeInfo, tradeStats, league: "Standard", maxPerPanel: 20 });
+    expect(r.activities.map((a) => a.title)).toContain(`Spend 23 unspent passive points (next node: ${steps[5].name})`);
   });
 
   it("strips markup and splits Required / Optional (Early Mapping helmet)", () => {

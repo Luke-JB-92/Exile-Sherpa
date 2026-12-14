@@ -47,7 +47,8 @@ export interface ViewState {
   settings: Settings;
   guide: { name: string; stages: StageView[] };
   stage?: { id: string; label: string; auto: boolean };
-  character?: { summary: string; codeLevel: number; liveLevel?: number };
+  /** livePassives: passive changes Client.txt logged since the last PoB snapshot. */
+  character?: { summary: string; codeLevel: number; liveLevel?: number; livePassives?: number };
   /** Ranked lists, best first (the main window shows the top 3). */
   ranking?: { activities: Recommendation[]; gear: Recommendation[] };
   /** The 3x3 gear doll, when a character and a guide stage are loaded. */

@@ -148,6 +148,8 @@ export interface MaxrollContext {
   resolveBase?: (name: string) => string | undefined;
   /** Internal ascendancy id ("Huntress2") -> class and ascendancy names. */
   ascendancy?: (id: string) => { className: string; ascendancy?: string } | undefined;
+  /** Passive string id ("companions55") -> PoB node id, so guide passives compare with the character's. */
+  passiveNode?: (id: string) => number | undefined;
 }
 
 const cleanId = (id: string) =>
@@ -180,7 +182,7 @@ export function maxrollStageBuild(file: MaxrollBuildFile, level: number, ctx: Ma
   const passiveSteps = treeSteps.map((p, i) => {
     const prev = treeSteps[i - 1]?.additional_text;
     const named = prev ? /Next node:\s*([^}\r\n]+)/.exec(stripMaxrollMarkup(prev))?.[1].trim() : undefined;
-    return { id: p.id, name: named || cleanId(p.id) };
+    return { id: p.id, name: named || cleanId(p.id), node: ctx.passiveNode?.(p.id) };
   });
   const ascInGuide = passives.length - treeSteps.length;
   const ascByLevel = ASC_POINTS_BY_LEVEL.find(([l]) => level >= l)?.[1] ?? 0;
@@ -225,7 +227,7 @@ export function maxrollStageBuild(file: MaxrollBuildFile, level: number, ctx: Ma
     className: asc?.className ?? "Unknown",
     ascendancy: asc?.ascendancy,
     level: maxrollStageLevel(file),
-    passives: [],
+    passives: passives.map((p) => ctx.passiveNode?.(p.id)).filter((n): n is number => n !== undefined),
     skills,
     items,
     stats: {},

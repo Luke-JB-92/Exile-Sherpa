@@ -14,6 +14,15 @@ some garbage line
 2026/12/12 19:41:00 6001 abc [INFO Client 100] : Sparky has been slain.`;
 
 describe("Client.txt parser", () => {
+  it("parses passive allocations (Lukas's 1.0 log)", () => {
+    expect(parseLogLine("2025/12/22 14:53:36 183383031 f4ab5a9a [INFO Client 26700] Successfully allocated passive skill id: auras1, name: Aura Effect")).toEqual({
+      type: "passive",
+      ts: "2025/12/22 14:53:36",
+      id: "auras1",
+      name: "Aura Effect",
+      allocated: true,
+    });
+  });
   it("parses level-ups, zones, bonuses and points", () => {
     const ev = parseLogChunk(LOG);
     expect(ev.map((e) => e.type)).toEqual(["level-up", "zone", "scene", "permanent-bonus", "skill-points", "zone", "zone", "level-up", "zone", "death"]);
@@ -45,9 +54,9 @@ describe("real 1.0 Client.txt lines (Lukas's PC, 14 Dec 2026, character renamed)
 2025/12/22 15:16:56 184783062 2caa22d9 [DEBUG Client 26700] Generating level 15 area "G1_town" with seed 1
 2025/12/22 15:10:58 184425046 3ef232c2 [INFO Client 26700] : Test_Char has been slain.
 2026/12/14 12:21:56 6025906 3ef23181 [INFO Client 35772] $SomeoneElse: WTS 4th trial 2 div`;
-  it("reads zones, level-ups, town/hideout and deaths, and ignores chat", () => {
-    const ev = parseLogChunk(lines);
-    expect(ev.map((e) => e.type)).toEqual(["zone", "scene", "level-up", "zone", "zone", "death"]);
+  it("reads zones, level-ups, passives, town/hideout and deaths, and ignores chat", () => {
+    const ev = parseLogChunk(lines).filter((e) => e.type !== "passive");
+    expect(parseLogChunk(lines).map((e) => e.type)).toEqual(["zone", "scene", "level-up", "passive", "zone", "zone", "death"]);
     expect(ev[0]).toMatchObject({ zoneId: "G1_1", areaLevel: 1, isTown: false });
     expect(ev[2]).toMatchObject({ charName: "Test_Char", charClass: "Druid", level: 8 });
     expect(ev[3]).toMatchObject({ isHideout: true });

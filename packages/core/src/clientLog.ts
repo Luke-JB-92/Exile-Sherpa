@@ -11,7 +11,8 @@ export type LogEvent =
   | { type: "scene"; ts?: string; name: string }
   | { type: "permanent-bonus"; ts?: string; charName: string; bonus: string }
   | { type: "skill-points"; ts?: string; points: number; pointType: string }
-  | { type: "death"; ts?: string; charName: string };
+  | { type: "death"; ts?: string; charName: string }
+  | { type: "passive"; ts?: string; id: string; name: string; allocated: boolean };
 
 const PREFIX = /^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})\s+\d+\s+\S+\s+\[[^\]]+\]\s?(.*)$/;
 const LEVEL_UP = /^: (.+) \((.+)\) is now level (\d+)$/;
@@ -20,6 +21,8 @@ const SCENE = /^\[SCENE\] Set Source \[(.+)\]$/;
 const BONUS = /^: (.+) has received (.+)$/;
 const POINTS = /^: You have received (\d+|an?) (.*?) ?Skill Points?\.$/;
 const SLAIN = /^: (.+) has been slain\.$/;
+// "Successfully allocated passive skill id: auras1, name: Aura Effect" (1.0). The refund wording is a guess.
+const PASSIVE = /^Successfully (allocated|unallocated|deallocated|refunded) passive skill id: ([^,]+), name: (.+)$/;
 
 export function isTownZone(zoneId: string): boolean {
   return /town/i.test(zoneId);
@@ -40,6 +43,7 @@ export function parseLogLine(line: string): LogEvent | null {
   if ((r = POINTS.exec(msg)))
     return { type: "skill-points", ts, points: r[1].startsWith("a") ? 1 : parseInt(r[1], 10), pointType: r[2].trim() || "Passive" };
   if ((r = SLAIN.exec(msg))) return { type: "death", ts, charName: r[1] };
+  if ((r = PASSIVE.exec(msg))) return { type: "passive", ts, id: r[2].trim(), name: r[3].trim(), allocated: r[1] === "allocated" };
   if ((r = BONUS.exec(msg))) return { type: "permanent-bonus", ts, charName: r[1], bonus: r[2] };
   return null;
 }

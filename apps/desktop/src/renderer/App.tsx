@@ -35,7 +35,14 @@ export function App() {
         </span>
         <span
           className="who"
-          title={state.character?.liveLevel ? `Level from Client.txt. Your Path of Building build says level ${state.character.codeLevel}.` : undefined}
+          title={
+            [
+              state.character?.liveLevel && `Level from Client.txt. Your Path of Building build says level ${state.character.codeLevel}.`,
+              state.character?.livePassives && `${state.character.livePassives} passive change(s) from Client.txt since your last Path of Building save are counted.`,
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
         >
           {whoLine(state)}
         </span>

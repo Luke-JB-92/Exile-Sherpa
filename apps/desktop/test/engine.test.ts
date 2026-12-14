@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import { Engine, emptyPersisted, sanitizePersisted, type Persisted } from "../src/main/engine";
 import { LogTail, resolveLogPath } from "../src/main/logTail";
 import type { ViewState } from "../src/shared/types";
+import { parsePobCode } from "@exile-sherpa/core";
+import { passiveNode } from "@exile-sherpa/data";
 
 const demo = (f: string) => readFileSync(join(__dirname, "../demo", f), "utf8");
 
@@ -130,5 +132,28 @@ describe("Client.txt tail", () => {
     t.stop();
     expect(resolveLogPath(path)).toBe(path);
     expect(resolveLogPath(join(dir, "missing.txt"))).toBeUndefined();
+  });
+
+  it("passives allocated in game after the PoB snapshot count live; older ones and refunds don't double count", () => {
+    const { e } = makeEngine();
+    e.useCode(demo("guide-stage-1.txt"), "stage");
+    e.useCode(demo("character.txt"), "character");
+    const ts = (ms: number) => {
+      const d = new Date(ms);
+      const p = (n: number) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}/${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    };
+    const ev = (ms: number, id: string, allocated = true) => ({ type: "passive" as const, ts: ts(ms), id, name: id, allocated });
+    // two passives the demo character does not have yet
+    const have = new Set(parsePobCode(demo("character.txt")).passives);
+    const [a, b] = ["auras1", "companions55", "lightning14", "attributes37", "dexterity80"].filter((id) => !have.has(passiveNode(id)!));
+    e.onLogEvents([ev(Date.now() - 3_600_000, a)], false); // before the snapshot: already in it
+    expect(e.view().character?.livePassives).toBeUndefined();
+    e.onLogEvents([ev(Date.now() + 2000, a), ev(Date.now() + 2000, b)], true);
+    expect(e.view().character?.livePassives).toBe(2);
+    e.onLogEvents([ev(Date.now() + 3000, b, false)], true); // refunded again
+    expect(e.view().character?.livePassives).toBe(1);
+    e.useCode(demo("character.txt").trim() + " ", "character"); // a new snapshot includes them
+    expect(e.view().character?.livePassives).toBeUndefined();
   });
 });

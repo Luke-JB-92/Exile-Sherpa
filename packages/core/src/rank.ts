@@ -270,13 +270,15 @@ export function detectGaps(ctx: RankContext): Gap[] {
   const gdTree = new Set(gd.passives.filter((n) => !ascSet.has(n) && !starts.has(n)));
   const unspent = level - 1 - chTree.length;
   if (unspent > 0 && ch.passives.length > 0) {
+    const have = new Set(ch.passives);
+    const step = gd.passiveSteps?.find((p) => p.node !== undefined && !have.has(p.node)) ?? gd.passiveSteps?.[chTree.length];
     gaps.push({
       tier: 3,
       panel: "activity",
       kind: "unspent-passives",
       size: Math.min(2, unspent / 3),
       cost: 1,
-      reason: `Spend ${unspent} unspent passive point${unspent === 1 ? "" : "s"} (${gd.passiveSteps?.[chTree.length] ? `next node: ${gd.passiveSteps[chTree.length].name}` : "guide path"})`,
+      reason: `Spend ${unspent} unspent passive point${unspent === 1 ? "" : "s"} (${step ? `next node: ${step.name}` : "guide path"})`,
     });
   }
   if (gdTree.size > 0) {

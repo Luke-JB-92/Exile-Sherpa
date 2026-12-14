@@ -30,7 +30,7 @@ import {
   type LogSummary,
   type PriceIndex,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
 export const APP_VERSION = "0.6.0";
@@ -56,8 +56,16 @@ export interface Persisted {
   settings: Settings;
   guide: Guide;
   characterCode?: string;
+  /** When the character snapshot was taken (ms): passives Client.txt logs after it are applied live. */
+  characterAt?: number;
   /** Gear check: item texts confirmed as equipped since the last character refresh, per slot. */
   equipped?: Record<string, string>;
+}
+
+/** Client.txt time ("2026/12/14 12:21:52", local) in ms. */
+export function logTime(ts?: string): number | undefined {
+  const m = ts && /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})$/.exec(ts);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : undefined;
 }
 
 export function emptyPersisted(): Persisted {
@@ -86,6 +94,7 @@ export function sanitizePersisted(raw: unknown): Persisted {
     };
   }
   if (typeof r.characterCode === "string") p.characterCode = r.characterCode;
+  if (typeof r.characterAt === "number" && Number.isFinite(r.characterAt)) p.characterAt = r.characterAt;
   if (r.equipped && typeof r.equipped === "object")
     p.equipped = Object.fromEntries(Object.entries(r.equipped).filter(([k, v]) => typeof k === "string" && typeof v === "string")) as Record<string, string>;
   p.settings.overlay.scale = clampScale(p.settings.overlay.scale);
@@ -150,12 +159,33 @@ export class Engine {
 
   /** The character used everywhere: PoB's snapshot with gear-check items swapped in. */
   private get character(): Build | undefined {
-    return this.pobCharacter && applyEquipped(this.pobCharacter, this.equipped);
+    if (!this.pobCharacter) return undefined;
+    const b = applyEquipped(this.pobCharacter, this.equipped);
+    if (!this.livePassives.size) return b;
+    const set = new Set(b.passives);
+    for (const [node, on] of this.livePassives) on ? set.add(node) : set.delete(node);
+    return { ...b, passives: [...set] };
   }
+
+  /** Passives allocated (true) or refunded (false) in game since the character snapshot, by PoB node id. */
+  private livePassives = new Map<number, boolean>();
+
+  private onPassive(e: { ts?: string; id: string; allocated: boolean }) {
+    const node = passiveNode(e.id);
+    const at = logTime(e.ts);
+    // Events from before the snapshot are already in it; without a time, only lines read live count.
+    if (node === undefined || at === undefined || at <= (this.p.characterAt ?? this.startedAt)) return false;
+    if (this.pobCharacter?.passives.includes(node) === e.allocated) this.livePassives.delete(node);
+    else this.livePassives.set(node, e.allocated);
+    return true;
+  }
+  private readonly startedAt = Date.now();
 
   /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */
   private setCharacter(code: string, b: Build) {
     this.p.characterCode = code;
+    this.p.characterAt = Date.now();
+    this.livePassives.clear();
     this.pobCharacter = b;
     this.equipped = {};
     this.p.equipped = undefined;
@@ -240,7 +270,7 @@ export class Engine {
   stageBuild(st: GuideStage, level: number): Build | undefined {
     if (st.source !== "maxroll") return this.build(st.code);
     const f = this.maxroll(st.code);
-    return f && maxrollStageBuild(f, level, { gemName, resolveBase, ascendancy: ascendancyById });
+    return f && maxrollStageBuild(f, level, { gemName, resolveBase, ascendancy: ascendancyById, passiveNode });
   }
 
   /**
@@ -347,7 +377,9 @@ export class Engine {
         }),
       },
       stage: stage ? { id: stage.id, label: stage.label, auto: !s.stageOverride || s.stageOverride !== stage.id } : undefined,
-      character: this.character ? { summary: describeBuild(this.character), codeLevel: this.character.level, liveLevel: live } : undefined,
+      character: this.character
+        ? { summary: describeBuild(this.character), codeLevel: this.character.level, liveLevel: live, livePassives: this.livePassives.size || undefined }
+        : undefined,
       ranking,
       doll,
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
@@ -440,6 +472,7 @@ export class Engine {
     let changed = false;
     for (const e of events) {
       if (e.type === "level-up") this.activeClass = e.charClass;
+      if (e.type === "passive" && this.onPassive(e)) changed = true;
       if (!live) continue;
       if (e.type === "zone" && (e.isTown || e.isHideout)) {
         const lvl = this.liveLevel();
@@ -513,6 +546,7 @@ export class Engine {
       case "character:clear":
         this.p.characterCode = undefined;
         this.pobCharacter = undefined;
+        this.livePassives.clear();
         this.equipped = {};
         this.p.equipped = undefined;
         this.persist();

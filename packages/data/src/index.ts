@@ -26,6 +26,7 @@ interface TreeJson {
   classes: Record<string, string[]>;
   notables: Record<string, string>;
   classStarts: number[];
+  ids: Record<string, number>;
 }
 const tree = treeJson as unknown as TreeJson;
 
@@ -34,6 +35,11 @@ export const treeInfo: TreeInfo = {
   classStarts: tree.classStarts,
 };
 export const classes: Record<string, string[]> = tree.classes;
+
+/** PoB node id for a passive's string id ("auras1"), as Client.txt and Maxroll .build files name them. */
+export function passiveNode(stringId: string): number | undefined {
+  return tree.ids[stringId];
+}
 
 export interface BaseInfo {
   type: string;
