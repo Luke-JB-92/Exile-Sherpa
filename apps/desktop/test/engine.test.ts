@@ -1,0 +1,122 @@
+import { describe, it, expect } from "vitest";
+import { mkdtempSync, writeFileSync, appendFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readFileSync } from "node:fs";
+import { Engine, emptyPersisted, sanitizePersisted, type Persisted } from "../src/main/engine";
+import { LogTail, resolveLogPath } from "../src/main/logTail";
+import type { ViewState } from "../src/shared/types";
+
+const demo = (f: string) => readFileSync(join(__dirname, "../demo", f), "utf8");
+
+function makeEngine(p: Persisted = emptyPersisted()) {
+  const saved: Persisted[] = [];
+  const views: ViewState[] = [];
+  const opened: string[] = [];
+  const e = new Engine(p, { save: (x) => saved.push(structuredClone(x)), emit: (v) => views.push(v), openUrl: (u) => opened.push(u) });
+  return { e, saved, views, opened };
+}
+
+describe("desktop engine", () => {
+  it("clipboard PoB code -> choice -> guide stage / character -> ranked panels", () => {
+    const { e, saved } = makeEngine();
+    expect(e.onClipboard(demo("guide-stage-1.txt"))).toBe("pob");
+    expect(e.view().pendingPob?.summary).toContain("Level 30 Deadeye");
+    e.command({ type: "pob:use", as: "stage", label: "Leveling" });
+    expect(e.view().pendingPob).toBeUndefined();
+    e.onClipboard(demo("guide-stage-2.txt"));
+    e.command({ type: "pob:use", as: "stage" });
+    e.onClipboard(demo("character.txt"));
+    e.command({ type: "pob:use", as: "character" });
+    const v = e.view();
+    expect(v.guide.stages.map((s) => s.label)).toEqual(["Leveling", "Stage 2 (level 65)"]);
+    expect(v.stage?.label).toBe("Stage 2 (level 65)");
+    expect(v.ranking?.activities.length).toBeGreaterThan(0);
+    expect(v.ranking?.gear.length).toBeGreaterThan(0);
+    expect(saved.at(-1)?.characterCode).toBeTruthy();
+  });
+  it("copied item text -> verdict card", () => {
+    const { e } = makeEngine();
+    e.useCode(demo("guide-stage-2.txt"), "stage");
+    e.useCode(demo("character.txt"), "character");
+    expect(e.onClipboard(demo("ring-upgrade.txt"))).toBe("item");
+    expect(e.view().verdict).toMatchObject({ verdict: "Equip", slot: "Ring 2", itemName: "Storm Spiral" });
+  });
+  it("ignores unrelated clipboard text and respects the watch toggle", () => {
+    const { e } = makeEngine();
+    expect(e.onClipboard("hello")).toBe("ignored");
+    e.command({ type: "settings:update", settings: { clipboardWatch: false } });
+    expect(e.onClipboard(demo("character.txt"))).toBe("ignored");
+  });
+  it("stage override and stage edits", () => {
+    const { e } = makeEngine();
+    e.useCode(demo("guide-stage-1.txt"), "stage");
+    e.useCode(demo("guide-stage-3.txt"), "stage");
+    e.useCode(demo("character.txt"), "character");
+    const [s1] = e.view().guide.stages;
+    e.command({ type: "settings:update", settings: { stageOverride: s1.id } });
+    expect(e.view().stage?.id).toBe(s1.id);
+    e.command({ type: "stage:update", id: s1.id, level: 70, label: "Renamed" });
+    expect(e.view().guide.stages.find((s) => s.id === s1.id)).toMatchObject({ level: 70, label: "Renamed" });
+    e.command({ type: "stage:remove", id: s1.id });
+    expect(e.view().settings.stageOverride).toBeNull();
+  });
+  it("level-up in Client.txt re-ranks; entering town shows the refresh hint", () => {
+    const { e } = makeEngine();
+    e.useCode(demo("guide-stage-2.txt"), "stage");
+    e.useCode(demo("guide-stage-3.txt"), "stage");
+    e.useCode(demo("character.txt"), "character");
+    expect(e.view().stage?.label).toContain("level 65");
+    e.onLogEvents([{ type: "level-up", charName: "Zap", charClass: "Deadeye", level: 66 }], true);
+    expect(e.view().character?.liveLevel).toBe(66);
+    expect(e.view().stage?.label).toContain("level 90");
+    e.onLogEvents([{ type: "zone", zoneId: "G3_town", areaLevel: 40, isTown: true, isHideout: false }], true);
+    expect(e.view().hint).toContain("refresh your character");
+    expect(e.view().hint).toContain("you are level 66");
+    // another class's level-ups do not count
+    e.onLogEvents([{ type: "level-up", charName: "Alt", charClass: "Witch", level: 80 }], true);
+    expect(e.view().character?.liveLevel).toBeUndefined();
+  });
+  it("only opens allowed URLs", () => {
+    const { e, opened } = makeEngine();
+    e.command({ type: "open:url", url: "https://www.pathofexile.com/trade2/search/poe2/Standard?q=%7B%7D" });
+    e.command({ type: "open:url", url: "https://evil.example.com/" });
+    e.command({ type: "open:url", url: "file:///C:/Windows" });
+    expect(opened).toHaveLength(1);
+  });
+  it("sanitises a corrupt state file", () => {
+    expect(sanitizePersisted("garbage").guide.stages).toEqual([]);
+    const p = sanitizePersisted({ settings: { league: "Standard", thresholds: { resCap: 76 } }, guide: { name: "G", stages: [{ id: "a", code: 5 }, { id: "b", code: "x", label: "B", level: 3 }] } });
+    expect(p.settings.league).toBe("Standard");
+    expect(p.settings.thresholds.resCap).toBe(76);
+    expect(p.settings.thresholds.lifeEsGapFraction).toBe(0.15);
+    expect(p.guide.stages).toHaveLength(1);
+    // unreadable stage code does not crash the view
+    const { e } = makeEngine(p);
+    expect(e.view().guide.stages[0].summary).toBe("Unreadable PoB code");
+  });
+});
+
+describe("Client.txt tail", () => {
+  it("reads history, then new lines, and handles truncation", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sherpa-"));
+    const path = join(dir, "Client.txt");
+    writeFileSync(path, "2026/12/12 19:00:01 1 a [INFO Client 1] : Zap (Deadeye) is now level 40\n");
+    const got: { types: string[]; live: boolean }[] = [];
+    const t = new LogTail(path, (ev, live) => got.push({ types: ev.map((x) => x.type), live }), 1_000_000);
+    t.start();
+    expect(got[0]).toEqual({ types: ["level-up"], live: false });
+    appendFileSync(path, '2026/12/12 19:01:00 2 a [DEBUG Client 1] Generating level 40 area "G3_town" with seed 1\n2026/12/12 19:01:01 2 a [INFO Client 1] : Zap (Deadeye) is now le');
+    t.poll();
+    expect(got[1]).toEqual({ types: ["zone"], live: true });
+    appendFileSync(path, "vel 41\n");
+    t.poll();
+    expect(got[2]).toEqual({ types: ["level-up"], live: true });
+    writeFileSync(path, "2026/12/12 20:00:00 3 a [INFO Client 1] : Zap (Deadeye) is now level 42\n");
+    t.poll();
+    expect(got[3]).toEqual({ types: ["level-up"], live: true });
+    t.stop();
+    expect(resolveLogPath(path)).toBe(path);
+    expect(resolveLogPath(join(dir, "missing.txt"))).toBeUndefined();
+  });
+});

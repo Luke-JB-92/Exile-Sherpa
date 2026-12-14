@@ -1,0 +1,47 @@
+{
+  "name": "@exile-sherpa/desktop",
+  "productName": "Exile Sherpa",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Read-only Path of Exile 2 guide coach. Not affiliated with Grinding Gear Games.",
+  "author": "Exile Sherpa contributors",
+  "license": "AGPL-3.0-or-later",
+  "main": "dist/main/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "electron .",
+    "dist:win": "node build.mjs && electron-builder --win zip --x64 --publish never"
+  },
+  "devDependencies": {
+    "@exile-sherpa/core": "workspace:*",
+    "@exile-sherpa/data": "workspace:*",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.2"
+  },
+  "build": {
+    "appId": "app.exilesherpa.desktop",
+    "productName": "Exile Sherpa",
+    "executableName": "Exile Sherpa",
+    "directories": { "output": "release", "buildResources": "build-resources" },
+    "files": ["dist/**", "package.json"],
+    "extraMetadata": { "main": "dist/main/main.cjs" },
+    "asar": true,
+    "npmRebuild": false,
+    "nodeGypRebuild": false,
+    "buildDependenciesFromSource": false,
+    "includeSubNodeModules": false,
+    "artifactName": "Exile-Sherpa-${version}-win-${arch}.${ext}",
+    "extraResources": [{ "from": "../../LICENSE", "to": "LICENSE.txt" }, { "from": "../../THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" }],
+    "win": {
+      "target": [{ "target": "zip", "arch": ["x64"] }],
+      "signAndEditExecutable": false
+    }
+  }
+}

@@ -1,0 +1,83 @@
+# Third-party notices
+
+Exile Sherpa is a fan-made tool. It is not affiliated with or endorsed by
+Grinding Gear Games. Path of Exile and Path of Exile 2 are trademarks of
+Grinding Gear Games. Game data is (c) Grinding Gear Games.
+
+## Data
+
+### Path of Building Community (PoE2)
+https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2
+Used for: passive tree ascendancy/notable node ids (tree 1_0) and item base
+names/types, extracted into packages/data/generated/{tree,bases}.json by
+scripts/extract_pob.py. No PoB code is included.
+
+Path of Building Community:
+
+*******************************************************************************
+
+Copyright (c) 2016 David Gowor
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+
+### Exiled Exchange 2
+https://github.com/Kvan7/Exiled-Exchange-2
+Used for: the mapping of mod text to pathofexile.com trade stat ids,
+extracted into packages/data/generated/trade-stats.json by
+scripts/trade_stats.py. Its Client.txt and item text documentation were used
+as a format reference; the parsers here are written from scratch.
+
+MIT License
+
+Copyright (c) 2020 Alexander Drozdov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+### Path of Levelling 2
+https://github.com/Kami-Guru/path-of-levelling-2 (MIT)
+Used as a reference for Client.txt line formats and default log paths. No code copied.
+
+### poe.ninja
+https://poe.ninja — item and currency prices are fetched at runtime from the
+public PoE2 economy API, cached, and at most once per endpoint per 10 minutes.
+
+### Campaign bonus list
+Compiled from public community guides (poe-vault.com) for PoE2 0.4/0.5.
+
+## Runtime libraries (bundled)
+
+- React, react-dom — MIT, (c) Meta Platforms, Inc. and affiliates
+- fast-xml-parser — MIT, (c) Amit Kumar Gupta
+- fflate — MIT, (c) Arjun Barrett
+- Electron — MIT, (c) Electron contributors; Chromium licences are in LICENSES.chromium.html next to the executable

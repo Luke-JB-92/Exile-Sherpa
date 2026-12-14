@@ -1,0 +1,64 @@
+// Types shared by main, preload and renderer. Type-only: no runtime imports.
+import type { Recommendation, Thresholds, Verdict } from "@exile-sherpa/core";
+
+export interface Settings {
+  league: string;
+  /** Empty: auto-detect from the default Steam, standalone and Epic paths. */
+  clientTxtPath: string;
+  hotkey: string;
+  alwaysOnTop: boolean;
+  offline: boolean;
+  clipboardWatch: boolean;
+  stageOverride: string | null;
+  thresholds: Thresholds;
+}
+
+export interface StageView {
+  id: string;
+  label: string;
+  level: number;
+  content?: string;
+  summary: string;
+}
+
+export interface ViewState {
+  version: string;
+  settings: Settings;
+  guide: { name: string; stages: StageView[] };
+  stage?: { id: string; label: string; auto: boolean };
+  character?: { summary: string; codeLevel: number; liveLevel?: number };
+  ranking?: { activities: Recommendation[]; gear: Recommendation[] };
+  pendingPob?: { summary: string };
+  verdict?: Verdict & { itemName: string; at: number };
+  hint?: string;
+  log: { path?: string; found: boolean; activeChar?: string; lastZone?: string };
+  prices: { status: "ok" | "stale" | "offline" | "none"; fetchedAt?: number; count: number };
+  hotkeyError?: string;
+  errors: string[];
+  knownLeagues: string[];
+  defaultLogPaths: string[];
+}
+
+export type SherpaCommand =
+  | { type: "pob:use"; as: "character" | "stage"; code?: string; label?: string }
+  | { type: "pob:dismiss" }
+  | { type: "stage:update"; id: string; label?: string; level?: number; content?: string }
+  | { type: "stage:remove"; id: string }
+  | { type: "guide:rename"; name: string }
+  | { type: "guide:clear" }
+  | { type: "character:clear" }
+  | { type: "settings:update"; settings: Partial<Settings> }
+  | { type: "item:check"; text: string }
+  | { type: "verdict:dismiss" }
+  | { type: "hint:dismiss" }
+  | { type: "prices:refresh" }
+  | { type: "demo:load" }
+  | { type: "logpath:browse" }
+  | { type: "open:url"; url: string }
+  | { type: "window:hide" };
+
+export interface SherpaApi {
+  getState(): Promise<ViewState>;
+  send(cmd: SherpaCommand): Promise<void>;
+  onState(cb: (s: ViewState) => void): () => void;
+}

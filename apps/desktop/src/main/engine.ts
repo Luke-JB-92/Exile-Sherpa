@@ -1,0 +1,358 @@
+// App state and logic, free of Electron so it can be unit-tested.
+import {
+  DEFAULT_THRESHOLDS,
+  describeBuild,
+  isPobCode,
+  itemVerdict,
+  looksLikeItemText,
+  newStageId,
+  nextStage,
+  parseItemText,
+  parsePobCode,
+  pickStage,
+  rank,
+  summarizeLog,
+  type Build,
+  type Guide,
+  type LogEvent,
+  type LogSummary,
+  type PriceIndex,
+} from "@exile-sherpa/core";
+import { baseClass, expectedCampaignBonuses, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
+import type { SherpaCommand, Settings, ViewState } from "../shared/types";
+
+export const APP_VERSION = "0.2.0";
+export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
+
+export const DEFAULT_SETTINGS: Settings = {
+  league: "Conquerors of Wraeclast",
+  clientTxtPath: "",
+  hotkey: "CommandOrControl+Shift+S",
+  alwaysOnTop: true,
+  offline: false,
+  clipboardWatch: true,
+  stageOverride: null,
+  thresholds: { ...DEFAULT_THRESHOLDS },
+};
+
+export interface Persisted {
+  settings: Settings;
+  guide: Guide;
+  characterCode?: string;
+}
+
+export function emptyPersisted(): Persisted {
+  return { settings: structuredClone(DEFAULT_SETTINGS), guide: { name: "My guide", stages: [] } };
+}
+
+/** Merges a loaded file over defaults, dropping anything malformed. */
+export function sanitizePersisted(raw: unknown): Persisted {
+  const p = emptyPersisted();
+  if (!raw || typeof raw !== "object") return p;
+  const r = raw as Record<string, any>;
+  if (r.settings && typeof r.settings === "object") {
+    p.settings = { ...p.settings, ...r.settings, thresholds: { ...p.settings.thresholds, ...(r.settings.thresholds ?? {}) } };
+  }
+  if (r.guide && Array.isArray(r.guide.stages)) {
+    p.guide = {
+      name: typeof r.guide.name === "string" ? r.guide.name : "My guide",
+      stages: r.guide.stages.filter((s: any) => s && typeof s.code === "string" && typeof s.id === "string"),
+    };
+  }
+  if (typeof r.characterCode === "string") p.characterCode = r.characterCode;
+  return p;
+}
+
+export interface EngineIO {
+  save(p: Persisted): void;
+  emit(s: ViewState): void;
+  openUrl?(url: string): void;
+  defaultLogPaths?: string[];
+}
+
+const ALLOWED_URL = /^https:\/\/(www\.pathofexile\.com\/trade2\/|poe\.ninja\/|github\.com\/)/;
+
+export class Engine {
+  p: Persisted;
+  private builds = new Map<string, Build>();
+  private character?: Build;
+  private pendingCode?: string;
+  private pendingSummary?: string;
+  private verdict?: ViewState["verdict"];
+  private hint?: string;
+  private log: LogSummary = { levels: {}, bonuses: {}, fullHistory: {}, highestAct: 0 };
+  private logInfo: ViewState["log"] = { found: false };
+  prices: PriceIndex = { uniques: {}, currency: {} };
+  private errors: string[] = [];
+  private activeClass?: string;
+  hotkeyError?: string;
+
+  constructor(persisted: Persisted, private io: EngineIO) {
+    this.p = persisted;
+    if (persisted.characterCode) {
+      try {
+        this.character = parsePobCode(persisted.characterCode);
+      } catch {
+        this.errors.push("Saved character code could not be read; copy it again.");
+      }
+    }
+  }
+
+  private build(code: string): Build | undefined {
+    let b = this.builds.get(code);
+    if (!b) {
+      try {
+        b = parsePobCode(code);
+        this.builds.set(code, b);
+      } catch {
+        return undefined;
+      }
+    }
+    return b;
+  }
+
+  /** Live level from Client.txt, if it belongs to the loaded character's class. */
+  liveLevel(): number | undefined {
+    const ch = this.character;
+    const name = this.log.activeChar;
+    if (!ch || !name || !this.logMatchesCharacter(this.activeClass)) return undefined;
+    const lvl = this.log.levels[name];
+    return lvl && lvl > ch.level ? lvl : undefined;
+  }
+
+  logMatchesCharacter(charClass?: string): boolean {
+    const ch = this.character;
+    if (!ch || !charClass) return true;
+    return charClass === ch.className || charClass === ch.ascendancy;
+  }
+
+  view(): ViewState {
+    const s = this.p.settings;
+    const stages = [...this.p.guide.stages].sort((a, b) => a.level - b.level);
+    const live = this.liveLevel();
+    const level = Math.max(this.character?.level ?? 1, live ?? 0);
+    const stage = pickStage(this.p.guide, level, s.stageOverride);
+    let ranking: ViewState["ranking"];
+    const stageBuild = stage ? this.build(stage.code) : undefined;
+    if (this.character && stage && stageBuild) {
+      const name = this.log.activeChar;
+      let campaign: { received: number; expected: number; throughAct: string } | undefined;
+      if (name && this.log.fullHistory[name] && this.logMatchesCharacter(this.activeClass)) {
+        const exp = expectedCampaignBonuses(this.log.highestAct);
+        if (exp) campaign = { received: this.log.bonuses[name]?.length ?? 0, ...exp };
+      }
+      const r = rank({
+        character: this.character,
+        stage,
+        stageBuild,
+        nextStage: nextStage(this.p.guide, stage),
+        liveLevel: live,
+        tree: treeInfo,
+        tradeStats,
+        prices: this.prices,
+        thresholds: s.thresholds,
+        league: s.league,
+        campaign,
+      });
+      ranking = { activities: r.activities, gear: r.gear };
+    }
+    const nPrices = Object.keys(this.prices.uniques).length + Object.keys(this.prices.currency).length;
+    return {
+      version: APP_VERSION,
+      settings: s,
+      guide: {
+        name: this.p.guide.name,
+        stages: stages.map((st) => {
+          const b = this.build(st.code);
+          return { id: st.id, label: st.label, level: st.level, content: st.content, summary: b ? describeBuild(b) : "Unreadable PoB code" };
+        }),
+      },
+      stage: stage ? { id: stage.id, label: stage.label, auto: !s.stageOverride || s.stageOverride !== stage.id } : undefined,
+      character: this.character ? { summary: describeBuild(this.character), codeLevel: this.character.level, liveLevel: live } : undefined,
+      ranking,
+      pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
+      verdict: this.verdict,
+      hint: this.hint,
+      log: this.logInfo,
+      prices: {
+        status: s.offline ? "offline" : nPrices === 0 ? "none" : this.prices.stale ? "stale" : "ok",
+        fetchedAt: this.prices.fetchedAt,
+        count: nPrices,
+      },
+      hotkeyError: this.hotkeyError,
+      errors: this.errors.slice(-3),
+      knownLeagues: KNOWN_LEAGUES,
+      defaultLogPaths: this.io.defaultLogPaths ?? [],
+    };
+  }
+
+  emit() {
+    this.io.emit(this.view());
+  }
+  private persist() {
+    this.io.save(this.p);
+  }
+
+  /** Handles new clipboard text. Returns what it was recognised as. */
+  onClipboard(text: string): "pob" | "item" | "ignored" {
+    if (!this.p.settings.clipboardWatch || !text) return "ignored";
+    if (looksLikeItemText(text)) {
+      this.checkItem(text);
+      return "item";
+    }
+    if (isPobCode(text)) {
+      const b = this.build(text.trim());
+      if (!b) return "ignored";
+      this.pendingCode = text.trim();
+      this.pendingSummary = describeBuild(b);
+      this.emit();
+      return "pob";
+    }
+    return "ignored";
+  }
+
+  checkItem(text: string) {
+    try {
+      const item = parseItemText(text, { resolveBase: (n) => resolveBase(n) });
+      const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
+      const stage = pickStage(this.p.guide, level, this.p.settings.stageOverride);
+      const v = itemVerdict(item, {
+        character: this.character,
+        stageBuild: stage ? this.build(stage.code) : undefined,
+        stageLabel: stage?.label,
+        prices: this.prices,
+        thresholds: this.p.settings.thresholds,
+        baseClass: baseClass(item.baseType),
+      });
+      this.verdict = { ...v, itemName: item.name ?? item.baseType, at: Date.now() };
+    } catch (e) {
+      this.errors.push(`Could not read the copied item: ${(e as Error).message}`);
+    }
+    this.emit();
+  }
+
+  useCode(code: string, as: "character" | "stage", label?: string) {
+    const b = this.build(code.trim());
+    if (!b) {
+      this.errors.push("That is not a readable Path of Building code.");
+      this.emit();
+      return;
+    }
+    if (as === "character") {
+      this.p.characterCode = code.trim();
+      this.character = b;
+    } else {
+      const n = this.p.guide.stages.length + 1;
+      this.p.guide.stages.push({ id: newStageId(), label: label?.trim() || `Stage ${n} (level ${b.level})`, level: b.level, code: code.trim() });
+    }
+    this.persist();
+    this.emit();
+  }
+
+  onLogEvents(events: LogEvent[], live: boolean) {
+    const before = this.liveLevel();
+    this.log = summarizeLog(events, this.log);
+    let changed = false;
+    for (const e of events) {
+      if (e.type === "level-up") this.activeClass = e.charClass;
+      if (!live) continue;
+      if (e.type === "zone" && (e.isTown || e.isHideout)) {
+        const lvl = this.liveLevel();
+        const stale = lvl && this.character ? ` Your saved character is level ${this.character.level}, you are level ${lvl}.` : "";
+        this.hint = `In ${e.isHideout ? "your hideout" : "town"}: refresh your character (re-import in Path of Building, copy the code).${stale}`;
+        changed = true;
+      }
+    }
+    this.logInfo = {
+      ...this.logInfo,
+      activeChar: this.log.activeChar,
+      lastZone: this.log.lastZone?.zoneId,
+    };
+    if (this.liveLevel() !== before) changed = true; // level-up: re-rank
+    if (changed || live) this.emit();
+  }
+
+  setLogInfo(info: Partial<ViewState["log"]>) {
+    this.logInfo = { ...this.logInfo, ...info };
+  }
+  resetLog() {
+    this.log = { levels: {}, bonuses: {}, fullHistory: {}, highestAct: 0 };
+  }
+
+  setPrices(p: PriceIndex) {
+    this.prices = p;
+    this.emit();
+  }
+
+  command(cmd: SherpaCommand): void {
+    switch (cmd.type) {
+      case "pob:use": {
+        const code = cmd.code ?? this.pendingCode;
+        if (code) this.useCode(code, cmd.as, cmd.label);
+        this.pendingCode = undefined;
+        this.pendingSummary = undefined;
+        break;
+      }
+      case "pob:dismiss":
+        this.pendingCode = undefined;
+        this.pendingSummary = undefined;
+        break;
+      case "stage:update": {
+        const st = this.p.guide.stages.find((s) => s.id === cmd.id);
+        if (st) {
+          if (cmd.label !== undefined) st.label = cmd.label;
+          if (cmd.level !== undefined && Number.isFinite(cmd.level)) st.level = Math.max(1, Math.min(100, Math.round(cmd.level)));
+          if (cmd.content !== undefined) st.content = cmd.content || undefined;
+          this.persist();
+        }
+        break;
+      }
+      case "stage:remove":
+        this.p.guide.stages = this.p.guide.stages.filter((s) => s.id !== cmd.id);
+        if (this.p.settings.stageOverride === cmd.id) this.p.settings.stageOverride = null;
+        this.persist();
+        break;
+      case "guide:rename":
+        this.p.guide.name = cmd.name;
+        this.persist();
+        break;
+      case "guide:clear":
+        this.p.guide = { name: "My guide", stages: [] };
+        this.p.settings.stageOverride = null;
+        this.persist();
+        break;
+      case "character:clear":
+        this.p.characterCode = undefined;
+        this.character = undefined;
+        this.persist();
+        break;
+      case "settings:update":
+        this.p.settings = {
+          ...this.p.settings,
+          ...cmd.settings,
+          thresholds: { ...this.p.settings.thresholds, ...(cmd.settings.thresholds ?? {}) },
+        };
+        this.persist();
+        break;
+      case "item:check":
+        this.checkItem(cmd.text);
+        return;
+      case "verdict:dismiss":
+        this.verdict = undefined;
+        break;
+      case "hint:dismiss":
+        this.hint = undefined;
+        break;
+      case "open:url":
+        if (ALLOWED_URL.test(cmd.url)) this.io.openUrl?.(cmd.url);
+        return;
+      default:
+        return; // handled by main (demo, browse, prices, window)
+    }
+    this.emit();
+  }
+
+  hasCharacter() {
+    return !!this.character;
+  }
+}
