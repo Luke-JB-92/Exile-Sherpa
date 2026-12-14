@@ -283,8 +283,9 @@ let keyRestarts = 0;
 let quitting = false;
 function startKeyListener() {
   keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile Sherpa key listener" });
-  keys.on("message", (m: { type: string; message?: string }) => {
-    if (m.type === "started") diag(`key listener started (Sherpa ${APP_VERSION}, helper process)`);
+  keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[] }) => {
+    if (m.type === "stats") diag(`keys in the last 30 s: ${(m.keys ?? 1) - 1}, Ctrl shortcuts (key codes; C = ${46}): ${m.ctrlCombos?.join(", ") || "none"}`);
+    else if (m.type === "started") diag(`key listener started (Sherpa ${APP_VERSION}, helper process)`);
     else if (m.type === "first-key") diag("key listener: first key press received");
     else if (m.type === "error") {
       diag(`key listener failed: ${m.message}`);
