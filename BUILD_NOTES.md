@@ -1,0 +1,148 @@
+# Exile Sherpa 0.2.0: build notes
+
+Built unattended on 14 Dec 2026 (cloud Linux container) from the project brief
+"Exile Sherpa — project brief and roadmap". Scope: v0.1.0 (guide gaps) and
+v0.2 (item verdicts). v0.3+ (overlay frames, OCR, crafting) is out of scope.
+
+## Deliverables
+
+| File | What it is |
+| --- | --- |
+| `Exile-Sherpa-0.2.0-win-x64.zip` | Unsigned Windows x64 build. Unzip anywhere and double-click `Exile Sherpa.exe`. No installer. |
+| `Exile-Sherpa-0.2.0-source.zip` | The monorepo with its git history (no `node_modules`, no build output). |
+| `BUILD_NOTES.md` | This file. |
+
+## Success criteria: status
+
+| # | Criterion | Status |
+| --- | --- | --- |
+| 1 | Windows zip that starts with a double-click on `Exile Sherpa.exe` | Built with electron-builder 26.18 from Linux (target zip, x64, `signAndEditExecutable: false`, no Wine). The exe is a valid PE32+ x86-64 GUI binary and `app.asar` holds the bundled app. **Not started on Windows** (no Windows machine here): that is check 1 in the list below. |
+| 2 | All core tests pass, including end-to-end | 61 of 61 Vitest tests pass in 9 files (core, data, desktop engine, Client.txt tail, end-to-end). The end-to-end test turns 3 guide stage PoB codes plus a character PoB code into both ranked panels, then gives an item verdict. |
+| 3 | Electron starts cleanly on Linux under xvfb, no console errors, screenshot checked | Done 5 times (demo data, Guide tab, Settings tab, first run of the packaged `app.asar`, real clipboard self-test): 0 renderer console errors each time. I looked at every screenshot. The only stderr lines come from the container (a `NODE_OPTIONS=--use-openssl-ca` warning from its proxy setup, and dbus), not from the app. |
+| 4 | BUILD_NOTES.md | This file. |
+
+## What works
+
+**Guide and character (v0.1.0)**
+- PoB codes are decoded (URL-safe base64, zlib, XML). The parser reads class,
+  ascendancy, level, allocated passives, skill groups (gems and supports with
+  levels, main skill), items per slot with implicit, explicit, rune, enchant and
+  crafted mods (PoB `{range:}`, `{variant:}` and tags resolved), and PoB's
+  saved totals: life, ES, mana, spirit, resistances and resistance over-cap.
+- A guide is a list of labelled stages, one PoB code each. The stage is picked
+  by character level, with a manual override on the Coach page. Stage label,
+  level and an optional content note ("tier 5 maps") can be edited on the
+  Guide page.
+- The gap detector and ranker follow the brief's tier table: 1 survival,
+  2 permanent bonuses, 3 core build, 4 gear target, 5 next stage. Within a
+  tier, score = gap size / rough cost. Each panel shows at most 3 items with a
+  one-line reason.
+- The gear panel groups gaps by slot. The "How" line is either "Buy <unique>,
+  ~N ex (poe.ninja)" or "Trade search", with a link that opens a pre-filled
+  pathofexile.com trade2 search in your browser (missing mods as filters, using
+  pseudo totals for resists and life), plus "or craft on your <base>" when your
+  base fits.
+- A gear gap that costs currency you don't have adds a "Farm about N ex for the
+  <slot> upgrade" activity.
+- Clipboard watcher (polls every 400 ms, no keyboard hooks). A copied PoB code
+  shows a bar: "Use as character / Add as guide stage" (with an optional
+  label). Codes can also be pasted on the Guide page. Guide, character and
+  settings are saved in `%APPDATA%\Exile Sherpa\exile-sherpa-state.json`.
+- Client.txt tail: auto-detects the Steam, standalone and Epic install paths,
+  or uses the path you set (with a Browse button). It reads the last 8 MB at
+  start, then polls once a second. Level-ups re-rank (and can move you to the
+  next stage). Entering a town or hideout shows a "refresh character" hint
+  that says when your saved code is behind your live level.
+- Small (460x720) dark window, always on top (can be turned off), global
+  shortcut Ctrl+Shift+S to show/hide (configurable), settings page (league,
+  Client.txt path, shortcut, thresholds, offline mode).
+- "Load demo data" on the empty Coach page loads a synthetic 3-stage Deadeye
+  guide, a character and an item, so you can see the panels at once.
+
+**Item verdicts (v0.2)**
+- Parser for Ctrl+C item text, in both the normal and the advanced (Ctrl+Alt+C)
+  format: item class, rarity, name, base (magic bases resolved from PoB's base
+  list), item level, quality, sockets, requirements, properties, implicit,
+  explicit, rune, enchant, crafted, fractured and desecrated mods, corrupted,
+  unidentified, mirrored. Unique flavour text is skipped; unknown lines are kept
+  instead of failing.
+- Verdicts: Equip, Sell, Craft base, Salvage, with reasons, compared against
+  your equipped item in that slot (the weaker ring for rings) and the guide
+  target for the current stage. For example:
+  `UPGRADE: Ring 2 / + fills cold res gap (+62%, cap reached) / - loses 25% fire res (still capped) / + adds 68 life (guide target 70+)`.
+- poe.ninja prices for uniques and currency: cached on disk, at most one
+  request per endpoint per 10 minutes (also after failures), ETag support,
+  offline mode, and the app works fully without any prices.
+- A verdict card appears in the window whenever item text is copied (the
+  window also shows itself, without taking focus, if it was hidden).
+
+## Assumptions and decisions (all made without asking you)
+
+**Ranking**
+1. **Stage picking**: the stage is the first one (by level) whose level is at or above your character's level, so you compare against the stage you're working towards. Past the last stage, the last stage. A stage's level defaults to its PoB code's level.
+2. **Resist target**: 75%, or the guide stage's own value when the guide itself is under the cap (leveling stages). Otherwise every early stage would flag resists.
+3. **Life/ES**: tier 1 when more than 15% below the guide stage (setting). ES is checked only when the guide has 100+ ES.
+4. **Ascendancy points** = allocated ascendancy nodes (start node excluded), using PoB's 1.0 tree data.
+5. **Unspent passives**: flagged only when allocated non-ascendancy nodes < level − 1. That ignores quest points, so it can miss some unspent points but never invents any. **Off-path**: 3 or more allocated nodes that aren't in the guide stage's tree.
+6. **Core gems**: every enabled active gem in the guide stage. Supports count only for the guide's main skill group (PoB's main socket group). Gem level gap: 2 or more (setting).
+7. **Gear targets (tier 4)**: a guide item's mod counts as missing when your item in that slot lacks the stat or has under 60% of the guide's value. Runes and enchants are ignored, as are flasks, charms, jewels and weapon swap. "Guide priority" is approximated by stat weights: movement speed and +skill levels 1.5, life and spirit 1.2, resists and ES 1.0, others lower. The guide doesn't give real priorities.
+8. **Scores within a tier** are rough size/cost numbers (in `packages/core/src/rank.ts`). Tune them after real play, as the brief says.
+9. **Farm activity**: only when a price is known (a unique from poe.ninja, or your "rough rare upgrade cost" setting) and your "exalted orbs on hand" setting is empty or lower. The app can't see your stash.
+10. **Missed campaign bonuses (tier 2)**: shown only when Client.txt contains your character from level 2 or lower (so the whole campaign is visible) and the log's class matches the PoB class. The expected list covers Acts 1 to 4 from 0.4/0.5 community guides (`packages/data/generated/campaign-bonuses.json`). **1.0's Acts 5 and 6 and any 1.0 changes are not in it.**
+11. **Next stage (tier 5)** appears only when no tier 1 to 4 gap is left.
+
+**Client.txt**
+12. Line formats from Exiled Exchange 2 and Path of Levelling 2 (0.x): `: <name> (<class>) is now level N`, `Generating level N area "<id>"`, `: <name> has received ...`, `: You have received N ... Skill Points.`. **Not confirmed against a 1.0 log.**
+13. Town and hideout are detected by the area id containing "town" or "hideout" (G1_town, P1_Town, Hideout...).
+14. The PoB code doesn't hold the character name, so the live level is taken from the most recent level-up in the log, and only when its class or ascendancy matches the PoB character.
+
+**poe.ninja**
+15. Endpoints per poe.ninja/docs/api: `/poe2/api/economy/exchange/current/overview?type=Currency` and `/poe2/api/economy/stash/current/item/overview?type=Unique{Weapons,Armours,Accessories,Flasks,Charms,Jewels}`. Prices (`primaryValue`) are in the primary currency (divine at the time), converted to exalted with `core.rates.exalted` (about 88 ex per divine on 13 Dec). For a unique with several variants, the cheapest is shown.
+16. The default league is **"Conquerors of Wraeclast"**, from poe.ninja's leagues endpoint on 13 Dec. HC, Standard and Hardcore are offered too; any name can be typed.
+17. The User-Agent is `ExileSherpa/0.2.0 (personal desktop tool)` with no contact address, which poe.ninja's docs ask for. Add one before any public release.
+
+**Other**
+18. **Trade links** use `https://www.pathofexile.com/trade2/search/poe2/<league>?q=<json>`, the same `?q=` pattern as the PoE1 trade site. Stat ids come from Exiled Exchange 2's data. **Unconfirmed that trade2 accepts `?q=`**: check 7 below.
+19. **Licence**: AGPL-3.0-or-later, as the brief recommends (for POE2_HTC later). MIT data from Path of Building and Exiled Exchange 2 is credited in `THIRD_PARTY_NOTICES.md` and in the app's About section. No code was copied from either: the parsers are my own. Both licences were checked and are MIT.
+20. **Not-affiliated notice**: in the footer of every page and in Settings, About.
+21. **Default shortcut** Ctrl+Shift+S. I found no clash with Exiled Exchange 2's defaults, but check it in game.
+22. **Test data**: you hadn't uploaded test data yet, so every PoB code is a **synthetic** build. A script writes them to PoB2's XML schema, taken from PoB's source (`Build.lua`, `ItemsTab.lua`, `PassiveSpec.lua`, `SkillsTab.lua`), with real 1.0 ascendancy node ids. The item texts are hand-written in the 0.x Ctrl+C format.
+23. **Executable**: no custom icon or version info, because `signAndEditExecutable` is off (that's what avoids Wine). The exe has the default Electron icon. Windows SmartScreen will warn that it's unsigned.
+24. Electron 45's clipboard API returns promises; the watcher uses it that way.
+
+## Untested
+
+- **Anything on Windows**: double-click start, the global shortcut, always-on-top over the game (needs windowed fullscreen), the Client.txt default paths, the `%APPDATA%` save path, opening links in the browser, high-DPI scaling.
+- **Real PoB codes** from Path of Building PoE2 1.0 or from Maxroll exports (fixtures are synthetic, see 22). In particular, whether PoB2 writes `PlayerStat` totals into exported codes. If it doesn't, tier 1 is silent.
+- **Real 1.0 Client.txt lines** and **real 1.0 Ctrl+C item text**.
+- **poe.ninja from the app**: this container's network blocks poe.ninja. The client is unit-tested with recorded response shapes, and the shapes were checked with a web fetch on 13 Dec. The app ran with no prices ("Prices: none yet").
+- **Trade search links** opening with filters applied (see 18).
+- pobb.in or pastebin links instead of raw codes: not supported. Paste the code itself.
+
+## Test checklist for your PC
+
+1. Unzip `Exile-Sherpa-0.2.0-win-x64.zip` to a folder (for example `C:\Games\Exile Sherpa`). Double-click `Exile Sherpa.exe`. If SmartScreen appears, choose More info, then Run anyway. **Expect**: a small dark window, "Exile Sherpa", the "To get started" box, and the not-affiliated footer.
+2. Click **Load demo data**. **Expect**: a green EQUIP card for "Storm Spiral", 3 activities (Ascendancy trial first) and 3 gear slots (Ring 2 first). This confirms the packaged app works before you add your own data.
+3. Press **Ctrl+Shift+S** twice: the window hides and comes back. In the game, check that the shortcut does nothing else. If it clashes, change it in Settings.
+4. **Settings**: check that the league reads "Conquerors of Wraeclast" and the Client.txt line is green ("Found: ..."). If not, click Browse... and pick `...\Path of Exile 2\logs\Client.txt`. Click **Refresh prices now**: within a few seconds the line should read "N from poe.ninja, 0 min old".
+5. **Guide**: click Clear guide. In Path of Building (PoE2), open your Maxroll guide's first stage, go to Import/Export Build, Generate, Copy. **Expect**: the "Path of Building code copied" bar. Type a label, click **Add as guide stage**. Repeat for every stage. Check that each stage's level looks right and fix any that don't (Maxroll stages don't always map to levels).
+6. Import your own character in PoB, copy its code, click **Use as character**. **Expect**: on Coach, your class and level, the right stage picked, and both panels filled. Note whether the panels match what you'd have picked yourself (the brief's "done" test), and note anything that looks wrong.
+7. Click an **open trade search** link. **Expect**: your browser opens the PoE2 trade site with the slot's category and stat filters already set. If the search is empty or has no filters, tell me: the `?q=` format needs changing (assumption 18).
+8. Log into the game (windowed fullscreen). Level up or enter a zone, then go to town or your hideout. **Expect**: on entering town, a blue "refresh your character" hint. After a level-up, the level shows "N (code: M)".
+9. In game, hover 5 to 10 items and press **Ctrl+C**: a rare that should be an upgrade, a junk rare, a unique, a stack of currency, an unidentified base. **Expect**: a verdict card each time, within half a second. Note any wrong verdict or misread mod.
+10. Close and restart the app. **Expect**: guide, character and settings are still there.
+11. Turn on **Offline mode**, restart, and check that everything still works (prices come from the cache).
+12. Send me: your stage PoB codes and character code, the items you copied (paste them into one text file), the last ~200 lines of Client.txt, and a screenshot of the Coach page. Then the fixtures can be swapped for real data and the 1.0 assumptions above (10, 12, 13, 15, 18) confirmed.
+
+## How it was verified here
+
+- `pnpm test`: 61 passed (Vitest 5.1.2).
+- `pnpm typecheck`: TypeScript 5.9.3, strict, no errors in all three packages.
+- `SHERPA_DEMO=1 SHERPA_SCREENSHOT=... xvfb-run electron --no-sandbox .`: 0 console errors, screenshot checked.
+- The packaged `resources/app.asar` from the Windows build was started with Linux Electron: it shows the first-run screen with 0 console errors.
+- Clipboard self-test (`SHERPA_SELFTEST_CLIPBOARD=1`): two PoB codes and an item are written to the real X11 clipboard. The watcher picked up all three and the window showed the verdict card and both panels.
+
+## Versions
+
+Electron 45.7.0, electron-builder 26.18.0, React 19.3, Vite 8.4, esbuild 0.28, Vitest 5.1.2, TypeScript 5.9.3, pnpm 10.28, Node 22.
+Data: Path of Building PoE2 (master, cloned 14 Dec 2026, tree 1_0), Exiled Exchange 2 (master, 14 Dec 2026).

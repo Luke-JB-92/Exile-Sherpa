@@ -249,6 +249,14 @@ app.whenReady().then(() => {
   if (DEMO) loadDemo();
   void pollClipboard();
   setInterval(() => void pollClipboard(), 400);
+  if (process.env.SHERPA_SELFTEST_CLIPBOARD) {
+    // Self-test for CI/xvfb: put a PoB code, then an item on the real clipboard and let the watcher pick them up.
+    setTimeout(() => void clipboard.writeText(demoStage2), 800);
+    setTimeout(() => void engine.command({ type: "pob:use", as: "stage", label: "From clipboard" }), 1400);
+    setTimeout(() => void clipboard.writeText(demoChar), 1600);
+    setTimeout(() => void engine.command({ type: "pob:use", as: "character" }), 2200);
+    setTimeout(() => void clipboard.writeText(demoItem), 2400);
+  }
   void refreshPrices();
   setInterval(() => void refreshPrices(), 10 * 60 * 1000 + 5000);
 });

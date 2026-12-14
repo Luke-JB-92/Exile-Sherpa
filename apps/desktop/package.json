@@ -36,7 +36,6 @@
     "npmRebuild": false,
     "nodeGypRebuild": false,
     "buildDependenciesFromSource": false,
-    "includeSubNodeModules": false,
     "artifactName": "Exile-Sherpa-${version}-win-${arch}.${ext}",
     "extraResources": [{ "from": "../../LICENSE", "to": "LICENSE.txt" }, { "from": "../../THIRD_PARTY_NOTICES.md", "to": "THIRD_PARTY_NOTICES.md" }],
     "win": {
