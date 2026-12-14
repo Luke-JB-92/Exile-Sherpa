@@ -64,6 +64,7 @@ export interface ViewState {
   log: { path?: string; found: boolean; activeChar?: string; lastZone?: string };
   prices: { status: "ok" | "stale" | "offline" | "none"; fetchedAt?: number; count: number };
   hotkeyError?: string;
+  keyListenError?: string;
   errors: string[];
   knownLeagues: string[];
   defaultLogPaths: string[];
@@ -96,7 +97,8 @@ export type SherpaCommand =
   | { type: "gear:clear" }
   | { type: "pob:browse" }
   | { type: "card:toggle" }
-  | { type: "onboarding:dismiss" };
+  | { type: "onboarding:dismiss" }
+  | { type: "clipboard:paste" };
 
 export interface SherpaApi {
   getState(): Promise<ViewState>;

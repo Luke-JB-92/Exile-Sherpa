@@ -2,7 +2,8 @@
 import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
 import react from "@vitejs/plugin-react";
-import { rmSync, mkdirSync, copyFileSync } from "node:fs";
+import { rmSync, mkdirSync, copyFileSync, cpSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -27,4 +28,7 @@ await viteBuild({
 });
 mkdirSync(join(here, "dist/icons"), { recursive: true });
 for (const f of ["icon.ico", "icon-256.png", "icon-64.png"]) copyFileSync(join(here, "build-resources", f), join(here, "dist/icons", f));
+// uiohook-napi (key listener) loads its native binary from <bundle dir>/../prebuilds.
+const hook = dirname(createRequire(import.meta.url).resolve("uiohook-napi/package.json"));
+cpSync(join(hook, "prebuilds", "win32-x64"), join(here, "dist/prebuilds/win32-x64"), { recursive: true });
 console.log("build ok");

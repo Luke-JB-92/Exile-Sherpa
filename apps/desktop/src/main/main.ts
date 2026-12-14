@@ -4,6 +4,7 @@ import { basename, isAbsolute, join, relative } from "node:path";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
+import { uIOhook, UiohookKey } from "uiohook-napi";
 import type { SherpaCommand } from "../shared/types";
 import demoStage1 from "../../demo/guide-stage-1.txt";
 import demoStage2 from "../../demo/guide-stage-2.txt";
@@ -236,8 +237,6 @@ async function refreshPrices() {
   engine.setPrices(p);
 }
 
-let lastClip: string | undefined;
-let clipBusy = false;
 // Electron 45's clipboard API is promise-based (W3C style).
 async function readClipboard(): Promise<string> {
   try {
@@ -246,20 +245,26 @@ async function readClipboard(): Promise<string> {
     return "";
   }
 }
-async function pollClipboard() {
-  if (clipBusy) return;
-  clipBusy = true;
-  const text = await readClipboard();
-  clipBusy = false;
-  if (lastClip === undefined) {
-    lastClip = text; // ignore whatever was on the clipboard at startup
-    return;
-  }
-  if (text === lastClip) return;
-  lastClip = text;
-  const kind = engine.onClipboard(text);
+/** Reads the clipboard once and hands it to the engine (one read per Ctrl+C or button press, GGG's overlay rule). */
+async function readCopied() {
+  const kind = engine.onClipboard(await readClipboard());
   // Copied while playing: the overlay shows the verdict; without it, bring the main window up (no focus).
   if (kind !== "ignored" && win && !win.isVisible() && !engine.p.settings.overlay.enabled) win.showInactive();
+}
+
+/**
+ * Listens (never sends) for the user's own Ctrl+C anywhere, then reads the clipboard once,
+ * after the game has had time to put the item text there. Text that is not an item or PoB code is dropped.
+ */
+function startKeyListener() {
+  try {
+    uIOhook.on("keydown", (e) => {
+      if (e.keycode === UiohookKey.C && e.ctrlKey && engine.p.settings.clipboardWatch) setTimeout(() => void readCopied(), 250);
+    });
+    uIOhook.start();
+  } catch (e) {
+    engine.keyListenError = `Ctrl+C detection is not available (${(e as Error).message}). Use Guide → Check an item.`;
+  }
 }
 
 async function handleCommand(cmd: SherpaCommand) {
@@ -267,6 +272,9 @@ async function handleCommand(cmd: SherpaCommand) {
   switch (cmd.type) {
     case "demo:load":
       loadDemo();
+      return;
+    case "clipboard:paste":
+      await readCopied();
       return;
     case "prices:refresh":
       await refreshPrices();
@@ -432,15 +440,14 @@ app.whenReady().then(() => {
   watchPob();
   startLogTail();
   if (DEMO) loadDemo();
-  void pollClipboard();
-  setInterval(() => void pollClipboard(), 400);
+  startKeyListener();
   if (process.env.SHERPA_SELFTEST_CLIPBOARD) {
-    // Self-test for CI/xvfb: put a PoB code, then an item on the real clipboard and let the watcher pick them up.
-    setTimeout(() => void clipboard.writeText(demoStage2), 800);
+    // Self-test: put a PoB code, then an item on the real clipboard and read each once, as after a Ctrl+C.
+    setTimeout(() => void clipboard.writeText(demoStage2).then(readCopied), 800);
     setTimeout(() => void engine.command({ type: "pob:use", as: "stage", label: "From clipboard" }), 1400);
-    setTimeout(() => void clipboard.writeText(demoChar), 1600);
+    setTimeout(() => void clipboard.writeText(demoChar).then(readCopied), 1600);
     setTimeout(() => void engine.command({ type: "pob:use", as: "character" }), 2200);
-    setTimeout(() => void clipboard.writeText(demoItem), 2400);
+    setTimeout(() => void clipboard.writeText(demoItem).then(readCopied), 2400);
   }
   void refreshPrices();
   setInterval(() => void refreshPrices(), 10 * 60 * 1000 + 5000);
@@ -448,6 +455,11 @@ app.whenReady().then(() => {
 
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
+  try {
+    uIOhook.stop();
+  } catch {
+    /* not started */
+  }
   tail?.stop();
   if (saveTimer) {
     clearTimeout(saveTimer);

@@ -65,6 +65,7 @@ export function App() {
         <span className="status-line">
           Prices: {priceLabel(state)} · Client.txt: {state.log.found ? `watching${state.log.activeChar ? ` (${state.log.activeChar})` : ""}` : "not found"}
           {state.hotkeyError && <span className="warn"> · {state.hotkeyError}</span>}
+          {state.keyListenError && <span className="warn"> · {state.keyListenError}</span>}
         </span>
       </footer>
     </div>
@@ -300,7 +301,13 @@ function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => 
     {
       done: !!s.character,
       title: "Character loaded",
-      body: s.character ? <>{s.character.summary}</> : <>Appears after step 3, or copy a PoB code (Generate → Copy) and choose "Use as character".</>,
+      body: s.character ? (
+        <>{s.character.summary}</>
+      ) : (
+        <>
+          Appears after step 3. Or in PoB: Generate → Copy, then <a onClick={() => send({ type: "clipboard:paste" })}>paste the code here</a>.
+        </>
+      ),
     },
     {
       done: s.log.found,
@@ -570,6 +577,10 @@ function GuideTab({ s }: { s: ViewState }) {
       </section>
       <section className="panel">
         <h2>Paste a PoB code</h2>
+        <div className="row">
+          <button onClick={() => send({ type: "clipboard:paste" })}>Paste from clipboard</button>
+          <span className="muted">Reads the clipboard once. Codes you copy with Ctrl+C are picked up too.</span>
+        </div>
         <textarea rows={3} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Path of Building build code" />
         <div className="row">
           <button
@@ -664,7 +675,8 @@ function SettingsTab({ s }: { s: ViewState }) {
           <input type="checkbox" checked={st.alwaysOnTop} onChange={(e) => set({ alwaysOnTop: e.target.checked })} /> Always on top
         </label>
         <label className="check">
-          <input type="checkbox" checked={st.clipboardWatch} onChange={(e) => set({ clipboardWatch: e.target.checked })} /> Watch clipboard for PoB codes and item text
+          <input type="checkbox" checked={st.clipboardWatch} onChange={(e) => set({ clipboardWatch: e.target.checked })} /> When I press Ctrl+C, read the
+          clipboard once (item text and PoB codes; anything else is ignored)
         </label>
         <label className="check">
           <input type="checkbox" checked={st.offline} onChange={(e) => set({ offline: e.target.checked })} /> Offline mode (no poe.ninja requests)
@@ -718,7 +730,10 @@ function SettingsTab({ s }: { s: ViewState }) {
           <img src={logoUrl} alt="Exile Sherpa logo" width={48} height={48} />
           <span>Exile Sherpa {s.version}</span>
         </p>
-        <p>Read-only: it reads the clipboard and Client.txt only. No game memory, no automated input, no GGG API.</p>
+        <p>
+          Read-only: it reads Client.txt, your saved Path of Building build, and the clipboard once each time you press Ctrl+C. No game memory, no automated input,
+          no GGG API.
+        </p>
         <p>Not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
         <p>
           Uses data from Path of Building Community (PoE2, MIT), trade stat ids from Exiled Exchange 2 (MIT) and prices from poe.ninja. See THIRD_PARTY_NOTICES.md in

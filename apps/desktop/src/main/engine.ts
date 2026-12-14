@@ -33,7 +33,7 @@ import {
 import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, itemIcon, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.4.1";
+export const APP_VERSION = "0.4.2";
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -128,6 +128,7 @@ export class Engine {
   private errors: string[] = [];
   private activeClass?: string;
   hotkeyError?: string;
+  keyListenError?: string;
 
   constructor(persisted: Persisted, private io: EngineIO) {
     this.p = persisted;
@@ -362,6 +363,7 @@ export class Engine {
         count: nPrices,
       },
       hotkeyError: this.hotkeyError,
+      keyListenError: this.keyListenError,
       errors: this.errors.slice(-3),
       knownLeagues: KNOWN_LEAGUES,
       defaultLogPaths: this.io.defaultLogPaths ?? [],

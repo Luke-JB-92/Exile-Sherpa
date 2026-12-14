@@ -68,6 +68,37 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+### uiohook-napi and libuiohook (key listener)
+https://github.com/SnosMe/uiohook-napi (MIT) and https://github.com/kwhat/libuiohook (LGPL-3.0-or-later)
+Used for: noticing when you press Ctrl+C, so the clipboard is read once per
+key press. It only listens; it sends no input. The compiled library ships
+unmodified as a separate file, `resources/app.asar.unpacked/dist/prebuilds/win32-x64/uiohook-napi.node`,
+which you may replace with your own build of the same version (LGPL section 4).
+Sources: https://github.com/SnosMe/uiohook-napi/tree/v1.5.5
+The LGPL-3.0 and GPL-3.0 texts are in `licenses/` next to this file.
+
+MIT License
+
+Copyright (c) 2020 Alexander Drozdov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ### Path of Levelling 2
 https://github.com/Kami-Guru/path-of-levelling-2 (MIT)
 Used as a reference for Client.txt line formats and default log paths. No code copied.
