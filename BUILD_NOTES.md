@@ -1,4 +1,4 @@
-# Exile Sherpa 0.2.0: build notes
+# Exile Sherpa 0.3.0: build notes
 
 Built unattended on 14 Dec 2026 (cloud Linux container) from the project brief
 "Exile Sherpa — project brief and roadmap". Scope: v0.1.0 (guide gaps) and
@@ -124,6 +124,27 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 30. **Gems**: names from Path of Building's gem data (new `packages/data/generated/gems.json`, MIT, `scripts/extract_gems.py`). All 70 gem ids in the 5 files resolve. `.build` has no gem levels, so there are no gem-level gaps for Maxroll stages. Main skill = first skill listed at your level. The crossbow's default attack is skipped. "Companion: {0}" matches any "Companion: <beast>".
 31. **Import**: files with the same planner link as the loaded guide update stages by name (or add them); any other guide is replaced. Stages are stored as validated JSON in the state file. Max 20 files, 4 MB each.
 32. **Fixtures**: the real `.build` files are the guide author's content (helmbreaker on Maxroll). Fine in a private repo; remove them before any public release.
+
+**Layout D main window** (spec: `builds/design/layout-D-reference.dc.html`). Header, stage path, 3x3 gear doll, slot detail, "Before the next stage, do" cards, "From your inventory" strip, footer.
+
+33. **Window** 1040x860 (min 720x600). **Always on top is off by default** now; the overlay takes that role in game.
+34. **Doll colours**: red = survival gap on that slot (resistances, life/ES), gold = guide mods or unique missing, green = on target. Bars only for number gaps; Maxroll stat lines show as ✓/✗ checks (Optional ones greyed). Rings, belt etc. outside the 9 tiles (flasks, charms, swap) are not shown.
+35. **Stage dots** are clickable and pin that stage ("auto" goes back to level-based picking).
+36. **Inventory strip** keeps the last 4 copied items; a new verdict selects its slot on the doll.
+37. **Fonts**: Inter and Marcellus are bundled (Fontsource, OFL 1.1); no network font loading.
+38. **Skill level mods** only match the same skill type ("+1 to Level of all Projectile Skills" no longer counts for "Minion Skills").
+
+**Overlay add-on** (handover section 6). Separate frameless, transparent, always-on-top window, 260 px wide.
+
+39. **Shortcut**: Ctrl+Shift+S now toggles the overlay (not the main window). The main window is shown/hidden with the normal taskbar.
+40. **Click-through**: the window ignores the mouse except over the pill and card. It never takes focus (`focusable: false`), so the game keeps keyboard input.
+41. **Default position**: top of the primary monitor, a quarter in from the left. Saved per monitor after a drag; "Reset position" in Settings. The window is a fixed 340 px tall and the card is clamped inside, so it never grows down over the game.
+42. **Pill**: red chip = doll slots not on target ("6 gaps"); text = the top activity (or top upgrade). Clicking the text toggles the card.
+43. **Card**: UPGRADE (top gear slot), DO NEXT (second activity, since the first is already in the pill), LAST ITEM (last verdict, coloured by kind). Each clamped to 2 lines, "+N more … in the app" below.
+44. **Copied items while the overlay is on** no longer pop the main window up; the overlay card shows the verdict instead.
+45. **Needs windowed fullscreen** in game. Exclusive fullscreen will hide any overlay; not testable here without the game.
+
+**v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Untested
 

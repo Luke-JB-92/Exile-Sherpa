@@ -28,7 +28,7 @@ import {
 import { ascendancyById, baseClass, expectedCampaignBonuses, gemName, resolveBase, tradeStats, treeInfo } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.2.0";
+export const APP_VERSION = "0.3.0";
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clipboardWatch: true,
   stageOverride: null,
   thresholds: { ...DEFAULT_THRESHOLDS },
+  overlay: { enabled: true, card: true, positions: {} },
 };
 
 export interface Persisted {
@@ -58,7 +59,12 @@ export function sanitizePersisted(raw: unknown): Persisted {
   if (!raw || typeof raw !== "object") return p;
   const r = raw as Record<string, any>;
   if (r.settings && typeof r.settings === "object") {
-    p.settings = { ...p.settings, ...r.settings, thresholds: { ...p.settings.thresholds, ...(r.settings.thresholds ?? {}) } };
+    p.settings = {
+      ...p.settings,
+      ...r.settings,
+      thresholds: { ...p.settings.thresholds, ...(r.settings.thresholds ?? {}) },
+      overlay: { ...p.settings.overlay, ...(r.settings.overlay ?? {}) },
+    };
   }
   if (r.guide && Array.isArray(r.guide.stages)) {
     p.guide = {
@@ -402,6 +408,7 @@ export class Engine {
           ...this.p.settings,
           ...cmd.settings,
           thresholds: { ...this.p.settings.thresholds, ...(cmd.settings.thresholds ?? {}) },
+          overlay: { ...this.p.settings.overlay, ...(cmd.settings.overlay ?? {}) },
         };
         this.persist();
         break;

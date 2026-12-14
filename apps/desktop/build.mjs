@@ -18,7 +18,12 @@ await viteBuild({
   base: "./",
   plugins: [react()],
   logLevel: "warn",
-  build: { outDir: join(here, "dist/renderer"), emptyOutDir: true, target: "chrome130" },
+  build: {
+    outDir: join(here, "dist/renderer"),
+    emptyOutDir: true,
+    target: "chrome130",
+    rollupOptions: { input: { index: join(here, "src/renderer/index.html"), overlay: join(here, "src/renderer/overlay.html") } },
+  },
 });
 mkdirSync(join(here, "dist/icons"), { recursive: true });
 for (const f of ["icon.ico", "icon-256.png", "icon-64.png"]) copyFileSync(join(here, "build-resources", f), join(here, "dist/icons", f));

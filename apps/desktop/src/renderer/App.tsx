@@ -459,7 +459,7 @@ function SettingsTab({ s }: { s: ViewState }) {
           <span className={s.log.found ? "ok" : "warn"}>{s.log.found ? `Found: ${s.log.path}` : "Not found. Set the path to your PoE2 logs\\Client.txt."}</span>
         </label>
         <label className="field">
-          Show/hide shortcut
+          Overlay show/hide shortcut
           <input defaultValue={st.hotkey} onBlur={(e) => set({ hotkey: e.target.value.trim() || st.hotkey })} />
           {s.hotkeyError && <span className="warn">{s.hotkeyError}</span>}
         </label>
@@ -474,6 +474,22 @@ function SettingsTab({ s }: { s: ViewState }) {
         </label>
         <button onClick={() => send({ type: "prices:refresh" })}>Refresh prices now</button>
         <span className="muted"> {priceLabel(s)}</span>
+      </section>
+      <section className="panel">
+        <h2>In-game overlay</h2>
+        <div className="muted">
+          A small pill (and optional card) over the game with your next step, your best upgrade and the last copied item. Drag it by its ⋮⋮ grip; the position is
+          remembered per monitor. Clicks pass through it to the game everywhere except the pill and the card. Use windowed fullscreen in game.
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={st.overlay.enabled} onChange={(e) => set({ overlay: { ...st.overlay, enabled: e.target.checked } })} /> Show the overlay (
+          {st.hotkey.replace("CommandOrControl", "Ctrl")})
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Show the card under the pill
+          (or click the pill)
+        </label>
+        <button onClick={() => send({ type: "overlay:reset" })}>Reset position</button>
       </section>
       <section className="panel">
         <h2>Thresholds</h2>

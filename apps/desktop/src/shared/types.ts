@@ -11,6 +11,16 @@ export interface Settings {
   clipboardWatch: boolean;
   stageOverride: string | null;
   thresholds: Thresholds;
+  overlay: OverlaySettings;
+}
+
+export interface OverlaySettings {
+  enabled: boolean;
+  /** Show the card under the pill. */
+  card: boolean;
+  /** Saved position per display id; display is the one it was last on. */
+  positions: Record<string, { x: number; y: number }>;
+  display?: string;
 }
 
 export interface StageView {
@@ -62,7 +72,12 @@ export type SherpaCommand =
   | { type: "demo:load" }
   | { type: "logpath:browse" }
   | { type: "open:url"; url: string }
-  | { type: "window:hide" };
+  | { type: "window:hide" }
+  | { type: "overlay:toggle" }
+  | { type: "overlay:hover"; over: boolean }
+  | { type: "overlay:move"; x: number; y: number }
+  | { type: "overlay:moved" }
+  | { type: "overlay:reset" };
 
 export interface SherpaApi {
   getState(): Promise<ViewState>;

@@ -1,14 +1,19 @@
 # Exile Sherpa
 
 A small, read-only desktop coach for Path of Exile 2. It compares your character
-with the guide you follow (as Path of Building codes, one per guide stage) and
-ranks two things:
+with the guide you follow (Maxroll build planner `.build` files, or Path of
+Building codes, one per guide stage) and ranks two things:
 
 - **Next best activity** (ascendancy trial, missing gems, gem levels, passives, next stage)
 - **Next best gear slot**, with how to fix it (poe.ninja price or a prepared trade search)
 
 From v0.2 it also gives a verdict (Equip / Sell / Craft base / Salvage) for any
 item you copy in game with Ctrl+C.
+
+From v0.3 the main window shows a gear doll (each slot red / gold / green
+against the guide), and an optional in-game overlay (a small click-through pill
+and card, toggled with Ctrl+Shift+S) shows the next step, best upgrade and the
+last copied item. Use windowed fullscreen in game.
 
 **Fan-made, not affiliated with or endorsed by Grinding Gear Games.** It reads
 only the clipboard and the game's `Client.txt` log: no game memory, no game

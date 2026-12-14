@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, shell } from "electron";
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, screen, shell, type Display } from "electron";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
@@ -16,6 +16,7 @@ const DEMO = process.env.SHERPA_DEMO === "1";
 if (process.env.SHERPA_USER_DATA) app.setPath("userData", process.env.SHERPA_USER_DATA);
 
 let win: BrowserWindow | null = null;
+let overlay: BrowserWindow | null = null;
 let engine: Engine;
 let tail: LogTail | undefined;
 let ninja: NinjaClient;
@@ -63,7 +64,7 @@ function registerHotkey() {
   registeredHotkey = undefined;
   engine.hotkeyError = undefined;
   try {
-    const ok = globalShortcut.register(key, toggleWindow);
+    const ok = globalShortcut.register(key, () => void handleCommand({ type: "overlay:toggle" }));
     if (ok) registeredHotkey = key;
     else engine.hotkeyError = `Could not register ${key}; another program may be using it.`;
   } catch {
@@ -71,13 +72,74 @@ function registerHotkey() {
   }
 }
 
-function toggleWindow() {
-  if (!win) return;
-  if (win.isVisible() && win.isFocused()) win.hide();
-  else {
-    win.show();
-    win.focus();
-  }
+// ---- Overlay add-on: a small, click-through, always-on-top window that only shows text from the app.
+const OVERLAY_W = 260;
+const OVERLAY_H = 340; // fixed: the card is clamped inside, so it never grows down over the game
+
+function overlayDisplay(): Display {
+  const id = engine.p.settings.overlay.display;
+  return screen.getAllDisplays().find((d) => String(d.id) === id) ?? screen.getPrimaryDisplay();
+}
+
+function overlayPosition(): { x: number; y: number } {
+  const d = overlayDisplay();
+  const wa = d.workArea;
+  const saved = engine.p.settings.overlay.positions[String(d.id)];
+  // Default: top edge, a quarter in from the left (clear of the boss bar and the minimap).
+  const p = saved ?? { x: wa.x + Math.round(wa.width / 4) - OVERLAY_W / 2, y: wa.y + 8 };
+  return {
+    x: Math.min(Math.max(p.x, wa.x), wa.x + wa.width - OVERLAY_W),
+    y: Math.min(Math.max(p.y, wa.y), wa.y + wa.height - 40),
+  };
+}
+
+function createOverlay() {
+  const p = overlayPosition();
+  overlay = new BrowserWindow({
+    ...p,
+    width: OVERLAY_W,
+    height: OVERLAY_H,
+    frame: false,
+    transparent: true,
+    backgroundColor: "#00000000",
+    hasShadow: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    focusable: false, // never takes focus from the game
+    alwaysOnTop: true,
+    show: false,
+    title: "Exile Sherpa overlay",
+    webPreferences: { preload: join(__dirname, "../preload/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  overlay.setAlwaysOnTop(true, "screen-saver");
+  overlay.setIgnoreMouseEvents(true, { forward: true });
+  overlay.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  overlay.webContents.on("will-navigate", (e) => e.preventDefault());
+  overlay.webContents.on("console-message", (details: any, ...legacy: any[]) => {
+    const level = details?.level ?? legacy[0];
+    if (level === "error" || level === 3) consoleErrors++;
+    console.log(`[overlay:${level}] ${details?.message ?? legacy[1]}`);
+  });
+  overlay.once("ready-to-show", () => overlay?.showInactive());
+  overlay.on("closed", () => (overlay = null));
+  void overlay.loadFile(join(__dirname, "../renderer/overlay.html"));
+}
+
+function syncOverlay() {
+  if (!engine.p.settings.overlay.enabled) return overlay?.hide();
+  if (!overlay) return createOverlay();
+  if (!overlay.isVisible()) overlay.showInactive();
+}
+
+function saveOverlayPosition() {
+  if (!overlay) return;
+  const b = overlay.getBounds();
+  const id = String(screen.getDisplayMatching(b).id);
+  const o = engine.p.settings.overlay;
+  engine.command({ type: "settings:update", settings: { overlay: { ...o, display: id, positions: { ...o.positions, [id]: { x: b.x, y: b.y } } } } });
 }
 
 function startLogTail() {
@@ -130,7 +192,8 @@ async function pollClipboard() {
   if (text === lastClip) return;
   lastClip = text;
   const kind = engine.onClipboard(text);
-  if (kind !== "ignored" && win && !win.isVisible()) win.showInactive();
+  // Copied while playing: the overlay shows the verdict; without it, bring the main window up (no focus).
+  if (kind !== "ignored" && win && !win.isVisible() && !engine.p.settings.overlay.enabled) win.showInactive();
 }
 
 async function handleCommand(cmd: SherpaCommand) {
@@ -145,6 +208,27 @@ async function handleCommand(cmd: SherpaCommand) {
     case "window:hide":
       win?.hide();
       return;
+    case "overlay:toggle":
+      engine.command({ type: "settings:update", settings: { overlay: { ...engine.p.settings.overlay, enabled: !engine.p.settings.overlay.enabled } } });
+      break;
+    case "overlay:hover":
+      overlay?.setIgnoreMouseEvents(!cmd.over, { forward: true });
+      return;
+    case "overlay:move":
+      if (Number.isFinite(cmd.x) && Number.isFinite(cmd.y)) overlay?.setPosition(Math.round(cmd.x), Math.round(cmd.y));
+      return;
+    case "overlay:moved":
+      saveOverlayPosition();
+      break;
+    case "overlay:reset": {
+      const o = engine.p.settings.overlay;
+      const id = String(overlayDisplay().id);
+      const { [id]: _drop, ...rest } = o.positions;
+      engine.command({ type: "settings:update", settings: { overlay: { ...o, positions: rest } } });
+      const p = overlayPosition();
+      overlay?.setPosition(p.x, p.y);
+      break;
+    }
     case "logpath:browse": {
       const r = await dialog.showOpenDialog(win!, { title: "Select Client.txt", filters: [{ name: "Client.txt", extensions: ["txt"] }], properties: ["openFile"] });
       if (!r.canceled && r.filePaths[0]) engine.command({ type: "settings:update", settings: { clientTxtPath: r.filePaths[0] } });
@@ -156,6 +240,7 @@ async function handleCommand(cmd: SherpaCommand) {
   const after = engine.p.settings;
   if (after.hotkey !== before.hotkey) registerHotkey();
   if (after.alwaysOnTop !== before.alwaysOnTop) applyWindowSettings();
+  if (after.overlay.enabled !== before.overlay.enabled) syncOverlay();
   if (after.clientTxtPath !== before.clientTxtPath) startLogTail();
   if (after.league !== before.league || after.offline !== before.offline) void refreshPrices();
   engine.emit();
@@ -193,6 +278,10 @@ function createWindow() {
     },
   });
   win.setMenu(null);
+  win.on("closed", () => {
+    win = null;
+    app.quit(); // the overlay alone must not keep the app running
+  });
   applyWindowSettings();
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\//.test(url)) engine.command({ type: "open:url", url });
@@ -241,7 +330,10 @@ if (process.platform === "win32") app.setAppUserModelId("app.exilesherpa.desktop
 app.whenReady().then(() => {
   engine = new Engine(sanitizePersisted(readJson(statePath())), {
     save,
-    emit: (s) => win?.webContents.send("sherpa:state", s),
+    emit: (s) => {
+      win?.webContents.send("sherpa:state", s);
+      overlay?.webContents.send("sherpa:state", s);
+    },
     openUrl: (url) => void shell.openExternal(url),
     defaultLogPaths: defaultLogPaths(),
   });
@@ -249,6 +341,7 @@ app.whenReady().then(() => {
   ipcMain.handle("sherpa:state", () => engine.view());
   ipcMain.handle("sherpa:cmd", (_e, cmd: SherpaCommand) => handleCommand(cmd));
   createWindow();
+  if (!SCREENSHOT) syncOverlay();
   registerHotkey();
   startLogTail();
   if (DEMO) loadDemo();
