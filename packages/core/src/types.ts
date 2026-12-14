@@ -87,6 +87,8 @@ export interface Build {
   mainSkill?: string;
   /** Whether stat totals came from PoB's saved PlayerStat entries. */
   statsFromPob: boolean;
+  /** PoB's resistance penalty setting when the user set one; absent means PoB's default (endgame). */
+  resPenalty?: number;
   /** Guide builds from Maxroll .build files: ascendancy points the guide expects (passive ids are not PoB's). */
   ascendancyPoints?: number;
   /** Guide builds from Maxroll .build files: tree passives in allocation order, with display names. */

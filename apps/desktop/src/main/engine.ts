@@ -216,6 +216,7 @@ export class Engine {
         stageBuild,
         nextStage: nextStage(this.p.guide, stage),
         liveLevel: live,
+        act: this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined,
         tree: treeInfo,
         tradeStats,
         prices: this.prices,

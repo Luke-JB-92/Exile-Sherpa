@@ -35,3 +35,23 @@ describe("Client.txt parser", () => {
     expect(parseLogLine("")).toBeNull();
   });
 });
+
+describe("real 1.0 Client.txt lines (Lukas's PC, 14 Dec 2026, character renamed)", () => {
+  const lines = `2026/12/14 12:21:52 6022203 2caa05ff [DEBUG Client 35772] Generating level 1 area "G1_1" with seed 2092140981
+2026/12/14 12:21:52 6022468 775ae813 [INFO Client 35772] [SCENE] Set Source [The Riverbank]
+2025/12/22 14:53:31 183378250 3ef232c2 [INFO Client 26700] : Test_Char (Druid) is now level 8
+2025/12/22 14:53:36 183383031 f4ab5a9a [INFO Client 26700] Successfully allocated passive skill id: auras1, name: Aura Effect
+2025/12/22 15:09:58 184365578 2caa22d9 [DEBUG Client 26700] Generating level 65 area "HideoutDreadnought" with seed 1
+2025/12/22 15:16:56 184783062 2caa22d9 [DEBUG Client 26700] Generating level 15 area "G1_town" with seed 1
+2025/12/22 15:10:58 184425046 3ef232c2 [INFO Client 26700] : Test_Char has been slain.
+2026/12/14 12:21:56 6025906 3ef23181 [INFO Client 35772] $SomeoneElse: WTS 4th trial 2 div`;
+  it("reads zones, level-ups, town/hideout and deaths, and ignores chat", () => {
+    const ev = parseLogChunk(lines);
+    expect(ev.map((e) => e.type)).toEqual(["zone", "scene", "level-up", "zone", "zone", "death"]);
+    expect(ev[0]).toMatchObject({ zoneId: "G1_1", areaLevel: 1, isTown: false });
+    expect(ev[2]).toMatchObject({ charName: "Test_Char", charClass: "Druid", level: 8 });
+    expect(ev[3]).toMatchObject({ isHideout: true });
+    expect(ev[4]).toMatchObject({ isTown: true });
+    expect(summarizeLog(ev).highestAct).toBe(1);
+  });
+});

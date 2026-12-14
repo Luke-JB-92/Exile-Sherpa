@@ -59,7 +59,7 @@ const parser = new XMLParser({
   trimValues: true,
   textNodeName: "#text",
   isArray: (name) =>
-    ["PlayerStat", "Spec", "SkillSet", "Skill", "Gem", "Item", "ItemSet", "Slot", "ModRange"].includes(name),
+    ["PlayerStat", "Spec", "SkillSet", "Skill", "Gem", "Item", "ItemSet", "Slot", "ModRange", "ConfigSet", "Input"].includes(name),
 });
 
 const RARITY: Record<string, Rarity> = {
@@ -200,6 +200,13 @@ function isSupportGem(g: Record<string, string>): boolean {
   return /\bSupport$/i.test(g.nameSpec ?? "");
 }
 
+/** PoB's "Elemental Resistance penalty" config (0 for Act 1 ... -60 endgame), if the user set it. */
+function resistancePenalty(config: any): number | undefined {
+  const inputs = [...arr<any>(config?.Input), ...arr<any>(config?.ConfigSet).flatMap((c) => arr<any>(c?.Input))];
+  const v = inputs.find((i) => i?.name === "resistancePenalty")?.number;
+  return v === undefined || Number.isNaN(Number(v)) ? undefined : Number(v);
+}
+
 /** Parses PoB XML into a Build. Tolerant of missing sections. */
 export function parsePobXml(xml: string): Build {
   const doc = parser.parse(xml) as Record<string, any>;
@@ -285,6 +292,7 @@ export function parsePobXml(xml: string): Build {
     stats,
     mainSkill,
     statsFromPob,
+    resPenalty: resistancePenalty(root.Config),
   };
 }
 

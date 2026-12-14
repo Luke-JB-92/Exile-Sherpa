@@ -140,8 +140,8 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
             </div>
             <div className="legend">
               <span><i className="sw red" /> survival gap</span>
-              <span><i className="sw green" /> guide mods missing</span>
-              <span><i className="sw grey" /> on target</span>
+              <span><i className="sw orange" /> guide mods missing</span>
+              <span><i className="sw green" /> on target</span>
             </div>
           </section>
           <section className="right">

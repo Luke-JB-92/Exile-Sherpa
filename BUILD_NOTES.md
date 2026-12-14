@@ -144,6 +144,12 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 44. **Copied items while the overlay is on** no longer pop the main window up; the overlay card shows the verdict instead.
 45. **Needs windowed fullscreen** in game. Exclusive fullscreen will hide any overlay; not testable here without the game.
 
+**After Lukas's first real test (14 Dec 2026)**
+
+46. **Resistances in the campaign**: PoB calculates resistances with its "Elemental Resistance penalty" setting, which defaults to the endgame value even for a level 1 character (Lukas's level 1 Ranger showed -50%, so "125% under cap"). When Client.txt shows a campaign act, Sherpa now swaps PoB's penalty for that act's (Act 1: 0 ... Act 6: -50, PoB's list). If the PoB code doesn't record the setting (the default), resistance gaps are skipped in the campaign. Without a known act (no log, or maps) PoB's totals are used as before.
+47. **Doll colours** changed on Lukas's feedback ("green looks like optimal"): red = survival gap, orange = guide mods missing, green = on target. The selected tile gets a light outline instead of a gold border, so selection never looks like a state.
+48. **Client.txt 1.0** confirmed with real lines: zones (`G1_1`, `G1_town`, `HideoutDreadnought`), level-ups, deaths. New in 1.0: "Successfully allocated passive skill id: …, name: …" lines (not used yet).
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Untested

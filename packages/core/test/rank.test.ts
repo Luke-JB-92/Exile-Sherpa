@@ -100,3 +100,25 @@ describe("ranking", () => {
     expect(r.activities[0].title).toContain('push to "Stage 2"');
   });
 });
+
+describe("resistances in the campaign (PoB's penalty setting)", () => {
+  const stage = guide.stages[0];
+  const stageBuild = parsePobCode(stage.code);
+  // Real case: level 1 Ranger, PoB shows -50% everywhere because its penalty defaults to the endgame value.
+  const fresh = { ...character, level: 1, stats: { ...character.stats, fireRes: -50, coldRes: -50, lightningRes: -50 } };
+  const resGaps = (ch: typeof fresh, act?: number) =>
+    detectGaps({ character: ch, stage, stageBuild, tree, act }).filter((g) => g.kind === "resist").map((g) => g.reason);
+
+  it("skips resistance gaps in the campaign when PoB doesn't say which penalty it used", () => {
+    expect(resGaps(fresh, 1)).toEqual([]);
+  });
+  it("swaps PoB's penalty for the act's own when PoB says it", () => {
+    // PoB set to Endgame (-60): -50 shown means +10 raw; in Act 2 (-10) that is 0%.
+    const r = resGaps({ ...fresh, resPenalty: -60 }, 2);
+    expect(r.some((x) => x.includes("fire res"))).toBe(true);
+    expect(r.join(" ")).not.toMatch(/125|135/);
+  });
+  it("keeps PoB's totals when no act is known (endgame or no log)", () => {
+    expect(resGaps(fresh).length).toBeGreaterThan(0);
+  });
+});

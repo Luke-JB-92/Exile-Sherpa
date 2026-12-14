@@ -49,6 +49,8 @@ export interface RankContext {
   nextStage?: GuideStage;
   /** Live level from Client.txt, if newer than the PoB code. */
   liveLevel?: number;
+  /** Highest campaign act seen in Client.txt (1-6), 0 or absent when unknown. */
+  act?: number;
   tree?: TreeInfo;
   prices?: PriceIndex;
   tradeStats?: TradeStatMap;
@@ -132,9 +134,16 @@ export function detectGaps(ctx: RankContext): Gap[] {
   const level = Math.max(ch.level, ctx.liveLevel ?? 0);
 
   // ---- Tier 1: survival -------------------------------------------------
+  // PoB totals include its resistance penalty setting, which defaults to the endgame value even at level 1.
+  // When Client.txt shows a campaign act, swap PoB's penalty for that act's (Act 1: 0 ... Act 6: -50).
+  // If the PoB code doesn't say which penalty it used, resistances can't be judged in the campaign: skip.
+  const act = ctx.act && ctx.act >= 1 && ctx.act <= 6 ? Math.floor(ctx.act) : undefined;
+  const resShift = act === undefined ? 0 : ch.resPenalty === undefined ? undefined : -(act - 1) * 10 - ch.resPenalty;
   for (const { key, stat } of ELEMENTS) {
-    const have = ch.stats[stat];
-    if (have === undefined) continue;
+    if (resShift === undefined) break;
+    const raw = ch.stats[stat];
+    if (raw === undefined) continue;
+    const have = raw + resShift;
     // Target is the cap, or the guide stage's own value when the guide itself is below the cap (leveling stages).
     const guideRes = gd.stats[stat];
     const target = guideRes !== undefined ? Math.min(t.resCap, guideRes) : t.resCap;
