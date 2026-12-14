@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, screen, shell, type Display } from "electron";
-import { mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
@@ -28,6 +28,18 @@ let consoleErrors = 0;
 const dataDir = () => app.getPath("userData");
 const statePath = () => join(dataDir(), "exile-sherpa-state.json");
 const cachePath = () => join(dataDir(), "prices-cache.json");
+const diagPath = () => join(dataDir(), "diagnostics.log");
+
+/** Small local log for finding problems on the user's PC. Never contains copied text other than an item's first lines. */
+function diag(msg: string) {
+  try {
+    const p = diagPath();
+    if ((statSync(p, { throwIfNoEntry: false })?.size ?? 0) > 200_000) writeFileSync(p, "");
+    appendFileSync(p, `${new Date().toISOString()} ${msg}\n`);
+  } catch {
+    /* logging must never break the app */
+  }
+}
 
 function readJson(path: string): unknown {
   try {
@@ -107,7 +119,10 @@ function listPobBuilds() {
 function readPobFile(path: string) {
   try {
     if (statSync(path).size > 8_000_000) throw new Error("file too large");
-    engine.usePobXml(readFileSync(path, "utf8"), basename(path));
+    const xml = readFileSync(path, "utf8");
+    const gems = [...xml.matchAll(/nameSpec="([^"]*)"/g)].map((m) => m[1]);
+    diag(`PoB file read: ${basename(path)}, level ${/<Build [^>]*\blevel="(\d+)"/.exec(xml)?.[1] ?? "?"}, gems: ${gems.join(", ") || "none"}`);
+    engine.usePobXml(xml, basename(path));
   } catch (e) {
     engine.setPobInfo({ error: `${basename(path)}: ${(e as Error).message}` });
     engine.emit();
@@ -247,7 +262,15 @@ async function readClipboard(): Promise<string> {
 }
 /** Reads the clipboard once and hands it to the engine (one read per Ctrl+C or button press, GGG's overlay rule). */
 async function readCopied() {
-  const kind = engine.onClipboard(await readClipboard());
+  const text = await readClipboard();
+  const errorsBefore = engine.view().errors.join("|");
+  const kind = engine.onClipboard(text);
+  const errorsAfter = engine.view().errors;
+  diag(
+    `clipboard read: ${text.length} chars, ${kind}` +
+      (kind === "item" ? `, starts "${text.split(/\r?\n/).slice(0, 3).join(" / ").slice(0, 120)}"` : `, starts with "Item Class:": ${text.trimStart().startsWith("Item Class:")}`) +
+      (errorsAfter.join("|") !== errorsBefore ? `, error: ${errorsAfter.at(-1)}` : ""),
+  );
   // Copied while playing: the overlay shows the verdict; without it, bring the main window up (no focus).
   if (kind !== "ignored" && win && !win.isVisible() && !engine.p.settings.overlay.enabled) win.showInactive();
 }
@@ -257,12 +280,18 @@ async function readCopied() {
  * after the game has had time to put the item text there. Text that is not an item or PoB code is dropped.
  */
 function startKeyListener() {
+  let keysSeen = 0;
   try {
     uIOhook.on("keydown", (e) => {
-      if (e.keycode === UiohookKey.C && e.ctrlKey && engine.p.settings.clipboardWatch) setTimeout(() => void readCopied(), 250);
+      if (++keysSeen === 1) diag("key listener: first key press received");
+      if (e.keycode !== UiohookKey.C || !e.ctrlKey) return;
+      diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"})`);
+      if (engine.p.settings.clipboardWatch) setTimeout(() => void readCopied(), 250);
     });
     uIOhook.start();
+    diag(`key listener started (Sherpa ${APP_VERSION})`);
   } catch (e) {
+    diag(`key listener failed: ${(e as Error).message}`);
     engine.keyListenError = `Ctrl+C detection is not available (${(e as Error).message}). Use Guide → Check an item.`;
   }
 }
