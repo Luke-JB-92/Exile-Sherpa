@@ -624,6 +624,9 @@ function createWindow() {
   if (SCREENSHOT) {
     win.webContents.once("did-finish-load", () => {
       setTimeout(async () => {
+        // SHERPA_SCROLL=<px>: scroll the page first, to check what is below the first screen
+        if (process.env.SHERPA_SCROLL) await win!.webContents.executeJavaScript(`document.querySelector("main").scrollTop = ${Number(process.env.SHERPA_SCROLL)}`);
+        await new Promise((r) => setTimeout(r, 200));
         const img = await win!.webContents.capturePage();
         writeFileSync(SCREENSHOT, img.toPNG());
         console.log(`[screenshot] saved ${SCREENSHOT}; console errors: ${consoleErrors}`);

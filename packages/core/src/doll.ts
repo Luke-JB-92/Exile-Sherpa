@@ -6,7 +6,7 @@ import { findStatMod, formatEx, meetsTarget, type Gap, type RankContext, type Re
 import { priorityMod } from "./maxroll.js";
 
 /** Doll order, 3x3: Helmet, Amulet, Weapon / Body, Ring 1, Ring 2 / Gloves, Belt, Boots. */
-export const DOLL_SLOTS = ["Helmet", "Amulet", "Weapon 1", "Body Armour", "Ring 1", "Ring 2", "Gloves", "Belt", "Boots"];
+export const DOLL_SLOTS = ["Helmet", "Amulet", "Weapon 1", "Body Armour", "Ring 1", "Ring 2", "Gloves", "Belt", "Boots", "Weapon 2"];
 
 export interface DollSlot {
   slot: string;
@@ -27,6 +27,8 @@ export interface DollSlot {
   tooltip?: { name: string; rarity: string; lines: { text: string; kind: string }[] };
   buy?: { label: string; url: string };
   craft?: string;
+  /** What this slot still misses, for the vendor search: survival stats, or guide mod templates. */
+  wants?: { template?: string; stat?: StatKey; required: boolean }[];
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -62,22 +64,27 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
         bars.push({ label: `${cap(STAT_LABEL[k as StatKey])} (total)`, vals: `${Math.round(have)} / ${Math.round(want)}${isRes ? "%" : ""}`, pct: pct(have, want) });
       }
     }
+    const wants: NonNullable<DollSlot["wants"]> = survival.flatMap((g) => (g.stats ?? []).map((stat) => ({ stat, required: true })));
+    const wantMod = (m: Mod, required = true) => wants.push({ template: m.template, required });
     const checks: DollSlot["checks"] = [];
     if (target?.rarity === "Unique") checks.push({ text: `Guide unique: ${target.name}`, met: mine?.name === target.name });
     if (guide && !guide.unique) {
       for (const l of guide.required) {
         const m = priorityMod(l);
         if (m) checks.push({ text: lineText(l), met: meetsTarget(mine, m) });
+        if (m && !meetsTarget(mine, m)) wantMod(m);
       }
       for (const l of guide.optional) {
         const m = priorityMod(l);
         checks.push({ text: lineText(l), met: !!m && meetsTarget(mine, m), optional: true });
+        if (m && !meetsTarget(mine, m)) wantMod(m, false);
       }
     } else if (target && target.rarity !== "Unique") {
       for (const m of target.mods.filter((x: Mod) => x.kind !== "enchant" && x.kind !== "rune" && (x.values[0] ?? 0) > 0)) {
         const have = findStatMod(mine, m)?.values[0] ?? 0;
         const want = m.values[0];
         if (have >= want) continue;
+        wantMod(m);
         bars.push({ label: `${cap(modLabel(m))} on this slot`, vals: `${have} / ${want}${m.template.includes("%") ? "%" : ""}`, pct: pct(have, want) });
       }
     }
@@ -107,6 +114,7 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
           }
         : undefined,
       buy,
+      wants,
       craft: state !== "ok" && craftable ? `or craft on your ${mine!.baseType}` : undefined,
     };
   });

@@ -107,7 +107,7 @@ function PobPrompt({ summary }: { summary: string }) {
   );
 }
 
-const SLOT_NAME: Record<string, string> = { "Weapon 1": "Weapon", "Body Armour": "Body" };
+const SLOT_NAME: Record<string, string> = { "Weapon 1": "Weapon", "Weapon 2": "Off hand", "Body Armour": "Body" };
 const STATE_TEXT = { survival: "survival gap", mods: "guide mods missing", ok: "on target" } as const;
 const TIER_TAG: Record<number, [string, string]> = {
   1: ["SURVIVAL", "red"],
@@ -145,35 +145,19 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
       {s.guide.stages.length > 0 && <StagePath s={s} />}
       {ready ? (
         <div className="board">
-          <section className="card doll-card">
-            <h2>Your gear vs the guide</h2>
-            <div className="doll">
-              {doll!.map((d) => (
-                <button key={d.slot} className={`tile st-${d.state}${d.slot === cur!.slot ? " on" : ""}`} aria-pressed={d.slot === cur!.slot} onClick={() => setSlot(d.slot)}>
-                  {d.icon && (
-                    <img
-                      className={`tile-icon${d.icon.target ? " target" : ""}`}
-                      src={d.icon.url}
-                      alt=""
-                      loading="lazy"
-                      onError={(e) => (e.currentTarget.style.display = "none")}
-                    />
-                  )}
-                  <span className="tile-name">{SLOT_NAME[d.slot] ?? d.slot}</span>
-                  <span className="tile-state">{d.short}</span>
-                  {s.gearCheck.equipped.includes(d.slot) && <span className="tile-flag" title="From your gear check (Ctrl+C), not from Path of Building">Ctrl+C</span>}
-                  {d.tooltip && <ItemTooltip t={d.tooltip} />}
-                </button>
-              ))}
-            </div>
-            <div className="legend">
-              <span><i className="sw red" /> survival gap</span>
-              <span><i className="sw orange" /> guide mods missing</span>
-              <span><i className="sw green" /> on target</span>
-            </div>
-            <GearCheckBar s={s} />
-          </section>
-          <SlotDetail d={cur!} />
+          <div className="gear-col">
+            <VendorBar v={s.vendor} />
+            <section className="card equip-card">
+              <EquipPanel s={s} cur={cur!.slot} pick={setSlot} />
+              <div className="legend">
+                <span><i className="sw red" /> survival gap</span>
+                <span><i className="sw orange" /> guide mods missing</span>
+                <span><i className="sw green" /> on target</span>
+              </div>
+              <GearCheckBar s={s} />
+            </section>
+            <SlotRows doll={doll!} cur={cur!.slot} pick={setSlot} />
+          </div>
           <Todo s={s} pickSlot={setSlot} />
         </div>
       ) : null}
@@ -188,6 +172,124 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
         }}
       />
     </div>
+  );
+}
+
+/**
+ * Where each slot sits in the game's equipment panel, in % of the panel (measured on a 1263 x 967
+ * screenshot of it). Drawn with CSS only, no game art.
+ */
+const PANEL: Record<string, [number, number, number, number]> = {
+  "Weapon 1": [100, 42, 225, 436],
+  Helmet: [515, 18, 222, 222],
+  "Weapon 2": [928, 42, 222, 436],
+  Amulet: [773, 228, 119, 117],
+  "Ring 1": [360, 357, 118, 120],
+  "Body Armour": [515, 253, 222, 327],
+  "Ring 2": [773, 357, 119, 120],
+  Gloves: [255, 490, 223, 223],
+  Belt: [515, 597, 222, 116],
+  Boots: [773, 490, 222, 223],
+};
+const PANEL_EXTRA: [string, number, number, number, number][] = [
+  ["Life flask", 312, 727, 112, 213],
+  ["Charms", 463, 778, 325, 110],
+  ["Mana flask", 830, 727, 113, 213],
+];
+const box = ([x, y, w, h]: number[]) => ({ left: `${(x / 1263) * 100}%`, top: `${(y / 967) * 100}%`, width: `${(w / 1263) * 100}%`, height: `${(h / 967) * 100}%` });
+
+/** The equipment panel as in game: each slot in its place, its border coloured by what the guide still wants. */
+function EquipPanel({ s, cur, pick }: { s: ViewState; cur: string; pick: (slot: string) => void }) {
+  return (
+    <div className="equip">
+      {s.doll!.map((d) => {
+        const at = PANEL[d.slot];
+        if (!at) return null;
+        const tipSide = at[0] > 600 ? " tip-left" : "";
+        const tipUp = at[1] > 450 ? " tip-up" : "";
+        return (
+          <button
+            key={d.slot}
+            className={`eslot st-${d.state}${d.slot === cur ? " on" : ""}${tipSide}${tipUp}`}
+            style={box(at)}
+            aria-pressed={d.slot === cur}
+            aria-label={`${SLOT_NAME[d.slot] ?? d.slot}: ${d.short}`}
+            onClick={() => pick(d.slot)}
+          >
+            {d.icon && (
+              <img className={`eslot-icon${d.icon.target ? " target" : ""}`} src={d.icon.url} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />
+            )}
+            {!d.icon && <span className="eslot-empty">{SLOT_NAME[d.slot] ?? d.slot}</span>}
+            {s.gearCheck.equipped.includes(d.slot) && <span className="tile-flag" title="From your gear check (Ctrl+C), not from Path of Building">Ctrl+C</span>}
+            {d.tooltip && <ItemTooltip t={d.tooltip} />}
+          </button>
+        );
+      })}
+      {PANEL_EXTRA.map(([name, ...at]) => (
+        <span key={name} className={`eslot extra${name === "Charms" ? " charms" : ""}`} style={box(at)} title={name} />
+      ))}
+    </div>
+  );
+}
+
+/** Vendor search: what this stage still misses, as a search for vendor windows; two versions. */
+function VendorBar({ v }: { v?: ViewState["vendor"] }) {
+  const [mode, setMode] = useState<"levelling" | "key">("levelling");
+  const [copied, setCopied] = useState(false);
+  const text = v?.[mode] ?? "";
+  return (
+    <section className="card vendor">
+      <div className="vendor-head">
+        <h2>Vendor search</h2>
+        <div className="seg" role="group" aria-label="Search version">
+          <button className={mode === "levelling" ? "on" : ""} aria-pressed={mode === "levelling"} onClick={() => setMode("levelling")}>
+            Levelling
+          </button>
+          <button className={mode === "key" ? "on" : ""} aria-pressed={mode === "key"} onClick={() => setMode("key")}>
+            Key upgrades
+          </button>
+        </div>
+        <button
+          className="primary"
+          disabled={!text}
+          onClick={() =>
+            void navigator.clipboard.writeText(text).then(() => {
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            })
+          }
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </div>
+      {text ? <code className="vendor-str">{text}</code> : <span className="muted">Nothing missing for this stage.</span>}
+      <span className="muted small-text">
+        {mode === "levelling" ? "Broad: any useful stat for levelling." : "Strict: only what this stage's guide asks for."} Paste it into a vendor window's search box; matching items light up.
+      </span>
+    </section>
+  );
+}
+
+/** Game order for the rows under the panel. */
+const ROW_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring 1", "Ring 2"];
+
+/** One row per slot: item and what it misses; the picked row opens the slot's details. */
+function SlotRows({ doll, cur, pick }: { doll: NonNullable<ViewState["doll"]>; cur: string; pick: (slot: string) => void }) {
+  const rows = ROW_ORDER.map((k) => doll.find((d) => d.slot === k)).filter((d): d is (typeof doll)[number] => !!d);
+  return (
+    <section className="card rows">
+      {rows.map((d) => (
+        <div key={d.slot} className={`srow-wrap${d.slot === cur ? " open" : ""}`}>
+          <button className={`srow st-${d.state}`} aria-expanded={d.slot === cur} onClick={() => pick(d.slot)}>
+            <i className={`sw ${d.state === "survival" ? "red" : d.state === "mods" ? "orange" : "green"}`} />
+            <span className="srow-slot">{SLOT_NAME[d.slot] ?? d.slot}</span>
+            <span className="srow-item">{d.item}</span>
+            <span className="srow-short">{d.short}</span>
+          </button>
+          {d.slot === cur && <SlotDetail d={d} />}
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -723,6 +825,12 @@ function SettingsTab({ s }: { s: ViewState }) {
           />
         </label>
         <h3>Inventory frames</h3>
+        <label className="check">
+          <input type="checkbox" checked={st.framesEnabled} onChange={(e) => set({ framesEnabled: e.target.checked })} /> Inventory frames
+          (experimental: frames are often misplaced when the inventory is nearly full)
+        </label>
+        {st.framesEnabled && (
+          <>
         <p className="muted">
           Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
           Frames follow the items you move with the mouse while the inventory is open (Sherpa only listens to your clicks).
@@ -746,6 +854,8 @@ function SettingsTab({ s }: { s: ViewState }) {
           ({st.inventoryKey}) or press {st.framesHotkey.replace("CommandOrControl", "Ctrl")}, take one picture of the inventory grid to see which cells
           hold items. It stays in memory and is never saved. Items not checked yet get a small grey mark.
         </label>
+          </>
+        )}
         <div className="row">
           <button onClick={() => send({ type: "overlay:reset" })}>Reset position and size</button>
           {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}

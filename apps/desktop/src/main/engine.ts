@@ -8,6 +8,7 @@ import {
   DEFAULT_THRESHOLDS,
   describeBuild,
   gearDoll,
+  vendorSearch,
   isPobCode,
   itemVerdict,
   maxrollStageBuild,
@@ -44,7 +45,7 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.8.3";
+export const APP_VERSION = "0.9.0";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -64,6 +65,7 @@ export const DEFAULT_SETTINGS: Settings = {
   framesHotkey: "CommandOrControl+Shift+F",
   inventoryKey: "I",
   readInventory: true,
+  framesEnabled: false, // experimental: placement is unreliable with a full inventory (BUILD_NOTES 82)
   pobBuildFile: "",
   onboardingDone: false,
   alwaysOnTop: false,
@@ -235,7 +237,7 @@ export class Engine {
   /** A left click while the inventory is open (screen DIP): frames follow the item the user moves. */
   onInventoryClick(at: { x: number; y: number }, ctrl: boolean) {
     const grid = this.p.settings.inventory;
-    if (!grid || !this.framesShown || this.calibrating) return;
+    if (!grid || !this.framesShown || this.calibrating || !this.p.settings.framesEnabled) return;
     const before = this.frames;
     const s = clickFrames({ frames: this.frames, held: this.held, heldFrom: this.heldFrom }, grid, at, ctrl);
     if (s.frames === before && s.held === this.held) return;
@@ -404,6 +406,7 @@ export class Engine {
     const stage = pickStage(this.p.guide, level, s.stageOverride);
     let ranking: ViewState["ranking"];
     let doll: ViewState["doll"];
+    let vendor: ViewState["vendor"];
     const stageBuild = stage ? this.stageBuild(stage, level) : undefined;
     if (this.character && stage && stageBuild) {
       const name = this.log.activeChar;
@@ -430,6 +433,7 @@ export class Engine {
       const r = rank(ctx);
       ranking = { activities: r.activities, gear: r.gear };
       doll = gearDoll(ctx, r.gaps, r.gear);
+      vendor = vendorSearch(doll);
       if (!s.offline) {
         const ch = ctx.character;
         for (const d of doll) {
@@ -457,10 +461,11 @@ export class Engine {
         : undefined,
       ranking,
       doll,
+      vendor,
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
       gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
       frames: {
-        shown: this.framesShown,
+        shown: this.framesShown && this.p.settings.framesEnabled,
         calibrating: this.calibrating,
         grid: this.p.settings.inventory,
         items: this.frames,
@@ -531,7 +536,7 @@ export class Engine {
       const size = itemSize(item.name, item.baseType, item.itemClass);
       const key = textKey(text);
       const others = this.frames.filter((f) => f.key !== key);
-      const spot = grid && at && placeItem(grid, at, size.w, size.h, { occupied: this.occupied, tints: this.tints, others });
+      const spot = grid && at && this.p.settings.framesEnabled && placeItem(grid, at, size.w, size.h, { occupied: this.occupied, tints: this.tints, others });
       if (spot && grid && at) {
         const { cw, ch, left, top } = gridGeometry(grid);
         // key: the same item copied again elsewhere was moved, so its old frame goes
@@ -665,11 +670,13 @@ export class Engine {
             : "Gear check off.";
         break;
       case "frames:calibrate":
+        if (!this.p.settings.framesEnabled) break;
         this.calibrating = 1;
         this.calA = undefined;
         this.framesShown = false;
         break;
       case "frames:toggle":
+        if (!this.p.settings.framesEnabled) break;
         if (this.calibrating && cmd.at) {
           if (this.calibrating === 1) {
             this.calA = cmd.at;
@@ -692,6 +699,7 @@ export class Engine {
         }
         break;
       case "frames:key": {
+        if (!this.p.settings.framesEnabled) break;
         const was = this.framesShown;
         if (cmd.key === "enter") this.chatOpen = !this.chatOpen;
         else if (cmd.key === "escape") {

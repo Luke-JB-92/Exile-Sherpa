@@ -157,8 +157,17 @@ describe("Client.txt tail", () => {
     expect(e.view().character?.livePassives).toBeUndefined();
   });
 
+  it("inventory frames are off by default (experimental)", () => {
+    const { e } = makeEngine();
+    e.command({ type: "frames:calibrate" });
+    e.command({ type: "frames:toggle", at: { x: 1000, y: 600 } });
+    e.command({ type: "frames:toggle", at: { x: 1600, y: 850 } });
+    e.command({ type: "frames:key", key: "inventory" });
+    expect(e.view().frames.shown).toBe(false);
+  });
   it("inventory frames: mark two corners with the hotkey, then Ctrl+C over the grid leaves a frame", () => {
     const { e } = makeEngine();
+    e.command({ type: "settings:update", settings: { framesEnabled: true } });
     e.command({ type: "frames:calibrate" });
     expect(e.view().frames.calibrating).toBe(1);
     e.command({ type: "frames:toggle", at: { x: 1000, y: 600 } });
@@ -190,6 +199,7 @@ describe("Client.txt tail", () => {
 
   it("inventory picture on open, frames follow clicks, unchecked cells get marks", () => {
     const { e } = makeEngine();
+    e.command({ type: "settings:update", settings: { framesEnabled: true } });
     e.command({ type: "frames:calibrate" });
     e.command({ type: "frames:toggle", at: { x: 1000, y: 600 } });
     e.command({ type: "frames:toggle", at: { x: 1600, y: 850 } });

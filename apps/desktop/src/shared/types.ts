@@ -16,6 +16,8 @@ export interface Settings {
   inventoryKey: string;
   /** When the inventory key or the frames key opens the frames: take one picture of the inventory grid (kept in memory only). */
   readInventory: boolean;
+  /** Inventory frames (experimental, off by default). */
+  framesEnabled: boolean;
   /** Inventory grid on screen (DIP): its outer top-left and bottom-right corners. */
   inventory?: { x0: number; y0: number; x1: number; y1: number };
   /** Path of Building's saved build file to follow as the character ("" = off). */
@@ -59,8 +61,10 @@ export interface ViewState {
   character?: { summary: string; codeLevel: number; liveLevel?: number; livePassives?: number };
   /** Ranked lists, best first (the main window shows the top 3). */
   ranking?: { activities: Recommendation[]; gear: Recommendation[] };
-  /** The 3x3 gear doll, when a character and a guide stage are loaded. */
+  /** The gear doll (equipment panel), when a character and a guide stage are loaded. */
   doll?: DollSlot[];
+  /** Vendor search strings from what the stage still misses ("" when nothing). */
+  vendor?: { key: string; levelling: string };
   pendingPob?: { summary: string };
   /** Gear check: copied items count as equipped while active. */
   gearCheck: { active: boolean; captured: string[]; equipped: string[] };
