@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, screen, shell, utilityProcess, type Display, type UtilityProcess } from "electron";
+import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, screen, shell, utilityProcess, type Display, type UtilityProcess } from "electron";
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { execFile } from "node:child_process";
@@ -6,7 +6,7 @@ import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { gridGeometry } from "@exile-sherpa/core";
+import { cellPrints, gridGeometry } from "@exile-sherpa/core";
 import demoStage1 from "../../demo/guide-stage-1.txt";
 import demoStage2 from "../../demo/guide-stage-2.txt";
 import demoStage3 from "../../demo/guide-stage-3.txt";
@@ -266,9 +266,42 @@ function framesBounds(g: { x0: number; y0: number; x1: number; y1: number }) {
   const { left, top, width, height } = gridGeometry(g);
   return { x: Math.round(left - 4), y: Math.round(top - 4), width: Math.round(width + 8), height: Math.round(height + 8) };
 }
+let clicksWatched = false;
+
+/**
+ * One picture of the inventory grid, taken after a key press that opened the inventory frames (GGG: one
+ * screen read per manual key press). Only the grid's cell colours are used; the picture is never saved.
+ */
+async function pictureInventory() {
+  const g = engine.p.settings.inventory;
+  if (!g || !engine.p.settings.readInventory) return;
+  const d = screen.getDisplayNearestPoint({ x: Math.round((g.x0 + g.x1) / 2), y: Math.round((g.y0 + g.y1) / 2) });
+  const ours = [framesWin, overlay].filter((w): w is BrowserWindow => !!w && w.isVisible());
+  try {
+    ours.forEach((w) => w.setOpacity(0)); // our own frames and panel are not the inventory
+    await new Promise((r) => setTimeout(r, 60));
+    const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
+    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+    const img = (sources.find((x) => x.display_id === String(d.id)) ?? sources[0])?.thumbnail;
+    if (!img || img.isEmpty()) return diag("inventory picture: no screen image");
+    const px = img.getSize();
+    const k = px.width / d.bounds.width; // DIP -> picture pixels
+    const prints = cellPrints(
+      { data: new Uint8Array(img.toBitmap()), width: px.width, height: px.height },
+      { x: (g.x0 - d.bounds.x) * k, y: (g.y0 - d.bounds.y) * k, w: (g.x1 - g.x0) * k, h: (g.y1 - g.y0) * k },
+    );
+    engine.onInventoryPicture(prints);
+    diag(`inventory picture: ${engine.view().frames.unchecked.length} full cells without a frame, ${engine.view().frames.items.length} frames`);
+  } catch (e) {
+    diag(`inventory picture failed: ${(e as Error).message}`);
+  } finally {
+    ours.forEach((w) => !w.isDestroyed() && w.setOpacity(1));
+  }
+}
+
 function syncFrames(s: ViewState) {
   const f = s.frames;
-  const want = f.shown && !!f.grid && f.items.length > 0;
+  const want = f.shown && !!f.grid && (f.items.length > 0 || f.unchecked.length > 0);
   if (!want || !f.grid) return framesWin?.hide();
   if (!framesWin) {
     framesWin = new BrowserWindow({
@@ -387,7 +420,8 @@ function sendInventoryKey() {
 function startKeyListener() {
   keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile Sherpa key listener" });
   sendInventoryKey();
-  keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[]; key?: string }) => {
+  clicksWatched = false;
+  keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[]; key?: string; x?: number; y?: number; ctrl?: boolean }) => {
     if (m.type === "bad-inventory-key") {
       engine.keyListenError = `Inventory key "${m.key}" is not a key Sherpa knows. Use a letter, a digit or F1-F12.`;
       engine.emit();
@@ -398,6 +432,8 @@ function startKeyListener() {
       diag(`key listener failed: ${m.message}`);
       engine.keyListenError = `Ctrl+C detection is not available (${m.message}). Use Guide → Check an item.`;
       engine.emit();
+    } else if (m.type === "click" && typeof m.x === "number" && typeof m.y === "number") {
+      engine.onInventoryClick(screen.screenToDipPoint({ x: m.x, y: m.y }), !!m.ctrl);
     } else if (m.type === "ui-key" && (m.key === "inventory" || m.key === "escape" || m.key === "enter")) {
       engine.command({ type: "frames:key", key: m.key });
     } else if (m.type === "ctrl-c") {
@@ -585,6 +621,14 @@ app.whenReady().then(() => {
       win?.webContents.send("sherpa:state", s);
       overlay?.webContents.send("sherpa:state", s);
       syncFrames(s);
+      if (s.frames.shown !== clicksWatched) {
+        clicksWatched = s.frames.shown; // clicks are only passed on while the inventory is open
+        keys?.postMessage({ type: "watch-clicks", on: clicksWatched });
+      }
+      if (engine.wantPicture) {
+        engine.wantPicture = false;
+        setTimeout(() => void pictureInventory(), 300); // after the inventory panel has opened
+      }
     },
     openUrl: (url) => void shell.openExternal(url),
     defaultLogPaths: defaultLogPaths(),
@@ -602,6 +646,12 @@ app.whenReady().then(() => {
   if (DEMO) loadDemo();
   startKeyListener();
   checkGameAdminFlag();
+  if (process.env.SHERPA_SELFTEST_PICTURE) {
+    // Self-test: one picture of a 12 x 5 grid in the middle of the primary display, result in the diagnostics log.
+    const b = screen.getPrimaryDisplay().bounds;
+    engine.p.settings.inventory = { x0: b.x + b.width / 4, y0: b.y + b.height / 3, x1: b.x + (b.width * 3) / 4, y1: b.y + b.height / 3 + (b.width / 2 / 12) * 5 };
+    setTimeout(() => void pictureInventory().then(() => diag(`picture self-test: ${JSON.stringify(engine.view().frames.unchecked.length)} full cells`)), 1500);
+  }
   if (process.env.SHERPA_SELFTEST_CLIPBOARD) {
     // Self-test: put a PoB code, then an item on the real clipboard and read each once, as after a Ctrl+C.
     setTimeout(() => void clipboard.writeText(demoStage2).then(() => readCopied()), 800);

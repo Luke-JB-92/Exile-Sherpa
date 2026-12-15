@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addFrame, gridGeometry, placeItem, validGrid } from "../src/index.js";
+import { addFrame, cellsOf, clickFrames, gridGeometry, occupancy, placeItem, reconcileFrames, validGrid } from "../src/index.js";
 
 // 12 x 5 grid, 50 px cells: outer corners (1000, 600) and (1600, 850)
 const g = { x0: 1000, y0: 600, x1: 1600, y1: 850 };
@@ -27,5 +27,49 @@ describe("inventory frames", () => {
     // the same item (same key) copied in another spot: it was moved, the old frame goes
     const moved = { ...b, col: 5, key: "k" };
     expect(addFrame([a, { ...b, key: "k" }], moved)).toEqual([a, moved]);
+  });
+
+  const full = (...spots: { col: number; row: number; w: number; h: number }[]) => {
+    const o = Array(60).fill(false);
+    spots.forEach((f) => cellsOf(f).forEach((i) => (o[i] = true)));
+    return o;
+  };
+  it("with a picture, a tall item hovered low still lands on its full cells", () => {
+    // 2x4 staff on rows 0-3, cursor in row 3: the guess alone says rows 1-4
+    const p = { x: 1040, y: 790 };
+    expect(placeItem(g, p, 2, 4)).toMatchObject({ row: 1 });
+    expect(placeItem(g, p, 2, 4, full({ col: 0, row: 0, w: 2, h: 4 }))).toMatchObject({ col: 0, row: 0 });
+  });
+  it("clicks: pick up, put down, swap, Ctrl+click out, drop outside", () => {
+    const staff = { col: 0, row: 0, w: 2, h: 4, tone: "green", label: "staff" };
+    const ring = { col: 5, row: 0, w: 1, h: 1, tone: "yellow", label: "ring" };
+    let s = clickFrames({ frames: [staff, ring] }, g, { x: 1030, y: 630 }, false); // pick up the staff
+    expect(s.held).toBe(staff);
+    expect(s.frames).toEqual([ring]);
+    s = clickFrames(s, g, { x: 1400, y: 700 }, false); // put it down around cols 7-8
+    expect(s.held).toBeUndefined();
+    expect(s.frames[1]).toMatchObject({ label: "staff", col: 7, row: 0 });
+    s = clickFrames(s, g, { x: 1275, y: 625 }, false); // pick up the ring
+    s = clickFrames(s, g, { x: 1425, y: 700 }, false); // drop it on the staff: they swap
+    expect(s.held?.label).toBe("staff");
+    expect(s.frames.map((f) => f.label)).toEqual(["ring"]);
+    s = clickFrames(s, g, { x: 500, y: 500 }, false); // put the staff outside the inventory
+    expect(s.held).toBeUndefined();
+    s = clickFrames(s, g, { x: 1425, y: 700 }, true); // Ctrl+click the ring: moved out
+    expect(s.frames).toEqual([]);
+  });
+  it("cell picture: empty cells look alike, items do not", () => {
+    const empty = Array(12).fill(40);
+    const prints = Array.from({ length: 60 }, (_, i) => (i === 0 || i === 13 ? Array(12).fill(120) : empty.map((v, k) => v + (k % 3))));
+    const r = occupancy(prints);
+    expect(r.occupied.flatMap((o, i) => (o ? [i] : []))).toEqual([0, 13]);
+    // a full inventory: no empty look in the picture, the learned one is used
+    const fullBag = Array.from({ length: 60 }, (_, i) => Array(12).fill(i < 8 ? 200 : 100 + i)); // 8 alike cells of one item
+    expect(occupancy(fullBag, r.template).occupied.every(Boolean)).toBe(true);
+  });
+  it("after a picture, frames on empty cells go and a shifted frame moves to its full spot", () => {
+    const staff = { col: 0, row: 1, w: 2, h: 4, tone: "green", label: "staff", ac: 0, ar: 3 };
+    const gone = { col: 6, row: 0, w: 1, h: 1, tone: "yellow", label: "sold" };
+    expect(reconcileFrames([staff, gone], full({ col: 0, row: 0, w: 2, h: 4 }))).toEqual([{ ...staff, row: 0 }]);
   });
 });

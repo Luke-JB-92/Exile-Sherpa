@@ -187,4 +187,27 @@ describe("Client.txt tail", () => {
     e.command({ type: "frames:clear" });
     expect(e.view().frames.items).toEqual([]);
   });
+
+  it("inventory picture on open, frames follow clicks, unchecked cells get marks", () => {
+    const { e } = makeEngine();
+    e.command({ type: "frames:calibrate" });
+    e.command({ type: "frames:toggle", at: { x: 1000, y: 600 } });
+    e.command({ type: "frames:toggle", at: { x: 1600, y: 850 } });
+    expect(e.wantPicture).toBe(true);
+    e.wantPicture = false;
+    // picture: cell 0 and 1 full (one 2x1 item would be two cells), the rest empty
+    e.onInventoryPicture(Array.from({ length: 60 }, (_, i) => Array(12).fill(i < 2 ? 150 : 30)));
+    expect(e.view().frames.unchecked).toEqual([{ col: 0, row: 0 }, { col: 1, row: 0 }]);
+    e.onClipboard(demo("ring-upgrade.txt"), { x: 1030, y: 630 });
+    expect(e.view().frames.unchecked).toEqual([{ col: 1, row: 0 }]);
+    e.onInventoryClick({ x: 1030, y: 630 }, false); // pick the ring up
+    e.onInventoryClick({ x: 1330, y: 680 }, false); // put it down at col 6, row 1
+    expect(e.view().frames.items).toEqual([expect.objectContaining({ col: 6, row: 1 })]);
+    e.onInventoryClick({ x: 1330, y: 680 }, true); // Ctrl+click: moved out
+    expect(e.view().frames.items).toEqual([]);
+    // the inventory key opens the frames and asks for a picture; closing with an item held puts it back
+    e.command({ type: "frames:key", key: "escape" });
+    e.command({ type: "frames:key", key: "inventory" });
+    expect(e.wantPicture).toBe(true);
+  });
 });

@@ -9,7 +9,9 @@ let ctrlDown = false; // tracked here too: the event's ctrlKey flag alone missed
 let keyCount = 0;
 let ctrlCombos: string[] = []; // keycodes pressed with Ctrl held (shortcuts, not typed text), for the diagnostics log
 let inventoryKey: number = UiohookKey.I; // the game's inventory key, set by the app from Settings
-(process as unknown as { parentPort: { on(ev: "message", f: (e: { data: { type: string; key?: string } }) => void): void } }).parentPort.on("message", (e) => {
+let watchClicks = false; // only while the inventory frames are shown (inventory open)
+(process as unknown as { parentPort: { on(ev: "message", f: (e: { data: { type: string; key?: string; on?: boolean } }) => void): void } }).parentPort.on("message", (e) => {
+  if (e.data.type === "watch-clicks") watchClicks = !!e.data.on;
   if (e.data.type !== "inventory-key" || !e.data.key) return;
   const code = (UiohookKey as Record<string, number>)[e.data.key];
   if (code === undefined) port.postMessage({ type: "bad-inventory-key", key: e.data.key });
@@ -31,6 +33,10 @@ uIOhook.on("keydown", (e) => {
     const ui = e.keycode === inventoryKey ? "inventory" : e.keycode === UiohookKey.Escape ? "escape" : e.keycode === UiohookKey.Enter ? "enter" : undefined;
     if (ui) port.postMessage({ type: "ui-key", key: ui });
   }
+});
+// Left clicks while the inventory is open, so frames follow the items the user moves. Position only, never logged.
+uIOhook.on("mousedown", (e) => {
+  if (watchClicks && e.button === 1) port.postMessage({ type: "click", x: e.x, y: e.y, ctrl: ctrlDown || e.ctrlKey });
 });
 uIOhook.on("keyup", (e) => {
   if (CTRL.has(e.keycode)) ctrlDown = false;

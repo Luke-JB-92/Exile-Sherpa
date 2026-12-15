@@ -23,6 +23,9 @@ export interface InvFrame {
   label: string;
   /** Fingerprint of the item's text: a new frame for the same item replaces its old one (it was moved). */
   key?: string;
+  /** The cell the cursor was on at Ctrl+C. */
+  ac?: number;
+  ar?: number;
 }
 
 /** Cell size and the grid's outer top-left corner. */
@@ -43,7 +46,7 @@ export function validGrid(g: InvGrid): boolean {
  * Where a w x h item sits when the cursor is at p: the placement inside the grid whose centre is
  * nearest the cursor (people hover near an item's middle). Undefined when p is outside the grid.
  */
-export function placeItem(g: InvGrid, p: { x: number; y: number }, w: number, h: number) {
+export function placeItem(g: InvGrid, p: { x: number; y: number }, w: number, h: number, occupied?: readonly boolean[]) {
   const { cw, ch, left, top } = gridGeometry(g);
   const fx = (p.x - left) / cw;
   const fy = (p.y - top) / ch;
@@ -51,7 +54,150 @@ export function placeItem(g: InvGrid, p: { x: number; y: number }, w: number, h:
   const clamp = (v: number, hi: number) => Math.min(Math.max(v, 0), hi);
   const col = clamp(Math.round(fx - w / 2), INV_COLS - w);
   const row = clamp(Math.round(fy - h / 2), INV_ROWS - h);
-  return { col, row, w, h };
+  if (!occupied) return { col, row, w, h };
+  // With a picture of the grid: of the spots that hold the cursor's cell, take one whose cells are all full,
+  // nearest the cursor (a 2x4 staff hovered low could start on row 0 or 1; the empty row says which).
+  const cc = Math.floor(fx);
+  const cr = Math.floor(fy);
+  let best: { col: number; row: number; d: number } | undefined;
+  for (let c = Math.max(0, cc - w + 1); c <= Math.min(cc, INV_COLS - w); c++)
+    for (let r = Math.max(0, cr - h + 1); r <= Math.min(cr, INV_ROWS - h); r++) {
+      if (!cellsOf({ col: c, row: r, w, h }).every((i) => occupied[i])) continue;
+      const d = (c + w / 2 - fx) ** 2 + (r + h / 2 - fy) ** 2;
+      if (!best || d < best.d) best = { col: c, row: r, d };
+    }
+  return best ? { col: best.col, row: best.row, w, h } : { col, row, w, h };
+}
+
+/** Cell index (row * 12 + col) of each cell a spot covers. */
+export function cellsOf(f: { col: number; row: number; w: number; h: number }): number[] {
+  const out: number[] = [];
+  for (let r = f.row; r < f.row + f.h; r++) for (let c = f.col; c < f.col + f.w; c++) out.push(r * INV_COLS + c);
+  return out;
+}
+
+/** The cell under a screen point, or undefined outside the grid. */
+export function cellAt(g: InvGrid, p: { x: number; y: number }): { col: number; row: number } | undefined {
+  const { cw, ch, left, top } = gridGeometry(g);
+  const col = Math.floor((p.x - left) / cw);
+  const row = Math.floor((p.y - top) / ch);
+  return col >= 0 && row >= 0 && col < INV_COLS && row < INV_ROWS ? { col, row } : undefined;
+}
+
+const covers = (f: InvFrame, cell: { col: number; row: number }) => cell.col >= f.col && cell.col < f.col + f.w && cell.row >= f.row && cell.row < f.row + f.h;
+
+export interface FrameState {
+  frames: InvFrame[];
+  /** A framed item on the cursor (picked up, not yet put down). */
+  held?: InvFrame;
+  /** Where the held item came from, to put it back if the inventory closes. */
+  heldFrom?: InvFrame;
+}
+
+/**
+ * Follows a left click while the inventory is open (the game's own item moves; Sherpa sends nothing).
+ * Ctrl+click moves an item out (stash, vendor); a click picks an item up or puts the held one down,
+ * swapping with the one item under it; a click outside the grid with an item held puts it elsewhere.
+ * shortcut: unframed items picked up are not followed, the next inventory picture corrects that.
+ */
+export function clickFrames(s: FrameState, g: InvGrid, p: { x: number; y: number }, ctrl: boolean): FrameState {
+  const cell = cellAt(g, p);
+  if (s.held) {
+    if (!cell) return { frames: s.frames }; // put down outside the inventory: gone
+    const spot = placeItem(g, p, s.held.w, s.held.h)!;
+    const placed = { ...s.held, ...spot };
+    const under = s.frames.filter((f) => cellsOf(f).some((i) => cellsOf(placed).includes(i)));
+    if (under.length > 1) return s; // the game refuses: still held
+    const frames = [...s.frames.filter((f) => f !== under[0]), placed];
+    return under.length ? { frames, held: under[0], heldFrom: under[0] } : { frames };
+  }
+  const hit = cell && s.frames.find((f) => covers(f, cell));
+  if (!hit) return s;
+  const frames = s.frames.filter((f) => f !== hit);
+  return ctrl ? { frames } : { frames, held: hit, heldFrom: hit };
+}
+
+/** Pixels of a picture: 4 bytes per pixel, in BGRA (Electron's toBitmap on Windows) or RGBA order. */
+export interface Picture {
+  data: Uint8Array;
+  width: number;
+  height: number;
+}
+
+const SAMPLES = 6; // a 6 x 6 grid of averaged spots per cell
+/** Colour fingerprint of each cell: SAMPLES x SAMPLES averaged spots from its inner area (skips the cell borders). */
+export function cellPrints(pic: Picture, rect: { x: number; y: number; w: number; h: number }): number[][] {
+  const cw = rect.w / INV_COLS;
+  const ch = rect.h / INV_ROWS;
+  const out: number[][] = [];
+  for (let r = 0; r < INV_ROWS; r++)
+    for (let c = 0; c < INV_COLS; c++) {
+      const f: number[] = [];
+      for (let sy = 0; sy < SAMPLES; sy++)
+        for (let sx = 0; sx < SAMPLES; sx++) {
+          const x0 = Math.floor(rect.x + (c + 0.15 + (0.7 * sx) / SAMPLES) * cw);
+          const y0 = Math.floor(rect.y + (r + 0.15 + (0.7 * sy) / SAMPLES) * ch);
+          const x1 = Math.max(x0 + 1, Math.floor(rect.x + (c + 0.15 + (0.7 * (sx + 1)) / SAMPLES) * cw));
+          const y1 = Math.max(y0 + 1, Math.floor(rect.y + (r + 0.15 + (0.7 * (sy + 1)) / SAMPLES) * ch));
+          let a = 0, b = 0, d = 0, n = 0;
+          for (let y = y0; y < y1; y++)
+            for (let x = x0; x < x1; x++) {
+              if (x < 0 || y < 0 || x >= pic.width || y >= pic.height) continue;
+              const i = (y * pic.width + x) * 4;
+              a += pic.data[i];
+              b += pic.data[i + 1];
+              d += pic.data[i + 2];
+              n++;
+            }
+          f.push(n ? a / n : 0, n ? b / n : 0, n ? d / n : 0);
+        }
+      out.push(f);
+    }
+  return out;
+}
+
+const dist = (a: number[], b: number[]) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+/** Empty cells all show the same pattern, items do not. Below this mean difference (0-255) a cell counts as empty. */
+export const EMPTY_DIFF = 10; // measured on two real screenshots: empty cells 0-6 (6 with frames drawn over), full cells 15+
+
+/**
+ * Which cells hold an item. The empty-cell look is learned from the picture itself: the biggest group of
+ * cells that look alike (at least 4). With fewer empty cells, the look learned before (template) is used.
+ */
+export function occupancy(prints: number[][], template?: number[]): { occupied: boolean[]; template?: number[] } {
+  let bestGroup: number[] = [];
+  for (let i = 0; i < prints.length; i++) {
+    const group = prints.map((_, j) => j).filter((j) => dist(prints[i], prints[j]) < EMPTY_DIFF);
+    if (group.length > bestGroup.length) bestGroup = group;
+  }
+  let t = template;
+  const look = bestGroup.length >= 4 ? prints[0].map((_, k) => bestGroup.reduce((s, j) => s + prints[j][k], 0) / bestGroup.length) : undefined;
+  // A nearly full bag can have 4 alike cells of one big item: once the empty look is known, a group that looks different is not it.
+  if (look && (!template || dist(look, template) < EMPTY_DIFF)) t = look;
+  if (!t) return { occupied: [] };
+  return { occupied: prints.map((p) => dist(p, t!) >= EMPTY_DIFF), template: t };
+}
+
+/**
+ * After a picture: frames on cells that are now empty go (the item left), a frame on partly empty cells is
+ * moved to the full spot around its cursor cell if there is one.
+ */
+export function reconcileFrames(frames: InvFrame[], occupied: readonly boolean[]): InvFrame[] {
+  const out: InvFrame[] = [];
+  for (const f of frames) {
+    const cells = cellsOf(f);
+    if (cells.every((i) => occupied[i])) out.push(f);
+    else if (cells.some((i) => occupied[i]) && f.ac !== undefined && f.ar !== undefined) {
+      for (let c = Math.max(0, f.ac - f.w + 1); c <= Math.min(f.ac, INV_COLS - f.w); c++)
+        for (let r = Math.max(0, f.ar - f.h + 1); r <= Math.min(f.ar, INV_ROWS - f.h); r++)
+          if (cellsOf({ ...f, col: c, row: r }).every((i) => occupied[i])) {
+            out.push({ ...f, col: c, row: r });
+            c = INV_COLS; // found
+            break;
+          }
+    }
+  }
+  return out;
 }
 
 /** Adds a frame; frames it overlaps are gone (that space now holds the new item), and so is the same item's old frame. */

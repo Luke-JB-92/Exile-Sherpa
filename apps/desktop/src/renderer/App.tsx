@@ -728,7 +728,7 @@ function SettingsTab({ s }: { s: ViewState }) {
         <h3>Inventory frames</h3>
         <p className="muted">
           Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
-          Copy an item while hovering its middle, so its frame lands on the right cells.
+          Frames follow the items you move with the mouse while the inventory is open (Sherpa only listens to your clicks).
           Sherpa never reads the screen: it only uses where your mouse was when you pressed a key. Frames clear when you enter a new area.
           {s.frames.calibrating
             ? ` Now: open your inventory, point at the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} corner of the grid and press ${st.framesHotkey.replace("CommandOrControl", "Ctrl")}.`
@@ -740,6 +740,11 @@ function SettingsTab({ s }: { s: ViewState }) {
           <button onClick={() => send({ type: "frames:calibrate" })}>{s.frames.grid ? "Mark inventory again" : "Mark inventory"}</button>
           {s.frames.items.length > 0 && <button onClick={() => send({ type: "frames:clear" })}>Clear frames</button>}
         </div>
+        <label className="check">
+          <input type="checkbox" checked={st.readInventory} onChange={(e) => set({ readInventory: e.target.checked })} /> When I open my inventory
+          ({st.inventoryKey}) or press {st.framesHotkey.replace("CommandOrControl", "Ctrl")}, take one picture of the inventory grid to see which cells
+          hold items. It stays in memory and is never saved. Items not checked yet get a small grey mark.
+        </label>
         <div className="row">
           <button onClick={() => send({ type: "overlay:reset" })}>Reset position and size</button>
           {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}

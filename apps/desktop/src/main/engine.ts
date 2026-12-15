@@ -30,14 +30,19 @@ import {
   type LogSummary,
   type PriceIndex,
   addFrame,
+  cellAt,
+  cellsOf,
+  clickFrames,
+  occupancy,
   placeItem,
+  reconcileFrames,
   validGrid,
   type InvFrame,
 } from "@exile-sherpa/core";
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.7.3";
+export const APP_VERSION = "0.8.0";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -56,6 +61,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gearHotkey: "CommandOrControl+Shift+G",
   framesHotkey: "CommandOrControl+Shift+F",
   inventoryKey: "I",
+  readInventory: true,
   pobBuildFile: "",
   onboardingDone: false,
   alwaysOnTop: false,
@@ -203,6 +209,47 @@ export class Engine {
   private calA?: { x: number; y: number };
   /** Enter opens and closes the game chat; while it is open, I is typing, not the inventory key. */
   private chatOpen = false;
+  /** Full cells from the last inventory picture, kept up to date by followed clicks (index row * 12 + col). */
+  private occupied?: boolean[];
+  /** The empty-cell look, learned from pictures. */
+  private emptyLook?: number[];
+  private held?: InvFrame;
+  private heldFrom?: InvFrame;
+  /** Set when a user key press opened the frames: main takes one picture of the grid, then clears it. */
+  wantPicture = false;
+
+  /** A picture of the grid, as cell fingerprints (core cellPrints): which cells are full now. */
+  onInventoryPicture(prints: number[][]) {
+    const r = occupancy(prints, this.emptyLook);
+    if (r.template) this.emptyLook = r.template;
+    if (!r.occupied.length) return;
+    this.occupied = r.occupied;
+    this.frames = reconcileFrames(this.frames, r.occupied);
+    this.emit();
+  }
+
+  /** A left click while the inventory is open (screen DIP): frames follow the item the user moves. */
+  onInventoryClick(at: { x: number; y: number }, ctrl: boolean) {
+    const grid = this.p.settings.inventory;
+    if (!grid || !this.framesShown || this.calibrating) return;
+    const before = this.frames;
+    const s = clickFrames({ frames: this.frames, held: this.held, heldFrom: this.heldFrom }, grid, at, ctrl);
+    if (s.frames === before && s.held === this.held) return;
+    this.frames = s.frames;
+    this.held = s.held;
+    this.heldFrom = s.heldFrom;
+    if (this.occupied) {
+      for (const f of before) if (!s.frames.includes(f)) for (const i of cellsOf(f)) this.occupied[i] = false;
+      for (const f of s.frames) if (!before.includes(f)) for (const i of cellsOf(f)) this.occupied[i] = true;
+    }
+    this.emit();
+  }
+
+  private uncheckedCells() {
+    if (!this.occupied) return [];
+    const covered = new Set(this.frames.flatMap((f) => cellsOf(f)));
+    return this.occupied.flatMap((o, i) => (o && !covered.has(i) ? [{ col: i % 12, row: Math.floor(i / 12) }] : []));
+  }
 
   /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */
   private setCharacter(code: string, b: Build) {
@@ -407,7 +454,13 @@ export class Engine {
       doll,
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
       gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
-      frames: { shown: this.framesShown, calibrating: this.calibrating, grid: this.p.settings.inventory, items: this.frames },
+      frames: {
+        shown: this.framesShown,
+        calibrating: this.calibrating,
+        grid: this.p.settings.inventory,
+        items: this.frames,
+        unchecked: this.uncheckedCells(),
+      },
       pob: this.pobInfo,
       verdict: this.verdicts[0],
       recentVerdicts: this.verdicts,
@@ -471,10 +524,12 @@ export class Engine {
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
       const grid = this.p.settings.inventory;
       const size = itemSize(item.name, item.baseType);
-      const spot = grid && at && placeItem(grid, at, size.w, size.h);
-      if (spot) {
+      const spot = grid && at && placeItem(grid, at, size.w, size.h, this.occupied);
+      const cur = grid && at && cellAt(grid, at);
+      if (spot && cur) {
         // key: the same item copied again elsewhere was moved, so its old frame goes
-        this.frames = addFrame(this.frames, { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}`, key: textKey(text) });
+        const f = { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}`, key: textKey(text), ac: cur.col, ar: cur.row };
+        this.frames = addFrame(this.frames, f);
         this.framesShown = true; // copied over the grid: the inventory is open
       }
     } catch (e) {
@@ -508,8 +563,10 @@ export class Engine {
       if (e.type === "level-up") this.activeClass = e.charClass;
       if (e.type === "passive" && this.onPassive(e)) changed = true;
       // A new area out in the world: the inventory is changing, old frames would lie.
-      if (live && e.type === "zone" && !e.isTown && !e.isHideout && this.frames.length) {
+      if (live && e.type === "zone" && !e.isTown && !e.isHideout && (this.frames.length || this.occupied)) {
         this.frames = [];
+        this.occupied = undefined;
+        this.held = this.heldFrom = undefined;
         changed = true;
       }
       if (!live) continue;
@@ -616,19 +673,31 @@ export class Engine {
               this.p.settings.inventory = g;
               this.frames = [];
               this.framesShown = true;
+              this.wantPicture = true;
               this.hint = "Inventory marked. Ctrl+C items in it, then press the frames key to see their colours.";
               this.persist();
             } else this.hint = "Those two points don't look like the inventory's corners. Start again from Settings.";
           }
-        } else this.framesShown = !this.framesShown;
+        } else {
+          this.framesShown = !this.framesShown;
+          if (this.framesShown) this.wantPicture = true;
+        }
         break;
-      case "frames:key":
+      case "frames:key": {
+        const was = this.framesShown;
         if (cmd.key === "enter") this.chatOpen = !this.chatOpen;
         else if (cmd.key === "escape") {
           if (this.chatOpen) this.chatOpen = false;
           else this.framesShown = false;
         } else if (!this.chatOpen && !this.calibrating) this.framesShown = !this.framesShown;
+        if (!was && this.framesShown) this.wantPicture = true; // the inventory key opened it: one picture of the grid
+        if (was && !this.framesShown && this.held) {
+          // closed with an item on the cursor: the game puts it back
+          if (this.heldFrom) this.frames = addFrame(this.frames, this.heldFrom);
+          this.held = this.heldFrom = undefined;
+        }
         break;
+      }
       case "frames:clear":
         this.frames = [];
         break;

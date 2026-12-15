@@ -15,6 +15,9 @@ function Frames() {
   const ch = (g.y1 - g.y0) / 5;
   return (
     <>
+      {s.frames.unchecked.map((c) => (
+        <div key={`u${c.col},${c.row}`} className="u" title="Not checked yet: Ctrl+C it" style={{ left: 4 + c.col * cw + cw / 2 - 5, top: 4 + c.row * ch + 6, width: 10, height: 10 }} />
+      ))}
       {s.frames.items.map((f) => (
         <div
           key={`${f.col},${f.row}`}
@@ -33,6 +36,7 @@ css.textContent = `html, body, #root { margin: 0; background: transparent; overf
 .green { border-color: #7ccf80; background: rgba(124,207,128,.10); }
 .yellow { border-color: #e2be55; background: rgba(226,190,85,.10); }
 .blue { border-color: #6fb3dc; background: rgba(111,179,220,.10); }
-.salvage { border-color: #8a8d94; border-style: dashed; }`;
+.salvage { border-color: #8a8d94; border-style: dashed; }
+.u { position: absolute; transform: rotate(45deg); background: #9a9ca3; opacity: .8; box-shadow: 0 0 0 1px rgba(0,0,0,.7); }`;
 document.head.appendChild(css);
 createRoot(document.getElementById("root")!).render(<Frames />);

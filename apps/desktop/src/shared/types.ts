@@ -14,6 +14,8 @@ export interface Settings {
   framesHotkey: string;
   /** The game's inventory key (a letter, digit or F1-F12; uiohook key name), so the frames open and close with the inventory. */
   inventoryKey: string;
+  /** When the inventory key or the frames key opens the frames: take one picture of the inventory grid (kept in memory only). */
+  readInventory: boolean;
   /** Inventory grid on screen (DIP): its outer top-left and bottom-right corners. */
   inventory?: { x0: number; y0: number; x1: number; y1: number };
   /** Path of Building's saved build file to follow as the character ("" = off). */
@@ -63,7 +65,7 @@ export interface ViewState {
   /** Gear check: copied items count as equipped while active. */
   gearCheck: { active: boolean; captured: string[]; equipped: string[] };
   /** Inventory frames: items copied over the grid, shown on a hotkey. calibrating: 1 = top-left cell next, 2 = bottom-right. */
-  frames: { shown: boolean; calibrating: 0 | 1 | 2; grid?: { x0: number; y0: number; x1: number; y1: number }; items: { col: number; row: number; w: number; h: number; tone: string; label: string; key?: string }[] };
+  frames: { shown: boolean; calibrating: 0 | 1 | 2; grid?: { x0: number; y0: number; x1: number; y1: number }; items: { col: number; row: number; w: number; h: number; tone: string; label: string; key?: string }[]; unchecked: { col: number; row: number }[] };
   /** Path of Building saved builds (file names) and the followed file's status. */
   pob: { folder?: string; builds: string[]; lastRead?: number; error?: string; warning?: string };
   verdict?: Verdict & { itemName: string; at: number };
