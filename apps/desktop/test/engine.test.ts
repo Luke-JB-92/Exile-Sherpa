@@ -56,6 +56,22 @@ describe("desktop engine", () => {
     expect(e.onClipboard(demo("ring-upgrade.txt"))).toBe("item");
     expect(e.view().verdict).toMatchObject({ verdict: "Equip", slot: "Ring 2", itemName: "Storm Spiral" });
   });
+  it("crafting tab: copied item, currency counts, and a re-copy after an orb counts as a step", () => {
+    const { e, saved } = makeEngine();
+    const hood = (mods: string, rarity = "Magic") => `Item Class: Helmets\nRarity: ${rarity}\n${rarity === "Rare" ? "Doom Cowl\nShabby Hood" : "Hale Shabby Hood of the Seal"}\n--------\nEvasion Rating: 19\n--------\nItem Level: 14\n--------\n${mods}\n`;
+    e.checkItem(hood("+17 to maximum Life\n+9% to Cold Resistance"));
+    let c = e.view().craft!;
+    expect(c.source).toBe("copied");
+    expect(c.plan.prefixes[0]).toMatchObject({ name: "Hale", tier: 10 });
+    const first = c.path[0].currency;
+    e.checkItem(`Item Class: Stackable Currency\nRarity: Currency\n${first}\n--------\nStack Size: 3/10\n--------\nItem Level: 1\n`);
+    expect(e.view().craft!.path[0].have).toBe(3);
+    e.checkItem(hood("+17 to maximum Life\n+9% to Cold Resistance\n+12% to Fire Resistance", "Rare"));
+    c = e.view().craft!;
+    expect(c.change).toMatch(/^Now rare\. Added: \+12% to Fire Resistance/);
+    expect(saved.at(-1)!.craft!.counts![first]).toBe(2);
+  });
+
   it("ignores unrelated clipboard text and respects the watch toggle", () => {
     const { e } = makeEngine();
     expect(e.onClipboard("hello")).toBe("ignored");

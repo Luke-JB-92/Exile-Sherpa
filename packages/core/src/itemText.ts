@@ -79,6 +79,8 @@ export function parseItemText(text: string, opts: ItemTextOptions = {}): Item {
   }
 
   let modKind: ModKind | null = null; // set by advanced "{ ... Modifier ... }" headers
+  let head: Pick<Mod, "affix" | "tier" | "header"> = {};
+  let heads = 0;
   let seenItemLevel = false;
   let seenMods = false;
   const isUnique = item.rarity === "Unique";
@@ -113,6 +115,9 @@ export function parseItemText(text: string, opts: ItemTextOptions = {}): Item {
         else if (h.includes("enchant")) modKind = "enchant";
         else if (h.includes("rune")) modKind = "rune";
         else modKind = "explicit";
+        const af = /\b(prefix|suffix) modifier/.exec(h);
+        const tier = /\(tier: (\d+)\)/.exec(h);
+        head = { affix: af?.[1] as Mod["affix"], tier: tier ? parseInt(tier[1], 10) : undefined, header: ++heads };
         continue;
       }
       const kv = /^([A-Za-z][A-Za-z' ]*?):\s*(.+)$/.exec(l);
@@ -165,7 +170,9 @@ export function parseItemText(text: string, opts: ItemTextOptions = {}): Item {
         unknown.push(l);
         continue;
       }
-      item.mods.push(makeMod(body, kind));
+      const mod = makeMod(body, kind);
+      if (!tag && modKind) Object.assign(mod, Object.fromEntries(Object.entries(head).filter(([, v]) => v !== undefined)));
+      item.mods.push(mod);
       seenMods = true;
     }
   });

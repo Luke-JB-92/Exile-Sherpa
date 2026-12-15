@@ -4,7 +4,8 @@ import tradeStatsJson from "../generated/trade-stats.json";
 import campaignJson from "../generated/campaign-bonuses.json";
 import gemsJson from "../generated/gems.json";
 import iconsJson from "../generated/icons.json";
-import type { TreeInfo, TradeStatMap } from "@exile-sherpa/core";
+import craftingJson from "../generated/crafting.json";
+import type { CraftBase, CraftData, TreeInfo, TradeStatMap } from "@exile-sherpa/core";
 
 export * from "./ninja.js";
 
@@ -101,6 +102,14 @@ export function weaponBase(baseType: string): BaseInfo["w"] {
 /** Base defences of an armour piece, or undefined. */
 export function defenceBase(baseType: string): BaseInfo["d"] {
   return bases[baseType]?.d ?? bases[resolveBase(baseType) ?? ""]?.d;
+}
+
+/** Mods with prefix/suffix and tiers, and the essences, for the crafting tab (PoB data). */
+export const craftData = craftingJson as unknown as CraftData;
+/** Type, subType and roll tags of a base, for the crafting planner. */
+export function craftBase(baseType: string): CraftBase {
+  const n = bases[baseType] ? baseType : resolveBase(baseType) ?? baseType;
+  return { type: bases[n]?.type, subType: bases[n]?.subType, tags: (craftingJson.baseTags as Record<string, string[]>)[n] ?? [] };
 }
 
 /** PoB base "type" ("Ring", "Body Armour", ...) for an item base, used when item text has no Item Class. */

@@ -20,6 +20,10 @@ export interface Mod {
   template: string;
   /** Numbers in order of appearance (negated when the mod said "reduced"). */
   values: number[];
+  /** From Ctrl+Alt+C headers: prefix or suffix, the game's tier (1 = best) and which header it sat under (hybrid lines share one). */
+  affix?: "prefix" | "suffix";
+  tier?: number;
+  header?: number;
 }
 
 export interface Item {

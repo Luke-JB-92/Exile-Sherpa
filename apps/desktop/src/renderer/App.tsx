@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 import logoUrl from "../../branding/logo.svg";
+import { CraftingTab } from "./crafting";
 
-type Tab = "coach" | "guide" | "settings";
+type Tab = "coach" | "craft" | "guide" | "settings";
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
 
 /** Reads Maxroll .build files picked or dropped by the user and hands them to the engine. */
@@ -47,9 +48,9 @@ export function App() {
           {whoLine(state)}
         </span>
         <nav>
-          {(["coach", "guide", "settings"] as Tab[]).map((t) => (
+          {(["coach", "craft", "guide", "settings"] as Tab[]).map((t) => (
             <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>
-              {t === "coach" ? "Coach" : t === "guide" ? "Guide" : "Settings"}
+              {t === "coach" ? "Coach" : t === "craft" ? "Crafting" : t === "guide" ? "Guide" : "Settings"}
             </button>
           ))}
         </nav>
@@ -64,6 +65,7 @@ export function App() {
           </div>
         )}
         {tab === "coach" && <Coach s={state} goGuide={() => setTab("guide")} />}
+        {tab === "craft" && <CraftingTab s={state} />}
         {tab === "guide" && <GuideTab s={state} />}
         {tab === "settings" && <SettingsTab s={state} />}
       </main>

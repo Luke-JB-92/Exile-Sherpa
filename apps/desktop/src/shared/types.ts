@@ -1,5 +1,5 @@
 // Types shared by main, preload and renderer. Type-only: no runtime imports.
-import type { DollSlot, Recommendation, Thresholds, Verdict } from "@exile-sherpa/core";
+import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan } from "@exile-sherpa/core";
 
 export interface Settings {
   league: string;
@@ -65,6 +65,8 @@ export interface ViewState {
   doll?: DollSlot[];
   /** Vendor search strings from what the stage still misses ("" when nothing). */
   vendor?: { key: string; levelling: string };
+  /** Crafting tab: the item being crafted (last copied, or an equipped one), its slots with tiers and the steps. */
+  craft?: CraftView;
   /** Pictures of equipped flasks and charms ("Flask 1", "Charm 2", ...), for the equipment panel. */
   extras?: Record<string, string>;
   pendingPob?: { summary: string };
@@ -121,7 +123,22 @@ export type SherpaCommand =
   | { type: "pob:browse" }
   | { type: "card:toggle" }
   | { type: "onboarding:dismiss" }
-  | { type: "clipboard:paste" };
+  | { type: "clipboard:paste" }
+  | { type: "craft:pick"; slot: string }
+  | { type: "craft:budget"; budget: CraftBudget };
+
+export interface CraftView {
+  source: "copied" | "equipped";
+  slot?: string;
+  item: { name?: string; baseType: string; rarity: string; itemClass?: string; itemLevel?: number; quality?: number; implicits: string[]; corrupted: boolean };
+  plan: CraftPlan;
+  /** One entry per step: currency picture and how many you have (from copied stacks; undefined = not counted). */
+  path: { currency: string; icon?: string; count: number; have?: number }[];
+  budget: CraftBudget;
+  /** When the item was last copied, and what changed against the copy before. */
+  copiedAt?: number;
+  change?: string;
+}
 
 export interface SherpaApi {
   getState(): Promise<ViewState>;

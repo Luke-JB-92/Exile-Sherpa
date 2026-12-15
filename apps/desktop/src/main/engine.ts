@@ -11,6 +11,8 @@ import {
   vendorSearch,
   craftKind,
   craftSteps,
+  craftPlan,
+  type CraftBudget,
   isPobCode,
   itemVerdict,
   maxrollStageBuild,
@@ -44,10 +46,10 @@ import {
   validGrid,
   type InvFrame,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.0";
+export const APP_VERSION = "0.10.1";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -86,6 +88,8 @@ export interface Persisted {
   characterAt?: number;
   /** Gear check: item texts confirmed as equipped since the last character refresh, per slot. */
   equipped?: Record<string, string>;
+  /** Crafting tab: the copied item (text) or an equipped slot, the budget, and currency stacks counted from Ctrl+C. */
+  craft?: { text?: string; slot?: string; budget?: CraftBudget; counts?: Record<string, number>; at?: number; change?: string };
 }
 
 /** Client.txt time ("2026/12/14 12:21:52", local) in ms. */
@@ -125,6 +129,15 @@ export function sanitizePersisted(raw: unknown): Persisted {
   if (typeof r.characterAt === "number" && Number.isFinite(r.characterAt)) p.characterAt = r.characterAt;
   if (r.equipped && typeof r.equipped === "object")
     p.equipped = Object.fromEntries(Object.entries(r.equipped).filter(([k, v]) => typeof k === "string" && typeof v === "string")) as Record<string, string>;
+  if (r.craft && typeof r.craft === "object") {
+    const c = r.craft;
+    p.craft = {
+      text: typeof c.text === "string" ? c.text : undefined,
+      slot: typeof c.slot === "string" ? c.slot : undefined,
+      budget: ["cheap", "safe", "best"].includes(c.budget) ? c.budget : undefined,
+      counts: c.counts && typeof c.counts === "object" ? Object.fromEntries(Object.entries(c.counts).filter(([, v]) => Number.isFinite(v))) as Record<string, number> : undefined,
+    };
+  }
   p.settings.overlay.scale = clampScale(p.settings.overlay.scale);
   return p;
 }
@@ -472,6 +485,7 @@ export class Engine {
       doll,
       vendor,
       extras,
+      craft: this.craftView(doll),
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
       gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
       frames: {
@@ -501,6 +515,69 @@ export class Engine {
 
   emit() {
     this.io.emit(this.view());
+  }
+
+  /** First currency of the last shown plan: used up when the item comes back changed. */
+  private craftFirst?: string;
+  private craftView(doll: ViewState["doll"]): ViewState["craft"] {
+    const c = this.p.craft;
+    const item: Item | undefined = c?.text ? parseItemText(c.text, { resolveBase: (n) => resolveBase(n) }) : c?.slot ? this.character?.items[c.slot] : undefined;
+    if (!c || !item) return undefined;
+    const wants = doll?.find((d) => d.slot === c.slot)?.wants ?? [];
+    const plan = craftPlan(item, craftBase(item.baseType), wants, craftData, c.budget ?? "safe");
+    this.craftFirst = plan.steps[0]?.currency;
+    const offline = this.p.settings.offline;
+    return {
+      source: c.text ? "copied" : "equipped",
+      slot: c.slot,
+      item: {
+        name: item.name,
+        baseType: item.baseType,
+        rarity: item.rarity,
+        itemClass: item.itemClass,
+        itemLevel: item.itemLevel,
+        quality: item.quality,
+        implicits: item.mods.filter((m) => m.kind === "implicit").map((m) => m.text),
+        corrupted: item.corrupted,
+      },
+      plan,
+      path: plan.steps.map((st) => ({ currency: st.currency, icon: offline ? undefined : itemIcon(undefined, st.currency), count: st.count, have: c.counts?.[st.currency] })),
+      budget: c.budget ?? "safe",
+      copiedAt: c.text ? c.at : undefined,
+      change: c.change,
+    };
+  }
+
+  /** A copied item becomes the crafting tab's item; the same base copied again after an orb counts as a step. */
+  private craftCopied(item: Item, text: string, slot?: string) {
+    const c = (this.p.craft ??= {});
+    if (item.rarity === "Currency") {
+      const n = parseInt((item.properties["Stack Size"] ?? "").split("/")[0].replace(/\D/g, ""), 10);
+      if (Number.isFinite(n)) (c.counts ??= {})[item.baseType] = n;
+      this.persist();
+      return;
+    }
+    if (!slot || !["Normal", "Magic", "Rare", "Unique"].includes(item.rarity)) return;
+    let change: string | undefined;
+    const prev = c.text && parseItemText(c.text, { resolveBase: (n) => resolveBase(n) });
+    if (prev && prev.baseType === item.baseType && prev.itemLevel === item.itemLevel && textKey(c.text!) !== textKey(text)) {
+      const was = new Set(prev.mods.map((m) => m.text));
+      const now = new Set(item.mods.map((m) => m.text));
+      const added = item.mods.filter((m) => !was.has(m.text) && m.kind !== "implicit").map((m) => m.text);
+      const removed = prev.mods.filter((m) => !now.has(m.text) && m.kind !== "implicit").map((m) => m.text);
+      change = [
+        prev.rarity !== item.rarity ? `Now ${item.rarity.toLowerCase()}.` : "",
+        added.length ? `Added: ${added.join(", ")}.` : "",
+        removed.length ? `Removed: ${removed.join(", ")}.` : "",
+        prev.quality !== item.quality ? `Quality ${item.quality ?? 0}%.` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const used = this.craftFirst;
+      if (used && c.counts?.[used] !== undefined) c.counts[used] = Math.max(0, c.counts[used] - 1);
+    } else if (prev && textKey(c.text!) === textKey(text)) change = c.change;
+    Object.assign(c, { text, slot, at: Date.now(), change });
+    this.persist();
   }
   private persist() {
     this.io.save(this.p);
@@ -546,6 +623,7 @@ export class Engine {
         if (steps.length) v.craft = steps;
       }
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
+      this.craftCopied(item, text, v.slot ?? slotsForItem(item, baseClass(item.baseType))[0]);
       const grid = this.p.settings.inventory;
       const size = itemSize(item.name, item.baseType, item.itemClass);
       const key = textKey(text);
@@ -734,6 +812,14 @@ export class Engine {
       case "gear:clear":
         this.equipped = {};
         this.p.equipped = undefined;
+        this.persist();
+        break;
+      case "craft:pick":
+        this.p.craft = { ...this.p.craft, text: undefined, slot: cmd.slot, at: undefined, change: undefined };
+        this.persist();
+        break;
+      case "craft:budget":
+        this.p.craft = { ...this.p.craft, budget: cmd.budget };
         this.persist();
         break;
       case "onboarding:dismiss":
