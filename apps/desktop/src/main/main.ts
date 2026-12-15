@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut,
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
 import { basename, isAbsolute, join, relative } from "node:path";
 import { execFile } from "node:child_process";
+import { GameWindow } from "./gameWindow";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
@@ -299,7 +300,7 @@ async function pictureInventory() {
       { x: (g.x0 - d.bounds.x) * k, y: (g.y0 - d.bounds.y) * k, w: (g.x1 - g.x0) * k, h: (g.y1 - g.y0) * k },
     );
     engine.onInventoryPicture(prints);
-    diag(`inventory picture: ${engine.view().frames.unchecked.length} full cells without a frame; ${framesDiag()}`);
+    diag(`inventory picture: ${engine.view().frames.unchecked.length} items not checked; ${framesDiag()}`);
   } catch (e) {
     diag(`inventory picture failed: ${(e as Error).message}`);
   } finally {
@@ -307,9 +308,16 @@ async function pictureInventory() {
   }
 }
 
+/** Which window is in front: frames and keys only count while PoE2 is (unknown: assume it is, as before). */
+const gameWin = new GameWindow((info, before) => {
+  if (before) diag(`game window ${info.gameInFront ? "in front again" : "no longer in front"}`);
+  syncFrames(engine.view());
+});
+const gameInFront = () => gameWin.last?.gameInFront ?? true;
+
 function syncFrames(s: ViewState) {
   const f = s.frames;
-  const want = f.shown && !!f.grid && (f.items.length > 0 || f.unchecked.length > 0);
+  const want = f.shown && !!f.grid && gameInFront() && (f.items.length > 0 || f.unchecked.length > 0);
   if (!want || !f.grid) return framesWin?.hide();
   if (!framesWin) {
     framesWin = new BrowserWindow({
@@ -442,13 +450,24 @@ function startKeyListener() {
       engine.keyListenError = `Ctrl+C detection is not available (${m.message}). Use Guide → Check an item.`;
       engine.emit();
     } else if (m.type === "click" && typeof m.x === "number" && typeof m.y === "number") {
-      engine.onInventoryClick(screen.screenToDipPoint({ x: m.x, y: m.y }), !!m.ctrl);
+      if (gameInFront()) engine.onInventoryClick(screen.screenToDipPoint({ x: m.x, y: m.y }), !!m.ctrl);
     } else if (m.type === "ui-key" && (m.key === "inventory" || m.key === "escape" || m.key === "enter")) {
-      engine.command({ type: "frames:key", key: m.key });
+      if (gameInFront()) engine.command({ type: "frames:key", key: m.key }); // typing C elsewhere is not the inventory
     } else if (m.type === "ctrl-c") {
-      diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"})`);
-      const at = screen.getCursorScreenPoint(); // where the item is, for the inventory frames
-      if (engine.p.settings.clipboardWatch) setTimeout(() => void readCopied(at), 250);
+      const inGame = gameInFront();
+      const seq = gameWin.last?.clipSeq;
+      diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"}, game ${inGame ? "in front" : "not in front"})`);
+      const at = inGame ? screen.getCursorScreenPoint() : undefined; // where the item is, for the inventory frames
+      setTimeout(async () => {
+        const now = await gameWin.ask();
+        if (seq !== undefined && now && now.clipSeq === seq) {
+          // Nothing copied (no item under the cursor): the game took it as its C key and toggled the inventory.
+          diag("Ctrl+C copied nothing");
+          if (inGame && engine.p.settings.inventoryKey === "C") engine.command({ type: "frames:key", key: "inventory" });
+          return;
+        }
+        if (engine.p.settings.clipboardWatch) void readCopied(at);
+      }, 250);
     }
   });
   keys.on("exit", (code) => {
@@ -654,6 +673,8 @@ app.whenReady().then(() => {
   startLogTail();
   if (DEMO) loadDemo();
   startKeyListener();
+  gameWin.start();
+  setInterval(() => void gameWin.ask(), 250);
   checkGameAdminFlag();
   if (process.env.SHERPA_SELFTEST_PICTURE) {
     // Self-test: one picture of a 12 x 5 grid in the middle of the primary display, result in the diagnostics log.
@@ -677,6 +698,7 @@ app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   quitting = true;
   keys?.kill();
+  gameWin.stop();
   tail?.stop();
   if (saveTimer) {
     clearTimeout(saveTimer);

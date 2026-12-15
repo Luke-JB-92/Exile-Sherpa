@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addFrame, cellsOf, clickFrames, gridGeometry, occupancy, placeItem, solveFrames, validGrid } from "../src/index.js";
+import { addFrame, cellsOf, clickFrames, gridGeometry, occupancy, placeItem, solveFrames, itemMarks, validGrid } from "../src/index.js";
 
 // 12 x 5 grid, 50 px cells: outer corners (1000, 600) and (1600, 850)
 const g = { x0: 1000, y0: 600, x1: 1600, y1: 850 };
@@ -85,5 +85,11 @@ describe("inventory frames", () => {
     const a = { col: 10, row: 2, w: 2, h: 2, tone: "salvage", label: "upper", ac: 10.5, ar: 2.4 };
     const b = { col: 10, row: 2, w: 2, h: 2, tone: "salvage", label: "lower", ac: 10.5, ar: 3.2 };
     expect(solveFrames([a, b], { occupied }).map((f) => [f.label, f.row])).toEqual([["upper", 1], ["lower", 3]]);
+  });
+  it("one mark per unchecked item: cells grouped by neighbours with the same background", () => {
+    const cells = [...cellsOf({ col: 0, row: 0, w: 2, h: 4 }), ...cellsOf({ col: 2, row: 0, w: 2, h: 4 }), 59];
+    const tints = Array.from({ length: 60 }, (_, i) => (i % 12 < 2 ? [4, 31, 4] : [45, 3, 4]));
+    expect(itemMarks(cells, tints)).toHaveLength(3); // green staff, red staff, the 1x1 in the corner
+    expect(itemMarks(cells)).toHaveLength(2); // without colours the two staves are one group
   });
 });

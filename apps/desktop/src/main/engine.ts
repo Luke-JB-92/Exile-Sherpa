@@ -36,6 +36,7 @@ import {
   occupancy,
   placeItem,
   solveFrames,
+  itemMarks,
   cellTints,
   validGrid,
   type InvFrame,
@@ -43,7 +44,7 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.8.2";
+export const APP_VERSION = "0.8.3";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -251,7 +252,8 @@ export class Engine {
   private uncheckedCells() {
     if (!this.occupied) return [];
     const covered = new Set(this.frames.flatMap((f) => cellsOf(f)));
-    return this.occupied.flatMap((o, i) => (o && !covered.has(i) ? [{ col: i % 12, row: Math.floor(i / 12) }] : []));
+    const free = this.occupied.flatMap((o, i) => (o && !covered.has(i) ? [i] : []));
+    return itemMarks(free, this.tints).map((i) => ({ col: i % 12, row: Math.floor(i / 12) }));
   }
 
   /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */

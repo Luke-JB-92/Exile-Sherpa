@@ -197,7 +197,7 @@ describe("Client.txt tail", () => {
     e.wantPicture = false;
     // picture: cell 0 and 1 full (one 2x1 item would be two cells), the rest empty
     e.onInventoryPicture(Array.from({ length: 60 }, (_, i) => Array(12).fill(i < 2 ? 150 : 30)));
-    expect(e.view().frames.unchecked).toEqual([{ col: 0, row: 0 }, { col: 1, row: 0 }]);
+    expect(e.view().frames.unchecked).toEqual([{ col: 0, row: 0 }]); // two touching full cells, alike: one mark
     e.onClipboard(demo("ring-upgrade.txt"), { x: 1030, y: 630 });
     expect(e.view().frames.unchecked).toEqual([{ col: 1, row: 0 }]);
     e.onInventoryClick({ x: 1030, y: 630 }, false); // pick the ring up

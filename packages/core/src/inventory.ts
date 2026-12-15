@@ -245,3 +245,33 @@ export function addFrame(frames: InvFrame[], f: InvFrame): InvFrame[] {
   const hit = (a: InvFrame) => a.col < f.col + f.w && f.col < a.col + a.w && a.row < f.row + f.h && f.row < a.row + a.h;
   return [...frames.filter((a) => !hit(a) && !(f.key && a.key === f.key)), f];
 }
+
+/**
+ * One mark per unchecked item: full cells without a frame are grouped with their neighbours of the same
+ * background colour (one item); each group gets one mark, on its cell nearest the group's middle.
+ * Two touching items with the same background stay one group (shortcut: one mark for both, fine as a hint).
+ */
+export function itemMarks(cells: readonly number[], tints?: readonly number[][]): number[] {
+  const left = new Set(cells);
+  const marks: number[] = [];
+  for (const start of cells) {
+    if (!left.has(start)) continue;
+    left.delete(start);
+    const group = [start];
+    for (let k = 0; k < group.length; k++) {
+      const i = group[k];
+      const c = i % INV_COLS;
+      for (const n of [c > 0 ? i - 1 : -1, c < INV_COLS - 1 ? i + 1 : -1, i - INV_COLS, i + INV_COLS]) {
+        if (!left.has(n)) continue;
+        if (tints?.[i] && tints[n] && tintDiff(tints[i], tints[n]) >= TINT_DIFF) continue;
+        left.delete(n);
+        group.push(n);
+      }
+    }
+    const mc = group.reduce((a, i) => a + (i % INV_COLS), 0) / group.length;
+    const mr = group.reduce((a, i) => a + Math.floor(i / INV_COLS), 0) / group.length;
+    const d = (i: number) => (i % INV_COLS - mc) ** 2 + (Math.floor(i / INV_COLS) - mr) ** 2;
+    marks.push(group.reduce((b, i) => (d(i) < d(b) ? i : b)));
+  }
+  return marks.sort((a, b) => a - b);
+}
