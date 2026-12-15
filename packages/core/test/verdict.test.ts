@@ -62,6 +62,15 @@ describe("item verdicts", () => {
       expect(v.slot).toBe("Weapon 1");
       expect(v.reasons[0]).toBe("+ 13% more weapon DPS (10.2 vs 9.0)");
     });
+    it("a weapon the main skill can't use is never an upgrade, whatever its DPS", () => {
+      // Lukas's case: Eagle Core (a crossbow) got EQUIP for +363% DPS on a Lightning Arrow (bow-only) build.
+      const skillWeapons = (s: string) => (s === "Lightning Arrow" ? ["Bow"] : undefined);
+      const la = { ...withBow(0), character: { ...withBow(0).character, mainSkill: "Lightning Arrow" }, skillWeapons };
+      const v = itemVerdict(bow(9), { ...la, baseClass: "Crossbow" });
+      expect(v.verdict).not.toBe("Equip");
+      expect(v.reasons[0]).toBe("Lightning Arrow needs a bow: it can't use this crossbow");
+      expect(itemVerdict(bow(9), { ...la, baseClass: "Bow" }).verdict).toBe("Equip");
+    });
     it("not an upgrade: less damage, and says so", () => {
       const v = itemVerdict(bow(0), withBow(9));
       expect(v.verdict).not.toBe("Equip");

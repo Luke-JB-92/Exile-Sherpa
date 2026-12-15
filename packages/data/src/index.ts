@@ -3,6 +3,7 @@ import basesJson from "../generated/bases.json";
 import tradeStatsJson from "../generated/trade-stats.json";
 import campaignJson from "../generated/campaign-bonuses.json";
 import gemsJson from "../generated/gems.json";
+import skillWeaponsJson from "../generated/skill-weapons.json";
 import iconsJson from "../generated/icons.json";
 import craftingJson from "../generated/crafting.json";
 import type { CraftBase, CraftData, TreeInfo, TradeStatMap } from "@exile-sherpa/core";
@@ -135,6 +136,11 @@ export function expectedCampaignBonuses(highestAct: number): { expected: number;
 }
 
 const gems: Record<string, string> = (gemsJson as { gems: Record<string, string> }).gems;
+const skillWeaponTypes: Record<string, string[]> = (skillWeaponsJson as { skills: Record<string, string[]> }).skills;
+/** Weapon types an attack skill needs ("Lightning Arrow" -> ["Bow"]), from PoB; undefined for spells and unknown skills. */
+export function skillWeapons(skill: string): readonly string[] | undefined {
+  return skillWeaponTypes[skill];
+}
 
 /** Gem name for a metadata id ("Metadata/Items/Gem/SupportGemRageThree" -> "Rage III"). */
 export function gemName(id: string): string | undefined {

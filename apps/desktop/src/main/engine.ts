@@ -46,10 +46,10 @@ import {
   validGrid,
   type InvFrame,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.2";
+export const APP_VERSION = "0.10.3";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -630,6 +630,7 @@ export class Engine {
         baseClass: baseClass(item.baseType),
         weaponBase,
         defenceBase,
+        skillWeapons,
       });
       if (v.verdict === "Equip" || v.verdict === "Craft base") {
         const steps = this.planLines(item, this.lastDoll?.find((d) => d.slot === v.slot)?.wants ?? []);

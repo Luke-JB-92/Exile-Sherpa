@@ -1,0 +1,871 @@
+{
+"skills": {
+"Ancestral Cry": [
+"Claw",
+"Dagger",
+"Flail",
+"None",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Ancestral Warrior Totem": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Anchor Drop": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Arctic Cyclone": [
+"Two Hand Sword"
+],
+"Arctic Howl": [
+"Talisman"
+],
+"Armour Breaker": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Armour Piercing Rounds": [
+"Crossbow"
+],
+"Artillery": [
+"Crossbow"
+],
+"Artillery Ballista": [
+"Crossbow"
+],
+"Ballista Bolt": [
+"Crossbow"
+],
+"Barrage": [
+"Bow",
+"Spear"
+],
+"Blade Conduit": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Blade Plunge": [
+"Two Hand Sword"
+],
+"Blade Vortex": [
+"Dagger"
+],
+"Blade of Night": [
+"Dagger"
+],
+"Blazing Vortex": [
+"Bow"
+],
+"Blood Hunt": [
+"Spear"
+],
+"Bloodied Blade": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Boneshatter": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Bonespear Field": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"None",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Buried Blade": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Charged Shockwave": [
+"Staff"
+],
+"Charged Slash": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Charged Staff": [
+"Staff"
+],
+"Cluster Grenade": [
+"Crossbow"
+],
+"Cobra Lash": [
+"Dagger"
+],
+"Compose Requiem": [
+"Crossbow"
+],
+"Crackling Palm": [
+"None"
+],
+"Cross Slash": [
+"Talisman"
+],
+"Cull the Weak": [
+"Spear"
+],
+"Cyclone": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Detonating Arrow": [
+"Bow"
+],
+"Devour": [
+"Talisman"
+],
+"Disengage": [
+"Spear"
+],
+"Duplicity": [
+"Dagger"
+],
+"Earthquake": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Earthrend": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Earthshatter": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Echoing Strikes": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Eclipse": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"None",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Electrocuting Arrow": [
+"Bow"
+],
+"Elemental Sundering": [
+"Spear"
+],
+"Emergency Reload": [
+"Crossbow"
+],
+"Engage": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Escape Shot": [
+"Bow"
+],
+"Ethereal Knives": [
+"Dagger"
+],
+"Eviscerate": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Explosive Grenade": [
+"Crossbow"
+],
+"Explosive Shot": [
+"Crossbow"
+],
+"Explosive Spear": [
+"Spear"
+],
+"Falling Thunder": [
+"Staff"
+],
+"Fangs of Agnar": [
+"Two Hand Sword"
+],
+"Fangs of Frost": [
+"Spear"
+],
+"Feral Invocation": [
+"Talisman"
+],
+"Ferocious Roar": [
+"Talisman"
+],
+"Flame Breath": [
+"Talisman"
+],
+"Flash Grenade": [
+"Crossbow"
+],
+"Flicker Strike": [
+"Staff"
+],
+"Floating Sword Projectile": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Forge Hammer": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Fragmentation Rounds": [
+"Crossbow"
+],
+"Freezing Explosion": [
+"Staff"
+],
+"Freezing Salvo": [
+"Bow"
+],
+"Frozen Locus": [
+"Staff"
+],
+"Furious Slam": [
+"Talisman"
+],
+"Fury of the Mountain": [
+"Talisman"
+],
+"Gale Force": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Galvanic Rounds": [
+"Crossbow"
+],
+"Gas Arrow": [
+"Bow"
+],
+"Gas Grenade": [
+"Crossbow"
+],
+"Gathering Storm": [
+"Staff"
+],
+"Glacial Bolt": [
+"Crossbow"
+],
+"Glacial Cascade": [
+"Staff"
+],
+"Glacial Lance": [
+"Spear"
+],
+"Gladiator's Prowess": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Grasp of Darkness": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"None",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Guillotine": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Haemorrhage": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Hailstorm Rounds": [
+"Crossbow"
+],
+"Hammer of the Gods": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Hand of Chayula": [
+"Staff"
+],
+"Herald of Ash": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Herald of Blood": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Herald of Ice": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Herald of Plague": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Herald of Thunder": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"High Velocity Rounds": [
+"Crossbow"
+],
+"Ice Shards": [
+"Crossbow"
+],
+"Ice Shot": [
+"Bow"
+],
+"Ice Strike": [
+"Staff"
+],
+"Ice-Tipped Arrows": [
+"Bow",
+"Spear"
+],
+"Incendiary Shot": [
+"Crossbow"
+],
+"Jagged Edge": [
+"Claw",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Killing Palm": [
+"Staff"
+],
+"Leap Slam": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Lightning Arrow": [
+"Bow"
+],
+"Lightning Rod": [
+"Bow"
+],
+"Lightning Spear": [
+"Spear"
+],
+"Load Armour Piercing Rounds": [
+"Crossbow"
+],
+"Load Explosive Shot": [
+"Crossbow"
+],
+"Load Fragmentation Rounds": [
+"Crossbow"
+],
+"Load Galvanic Rounds": [
+"Crossbow"
+],
+"Load Glacial Bolt": [
+"Crossbow"
+],
+"Load Hailstorm Rounds": [
+"Crossbow"
+],
+"Load High Velocity Rounds": [
+"Crossbow"
+],
+"Load Ice Shards": [
+"Crossbow"
+],
+"Load Incendiary Shot": [
+"Crossbow"
+],
+"Load Permafrost Bolts": [
+"Crossbow"
+],
+"Load Plasma Blast": [
+"Crossbow"
+],
+"Load Rapid Shot": [
+"Crossbow"
+],
+"Load Shockburst Shards": [
+"Crossbow"
+],
+"Load Siege Cascade": [
+"Crossbow"
+],
+"Load Stormblast Bolts": [
+"Crossbow"
+],
+"Lunar Assault": [
+"Talisman"
+],
+"Lunar Blessing": [
+"Talisman"
+],
+"Magnetic Salvo": [
+"Bow"
+],
+"Mantra of Destruction": [
+"Staff"
+],
+"Meteors": [
+"Talisman"
+],
+"Molten Blast": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Molten Crash": [
+"Talisman"
+],
+"Molten Forge": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Moonbeam": [
+"Talisman"
+],
+"Mortar Cannon": [
+"Crossbow"
+],
+"Nightmare": [
+"Dagger"
+],
+"Oil Barrage": [
+"Talisman"
+],
+"Oil Grenade": [
+"Crossbow"
+],
+"Perfect Strike": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Perforate": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Permafrost Bolts": [
+"Crossbow"
+],
+"Pestilent Volley": [
+"Dagger"
+],
+"Phantasmal Arrow": [
+"Bow"
+],
+"Plasma Blast": [
+"Crossbow"
+],
+"Poisonburst Arrow": [
+"Bow"
+],
+"Pounce": [
+"Talisman"
+],
+"Primal Strikes": [
+"Spear"
+],
+"Projected Mirage": [
+"Bow",
+"Crossbow",
+"Spear"
+],
+"Projectile": [
+"Staff"
+],
+"Rain of Arrows": [
+"Bow"
+],
+"Rain of Steel": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Rake": [
+"Spear"
+],
+"Rampage": [
+"Talisman"
+],
+"Rapid Assault": [
+"Spear"
+],
+"Rapid Shot": [
+"Crossbow"
+],
+"Ready Stance": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Rending Dash": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Requiem": [
+"Crossbow"
+],
+"Rolling Magma": [
+"Talisman"
+],
+"Rolling Slam": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Sand Scour": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Sandblast": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Savage Fury": [
+"Talisman"
+],
+"Seething Metal": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Shade Dash": [
+"Dagger"
+],
+"Shadow Assault": [
+"Dagger"
+],
+"Shadow Extraction": [
+"Dagger"
+],
+"Shard Scavenger": [
+"Crossbow"
+],
+"Shattering Palm": [
+"Staff"
+],
+"Shattering Spite": [
+"Spear"
+],
+"Shock and Awe": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Shockburst Shards": [
+"Crossbow"
+],
+"Shockchain Arrow": [
+"Bow"
+],
+"Shockwave Slam": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Shockwave Totem": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Shroud": [
+"Dagger"
+],
+"Siege Ballista": [
+"Crossbow"
+],
+"Siege Cascade": [
+"Crossbow"
+],
+"Siphoning Strike": [
+"Staff"
+],
+"Skewer": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Slicing Winds": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Snipe": [
+"Bow"
+],
+"Spear of Solaris": [
+"Spear"
+],
+"Spearfield": [
+"Spear"
+],
+"Spiral Volley": [
+"Bow"
+],
+"Staggering Palm": [
+"Staff"
+],
+"Stampede": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Storm Lance": [
+"Spear"
+],
+"Storm Wave": [
+"Staff"
+],
+"Stormblast Bolts": [
+"Crossbow"
+],
+"Stormcaller Arrow": [
+"Bow"
+],
+"Sulphite Grenade": [
+"Crossbow"
+],
+"Sunder": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Supercharged Slam": [
+"Two Hand Mace"
+],
+"Tempest Bell": [
+"Staff"
+],
+"Tempest Flurry": [
+"Staff"
+],
+"Thunderous Leap": [
+"Spear"
+],
+"Tornado Shot": [
+"Bow"
+],
+"Toxic Domain": [
+"Bow",
+"Crossbow",
+"Spear"
+],
+"Toxic Growth": [
+"Bow"
+],
+"Toxic Pustule": [
+"Bow",
+"Crossbow",
+"Spear"
+],
+"Twister": [
+"Spear"
+],
+"Vaulting Impact": [
+"Staff"
+],
+"Vine Arrow": [
+"Bow"
+],
+"Viper Strike": [
+"Dagger"
+],
+"Viper's Bite": [
+"Dagger"
+],
+"Volcanic Fissure": [
+"One Hand Mace",
+"Two Hand Mace"
+],
+"Voltaic Grenade": [
+"Crossbow"
+],
+"Walking Calamity": [
+"Talisman"
+],
+"Wave of Frost": [
+"Staff"
+],
+"Whirling Assault": [
+"Staff"
+],
+"Whirling Blades": [
+"Dagger"
+],
+"Whirling Slash": [
+"Spear"
+],
+"Whirlwind Lance": [
+"Spear"
+],
+"Wind Blast": [
+"Staff"
+],
+"Wind Dancer": [
+"Bow",
+"Claw",
+"Crossbow",
+"Dagger",
+"Flail",
+"One Hand Axe",
+"One Hand Mace",
+"One Hand Sword",
+"Spear",
+"Staff",
+"Talisman",
+"Two Hand Axe",
+"Two Hand Mace",
+"Two Hand Sword"
+],
+"Wind Serpent's Fury": [
+"Spear"
+],
+"Wind Wave": [
+"One Hand Sword",
+"Two Hand Sword"
+],
+"Wing Blast": [
+"Talisman"
+],
+"Worldcutter": [
+"Two Hand Sword"
+]
+},
+"source": "Path of Building Community (PoE2), MIT licence"
+}

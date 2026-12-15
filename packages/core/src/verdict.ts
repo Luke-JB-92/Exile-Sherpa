@@ -31,6 +31,22 @@ export interface VerdictContext {
   weaponBase?: (baseType: string) => readonly number[] | undefined;
   /** Base defences of an armour piece: [armour, evasion, energy shield]. */
   defenceBase?: (baseType: string) => readonly number[] | undefined;
+  /** Weapon types an attack skill needs (PoB names like "Bow"), undefined for spells. */
+  skillWeapons?: (skill: string) => readonly string[] | undefined;
+}
+
+const WEAPON_TYPES = new Set(["Bow", "Claw", "Crossbow", "Dagger", "Flail", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Spear", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Wand", "Sceptre"]);
+
+/**
+ * Why the guide's main skill can't use this weapon, or undefined when it can (or nothing is known).
+ * shortcut: checks the main skill only and treats caster staves and quarterstaves as one "Staff" type; check every attack skill if builds swap weapons.
+ */
+export function wrongWeapon(item: Item, ctx: VerdictContext): string | undefined {
+  const skill = ctx.stageBuild?.mainSkill ?? ctx.character?.mainSkill;
+  const type = ctx.baseClass;
+  const needs = skill ? ctx.skillWeapons?.(skill) : undefined;
+  if (!skill || !type || !needs?.length || needs.includes("None") || !WEAPON_TYPES.has(type) || needs.includes(type)) return undefined;
+  return `${skill} needs a ${needs.map((n) => n.toLowerCase()).join(" or ")}: it can't use this ${type.toLowerCase()}`;
 }
 
 const lc = (m: { template: string }) => m.template.toLowerCase();
@@ -295,7 +311,8 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     return { verdict: "Salvage", headline: "IDENTIFY, THEN DECIDE", reasons: ["Unidentified: mods unknown. Identify it and copy it again for a real verdict.", "If you don't want to identify it: salvage"] };
   }
 
-  if (best && ch && best.gain > Math.max(2, best.oldV * 0.05)) {
+  const wrong = wrongWeapon(item, ctx);
+  if (best && ch && !wrong && best.gain > Math.max(2, best.oldV * 0.05)) {
     const old = ch.items[best.slot];
     const target = gd?.items[best.slot];
     const reasons = diffReasons(item, old, ch, target, t.resCap, ctx, ctx.baseClass);
@@ -305,8 +322,10 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     return { verdict: "Equip", slot: best.slot, headline: `UPGRADE: ${best.slot}`, reasons: reasons.length ? reasons : ["+ better for your build overall"], priceEx: totalPrice };
   }
 
-  const reasons: string[] = [];
-  if (best && ch) {
+  const reasons: string[] = wrong ? [wrong] : [];
+  if (wrong) {
+    // A weapon your skill can't use is never an upgrade, whatever its DPS.
+  } else if (best && ch) {
     const old = ch.items[best.slot];
     const diff = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx, ctx.baseClass).filter((l) => l.startsWith("-")).slice(0, 2);
     reasons.push(`Not an upgrade over your ${best.slot}${old ? ` (${old.name ?? old.baseType})` : ""}`);
