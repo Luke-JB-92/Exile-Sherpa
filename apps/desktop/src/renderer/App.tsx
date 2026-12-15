@@ -680,12 +680,9 @@ function SettingsTab({ s }: { s: ViewState }) {
         <label className="field">
           Inventory frames show/hide shortcut (works in game)
           <input defaultValue={st.framesHotkey} onBlur={(e) => set({ framesHotkey: e.target.value.trim() })} />
-        </label>
-        <label className="field">
-          Your inventory key in game (a letter, digit or F1-F12; the frames open and close with it)
-          <input defaultValue={st.inventoryKey} maxLength={3} onBlur={(e) => set({ inventoryKey: e.target.value })} />
           {s.hotkeyError && <span className="warn">{s.hotkeyError}</span>}
         </label>
+
         <label className="check">
           <input type="checkbox" checked={st.alwaysOnTop} onChange={(e) => set({ alwaysOnTop: e.target.checked })} /> Always on top
         </label>
@@ -729,13 +726,17 @@ function SettingsTab({ s }: { s: ViewState }) {
         <p className="muted">
           Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
           Frames follow the items you move with the mouse while the inventory is open (Sherpa only listens to your clicks).
-          Sherpa never reads the screen: it only uses where your mouse was when you pressed a key. Frames clear when you enter a new area.
+          Frames clear when you enter a new area.
           {s.frames.calibrating
             ? ` Now: open your inventory, point at the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} corner of the grid and press ${st.framesHotkey.replace("CommandOrControl", "Ctrl")}.`
             : s.frames.grid
               ? ` Inventory marked; ${s.frames.items.length} framed.`
               : " First mark your inventory once."}
         </p>
+        <label className="field">
+          Your inventory key in game (a letter, digit or F1-F12; the frames open and close with it)
+          <input defaultValue={st.inventoryKey} maxLength={3} onBlur={(e) => set({ inventoryKey: e.target.value })} />
+        </label>
         <div className="row">
           <button onClick={() => send({ type: "frames:calibrate" })}>{s.frames.grid ? "Mark inventory again" : "Mark inventory"}</button>
           {s.frames.items.length > 0 && <button onClick={() => send({ type: "frames:clear" })}>Clear frames</button>}
