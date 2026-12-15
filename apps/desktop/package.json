@@ -75,7 +75,8 @@
           ]
         }
       ],
-      "signAndEditExecutable": false
+      "signAndEditExecutable": true,
+      "icon": "build-resources/icon.ico"
     }
   }
 }

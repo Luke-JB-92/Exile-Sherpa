@@ -37,7 +37,7 @@ There is **no GitHub repo yet**. The plan is to create one after the PC test pas
 
 - **Tooling:** pnpm 10.28 workspaces, Node 22, TypeScript 5.9 (strict), Vitest 5.1.
 - **App:** Electron 45.7, React 19, Vite 8 for the renderer, esbuild for main and preload.
-- **Packaging:** electron-builder 26 (target `zip`, x64, `signAndEditExecutable: false`).
+- **Packaging:** electron-builder 26 (target `zip`, x64, `signAndEditExecutable: true` since v0.10.2 for the exe icon; no certificate, so unsigned).
 - **Libraries:** fflate (zlib for PoB codes) and fast-xml-parser.
 
 ```

@@ -11,7 +11,7 @@ Exile Sherpa: a read-only desktop coach for Path of Exile 2. It compares the use
 - Don't copy code under GPL/AGPL or with an unclear licence. LGPL libraries shipped unmodified as separate, replaceable files are OK (Lukas, 14 Dec 2026; libuiohook via uiohook-napi). MIT data is fine when credited in `THIRD_PARTY_NOTICES.md` and in `ATTRIBUTION` (`packages/data/src/index.ts`).
 - Never present the app as official: keep "Not affiliated with or endorsed by Grinding Gear Games" in the main window footer and in Settings > About. The overlay card has no "fan-made" tag.
 - Licence: AGPL-3.0-or-later.
-- `signAndEditExecutable` stays `false` unless Lukas says otherwise.
+- `signAndEditExecutable` is `true` (Lukas, 15 Dec 2026: gives the .exe the logo). No code-signing certificate.
 - On unattended runs: don't stop to ask; pick the most reasonable option, write it down in `BUILD_NOTES.md` (Assumptions) and keep going.
 
 ## Commands
