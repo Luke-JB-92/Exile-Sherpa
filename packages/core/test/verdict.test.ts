@@ -26,10 +26,12 @@ describe("item verdicts", () => {
     expect(v.verdict).toBe("Equip");
     expect(v.reasons[0]).toContain("guide target unique");
   });
-  it("Sell: stackable currency with price", () => {
+  it("Keep: stackable currency is never SELL, its value is shown", () => {
+    // Lukas saw "SELL · Orb of Alchemy": currency is crafting material, surplus goes to the Currency Exchange.
     const v = itemVerdict(parseItemText(fixture("items/currency.txt")), ctx);
-    expect(v.verdict).toBe("Sell");
+    expect(v.verdict).toBe("Keep");
     expect(v.priceEx).toBe(7);
+    expect(v.headline).toMatch(/^KEEP: ~/);
   });
   it("Craft base: unidentified guide base with high item level", () => {
     const v = itemVerdict(parseItemText(fixture("items/unid-body.txt")), ctx);

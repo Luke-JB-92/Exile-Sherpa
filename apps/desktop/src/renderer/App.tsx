@@ -139,7 +139,7 @@ const TIER_TAG: Record<number, [string, string]> = {
   4: ["GEAR", "green"],
   5: ["NEXT STAGE", "gold"],
 };
-const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"] };
+const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"], Keep: ["KEEP", "blue"] };
 type V = ViewState["recentVerdicts"][number];
 
 function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goCraft: () => void }) {

@@ -50,7 +50,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.7";
+export const APP_VERSION = "0.10.8";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -58,7 +58,7 @@ function textKey(text: string): string {
   for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
   return `${t.length}:${h >>> 0}`;
 }
-const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage" };
+const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage", Keep: "blue" };
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {

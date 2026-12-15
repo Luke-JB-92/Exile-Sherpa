@@ -4,7 +4,7 @@ import { STAT_LABEL, itemContributions, modContributions, sameStat, type StatKey
 import { modWeight, formatEx } from "./rank.js";
 import { slotsForItem } from "./trade.js";
 
-export type VerdictKind = "Equip" | "Sell" | "Craft base" | "Salvage";
+export type VerdictKind = "Equip" | "Sell" | "Craft base" | "Salvage" | "Keep";
 
 export interface Verdict {
   verdict: VerdictKind;
@@ -406,6 +406,16 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const stack = parseInt((item.properties["Stack Size"] ?? "1").split("/")[0].replace(/\D/g, ""), 10) || 1;
   const totalPrice = price !== undefined ? price * (item.rarity === "Currency" ? stack : 1) : undefined;
 
+  // Currency is crafting material and money: never vendor it. Surplus goes to the Currency Exchange.
+  if (item.rarity === "Currency" && !slotsForItem(item, ctx.baseClass).length) {
+    const worth = totalPrice !== undefined ? `Worth about ${formatEx(totalPrice)}${stack > 1 ? ` for ${stack}` : ""} (poe.ninja).` : `No price known${ctx.prices ? "" : " (offline)"}.`;
+    return {
+      verdict: "Keep",
+      headline: totalPrice !== undefined ? `KEEP: ~${formatEx(totalPrice)}` : "KEEP",
+      reasons: [`Crafting currency: the Crafting tab plans with it. ${worth}`, "Trade surplus at the Currency Exchange; a vendor pays almost nothing for it."],
+      priceEx: totalPrice,
+    };
+  }
   if (item.rarity === "Currency" || item.rarity === "Gem" || item.rarity === "Other") {
     const slots0 = slotsForItem(item, ctx.baseClass);
     if (!slots0.length) {
