@@ -137,6 +137,16 @@ function fmt(n: number): string {
   return String(Math.round(n));
 }
 
+/**
+ * What to add to PoB's resistance totals to get the real ones: PoB uses its penalty setting (endgame by default),
+ * the campaign act from Client.txt has its own (Act 1: 0 ... Act 6: -50). 0 outside the campaign;
+ * null when the PoB code doesn't say which penalty it used, so the real value is unknown.
+ */
+export function campaignResShift(ch: Build, act: number | undefined): number | null {
+  const a = act && act >= 1 && act <= 6 ? Math.floor(act) : undefined;
+  return a === undefined ? 0 : ch.resPenalty === undefined ? null : -(a - 1) * 10 - ch.resPenalty;
+}
+
 /** Detects all gaps between the character and the guide stage, per the brief's tier table. */
 export function detectGaps(ctx: RankContext): Gap[] {
   const t: Thresholds = { ...DEFAULT_THRESHOLDS, ...ctx.thresholds };
@@ -149,10 +159,9 @@ export function detectGaps(ctx: RankContext): Gap[] {
   // PoB totals include its resistance penalty setting, which defaults to the endgame value even at level 1.
   // When Client.txt shows a campaign act, swap PoB's penalty for that act's (Act 1: 0 ... Act 6: -50).
   // If the PoB code doesn't say which penalty it used, resistances can't be judged in the campaign: skip.
-  const act = ctx.act && ctx.act >= 1 && ctx.act <= 6 ? Math.floor(ctx.act) : undefined;
-  const resShift = act === undefined ? 0 : ch.resPenalty === undefined ? undefined : -(act - 1) * 10 - ch.resPenalty;
+  const resShift = campaignResShift(ch, ctx.act);
   for (const { key, stat } of ELEMENTS) {
-    if (resShift === undefined) break;
+    if (resShift === null) break;
     const raw = ch.stats[stat];
     if (raw === undefined) continue;
     const have = raw + resShift;

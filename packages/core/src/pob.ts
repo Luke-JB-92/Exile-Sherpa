@@ -184,6 +184,8 @@ const STAT_MAP: Record<string, keyof StatTotals> = {
   Str: "strength",
   Dex: "dexterity",
   Int: "intelligence",
+  Armour: "armour",
+  Evasion: "evasion",
 };
 
 function arr<T>(v: T | T[] | undefined): T[] {

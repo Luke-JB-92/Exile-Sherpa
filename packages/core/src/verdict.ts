@@ -35,6 +35,8 @@ export interface VerdictContext {
   skillWeapons?: (skill: string) => readonly string[] | undefined;
   /** PoB base type of any base ("Crude Bow" -> "Bow"), to know what the main hand holds. */
   classOf?: (baseType: string) => string | undefined;
+  /** Add to PoB's resistances for the real values (campaign act penalty); null when unknown. See campaignResShift. */
+  resShift?: number | null;
 }
 
 const TWO_HAND = new Set(["Bow", "Crossbow", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword"]);
@@ -134,8 +136,6 @@ export function itemDefences(item: Item, base: readonly number[]): Defences {
 }
 const NO_DEF: Defences = { armour: 0, evasion: 0, energyShield: 0 };
 const DEF_KEYS: (keyof Defences)[] = ["armour", "evasion", "energyShield"];
-/** Relative, so it works at every level: +31 armour on 29 scores about 15 (~120 life), +100 on 500 about 5. */
-const defGain = (n: number, o: number) => 25 * Math.log((n + 10) / (o + 10));
 
 const DEF_LABEL: Record<keyof Defences, string> = { armour: "armour", evasion: "evasion", energyShield: "energy shield" };
 const ARMOUR_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Weapon 2"];
@@ -180,13 +180,62 @@ function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?:
       const n = nb ? itemDefences(item, nb) : NO_DEF;
       const o = ob && old ? itemDefences(old, ob) : NO_DEF;
       const g = guideDefTypes(slot, ctx);
-      // With a guide type, compare one weighted total: per type, swapping evasion for armour would count as losing all evasion.
-      const eff = (d: Defences) => DEF_KEYS.reduce((t, k) => t + d[k] * (g!.has(k) ? 1 : OFF_TYPE), 0);
-      if (g) s += defGain(eff(n), eff(o));
-      else for (const k of DEF_KEYS) s += defGain(n[k], o[k]);
+      const tot = charDefences(ctx);
+      for (const k of DEF_KEYS) s += (g && !g.has(k) ? OFF_TYPE : 1) * defScore(n[k], o[k], tot?.[k], ctx.character?.level);
     }
   }
+  const hit = attackHit(ctx);
+  if (hit) s += 60 * Math.log((1 + addedAttack(item).avg / hit) / (1 + addedAttack(old).avg / hit));
   return s + guideBaseBonus(item, slot, ctx) - guideBaseBonus(old, slot, ctx);
+}
+
+/** The character's total defences: PoB's totals, else the sum over its equipped armour pieces. */
+function charDefences(ctx: VerdictContext): Defences | undefined {
+  const ch = ctx.character;
+  if (!ch) return undefined;
+  const sum = { ...NO_DEF };
+  for (const it of Object.values(ch.items)) {
+    const b = ctx.defenceBase?.(it.baseType);
+    if (!b) continue;
+    const d = itemDefences(it, b);
+    for (const k of DEF_KEYS) sum[k] += d[k];
+  }
+  return { armour: ch.stats.armour ?? sum.armour, evasion: ch.stats.evasion ?? sum.evasion, energyShield: ch.stats.energyShield ?? sum.energyShield };
+}
+/**
+ * Swapping o for n of one defence, relative to the character's total, so 19 evasion stays small next to 138 life.
+ * The floor (15 per level) keeps low totals from turning a few points into a big change.
+ */
+function defScore(n: number, o: number, total: number | undefined, level = 1): number {
+  const t = Math.max(total ?? o, o);
+  const c = 15 * Math.max(1, level);
+  return 25 * Math.log((t - o + n + c) / (t + c));
+}
+
+const ADDED_ATTACK = /^adds # to # (physical|fire|cold|lightning|chaos) damage to attacks$/;
+/** Flat damage an item adds to attacks (gloves, rings, quivers): average per hit, and "1–2 cold" parts for the text. */
+function addedAttack(item: Item | undefined): { avg: number; parts: string[] } {
+  let avg = 0;
+  const parts: string[] = [];
+  for (const m of item?.mods ?? []) {
+    const a = ADDED_ATTACK.exec(lc(m));
+    if (!a) continue;
+    const [lo = 0, hi = lo] = m.values;
+    avg += (lo + hi) / 2;
+    parts.push(`${lo}–${hi} ${a[1]}`);
+  }
+  return { avg, parts };
+}
+/** Average hit of the character's weapon, for attack builds only (undefined for spells or without a known weapon). */
+function attackHit(ctx: VerdictContext): number | undefined {
+  const ch = ctx.character;
+  const skill = ctx.stageBuild?.mainSkill ?? ch?.mainSkill;
+  if (ctx.skillWeapons && !(skill && ctx.skillWeapons(skill)?.length)) return undefined;
+  const w = ch?.items["Weapon 1"];
+  const b = w && ctx.weaponBase?.(w.baseType);
+  const dps = b ? weaponDps(w, b) : undefined;
+  // shortcut: DPS / base attack speed still includes crit and attack speed mods, so the % is a little low; fine for ranking.
+  return dps && b?.[4] ? dps / b[4] : undefined;
 }
 
 function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls?: string): { w: number; line: string }[] {
@@ -204,12 +253,21 @@ function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls
   if (nb || ob) {
     const n = nb ? itemDefences(item, nb) : NO_DEF;
     const o = ob && old ? itemDefences(old, ob) : NO_DEF;
-    const label: Record<keyof Defences, string> = { armour: "armour", evasion: "evasion", energyShield: "energy shield" };
+    const tot = charDefences(ctx);
     for (const k of DEF_KEYS) {
       const d = n[k] - o[k];
       if (Math.abs(d) < 1) continue;
-      out.push({ w: Math.abs(defGain(n[k], o[k])) * 3, line: d > 0 ? `+ adds ${d} ${label[k]}` : `- loses ${-d} ${label[k]}` });
+      out.push({ w: Math.abs(defScore(n[k], o[k], tot?.[k], ctx.character?.level)) * 3, line: d > 0 ? `+ adds ${d} ${DEF_LABEL[k]}` : `- loses ${-d} ${DEF_LABEL[k]}` });
     }
+  }
+  const hit = attackHit(ctx);
+  const na = addedAttack(item);
+  const oa = addedAttack(old);
+  if (hit && na.avg !== oa.avg) {
+    const r = (1 + na.avg / hit) / (1 + oa.avg / hit);
+    const pct = Math.round((r - 1) * 100);
+    const what = (na.avg > oa.avg ? na : oa).parts.join(", ");
+    out.push({ w: Math.abs(60 * Math.log(r)) * 3, line: pct > 0 ? `+ adds ${what} damage to attacks (~${pct}% more per hit)` : `- loses ${what} damage to attacks (~${-pct}% less per hit)` });
   }
   return out;
 }
@@ -239,11 +297,19 @@ function dpsReason(newDps: number | undefined, oldDps: number | undefined): { w:
 const RES_KEYS: StatKey[] = ["fireRes", "coldRes", "lightningRes"];
 
 /** Uncapped resistance when PoB saved the overcap, else the capped value. */
-function uncapped(ch: Build, k: StatKey): number | undefined {
+/** The character's resistance including overcap, with the campaign penalty applied; undefined when unknown. */
+function uncapped(ch: Build, k: StatKey, ctx: VerdictContext): number | undefined {
   const v = ch.stats[k as "fireRes"];
-  if (v === undefined) return undefined;
-  return v + (ch.stats[`${k}OverCap` as "fireResOverCap"] ?? 0);
+  if (v === undefined || ctx.resShift === null) return undefined;
+  return v + (ch.stats[`${k}OverCap` as "fireResOverCap"] ?? 0) + (ctx.resShift ?? 0);
 }
+
+/** Score per point of each stat; life is 0.12, so 1% resistance (0.5) is worth about 4 life. */
+const VALUE_WEIGHT: Partial<Record<StatKey, number>> = {
+  life: 0.12, energyShield: 0.08, mana: 0.03, spirit: 0.3, movementSpeed: 1.5, skillLevels: 8, lifePct: 1, esPct: 1,
+  strength: 0.1, dexterity: 0.1, intelligence: 0.1,
+  lifeRegen: 0.6, lifeOnHit: 0.4, lifeOnKill: 0.2, manaOnKill: 0.1, thorns: 0.05, rarityPct: 0.1,
+};
 
 /** Value of an item for this character: weighted stats, resistances only count up to the cap. */
 function itemValue(item: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, without: Item | undefined, ctx: VerdictContext): number {
@@ -253,13 +319,13 @@ function itemValue(item: Item | undefined, ch: Build | undefined, target: Item |
   let v = 0;
   for (const [k, val] of Object.entries(c) as [StatKey, number][]) {
     let useful = val;
-    if (RES_KEYS.includes(k) && ch && uncapped(ch, k) !== undefined) {
+    if (RES_KEYS.includes(k) && ch && uncapped(ch, k, ctx) !== undefined) {
       // Resist the character would have without the currently equipped item.
-      const others = (uncapped(ch, k) ?? 0) - (base[k] ?? 0);
+      const others = (uncapped(ch, k, ctx) ?? 0) - (base[k] ?? 0);
       useful = Math.max(0, Math.min(val, cap - others));
       v += (val - useful) * 0.1; // overcap is worth a little
     }
-    const w = k === "life" ? 0.12 : k === "energyShield" ? 0.08 : k === "mana" ? 0.03 : k === "spirit" ? 0.3 : k === "movementSpeed" ? 1.5 : k === "skillLevels" ? 8 : k === "lifePct" || k === "esPct" ? 1 : ["strength", "dexterity", "intelligence"].includes(k) ? 0.1 : 0.5;
+    const w = VALUE_WEIGHT[k] ?? 0.5; // resistances: 0.5
     v += useful * w;
   }
   // Mods the guide target wants that have no stat mapping: flat bonus per match.
@@ -280,12 +346,13 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
   const out: { w: number; line: string }[] = [];
   for (const k of keys) {
     const d = (a[k] ?? 0) - (b[k] ?? 0);
-    if (Math.abs(d) < 1) continue;
+    if (Math.abs(d) < (k === "lifeRegen" ? 0.1 : 1)) continue;
+    const num = (x: number) => (k === "lifeRegen" ? x.toFixed(1) : String(Math.round(x)));
     const pct = k.endsWith("Res") || k.endsWith("Pct") || k === "movementSpeed" ? "%" : "";
     let note = "";
-    if (RES_KEYS.includes(k) && ch && uncapped(ch, k) !== undefined) {
-      const after = (uncapped(ch, k) ?? 0) + d;
-      if (d > 0 && (uncapped(ch, k) ?? 0) < cap) note = after >= cap ? ", cap reached" : `, still ${Math.round(cap - after)}% under cap`;
+    if (RES_KEYS.includes(k) && ch && uncapped(ch, k, ctx) !== undefined) {
+      const after = (uncapped(ch, k, ctx) ?? 0) + d;
+      if (d > 0 && (uncapped(ch, k, ctx) ?? 0) < cap) note = after >= cap ? ", cap reached" : `, still ${Math.round(cap - after)}% under cap`;
       if (d < 0) note = after >= cap ? " (still capped)" : ` (${Math.round(cap - after)}% under cap after)`;
       if (d > 0 && !note) note = " (already capped)";
     }
@@ -295,10 +362,10 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
     }
     const label = STAT_LABEL[k];
     if (d > 0) {
-      const verb = RES_KEYS.includes(k) && note.includes("cap") && !note.includes("already") ? `fills ${label} gap (+${Math.round(d)}${pct}${note})` : `adds ${Math.round(d)}${pct} ${label}${note}`;
+      const verb = RES_KEYS.includes(k) && note.includes("cap") && !note.includes("already") ? `fills ${label} gap (+${num(d)}${pct}${note})` : `adds ${num(d)}${pct} ${label}${note}`;
       out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `+ ${verb}` });
     } else {
-      out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `- loses ${Math.round(-d)}${pct} ${label}${note}` });
+      out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `- loses ${num(-d)}${pct} ${label}${note}` });
     }
   }
   out.push(...baseReasons(newItem, old, ctx, cls));
@@ -306,7 +373,10 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
   return out.slice(0, 4).map((o) => o.line);
 }
 
-const STAT_WEIGHT_REASON: Partial<Record<StatKey, number>> = { life: 0.3, energyShield: 0.2, fireRes: 1, coldRes: 1, lightningRes: 1, chaosRes: 0.5, movementSpeed: 3, skillLevels: 10, spirit: 0.5 };
+const STAT_WEIGHT_REASON: Partial<Record<StatKey, number>> = {
+  life: 0.3, energyShield: 0.2, fireRes: 1, coldRes: 1, lightningRes: 1, chaosRes: 0.5, movementSpeed: 3, skillLevels: 10, spirit: 0.5,
+  lifeRegen: 2, lifeOnHit: 1, lifeOnKill: 0.5, manaOnKill: 0.3, thorns: 0.2, rarityPct: 0.3,
+};
 
 /** Gives an Equip / Sell / Craft base / Salvage verdict for a copied item. */
 /** "Needs 40 strength, you have 22" when the character can't wear the item yet (the old item's attributes are lost on swap). */

@@ -80,6 +80,8 @@ export interface StatTotals {
   strength?: number;
   dexterity?: number;
   intelligence?: number;
+  armour?: number;
+  evasion?: number;
 }
 
 export interface Build {

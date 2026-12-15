@@ -49,7 +49,13 @@ export type StatKey =
   | "strength"
   | "dexterity"
   | "intelligence"
-  | "skillLevels";
+  | "skillLevels"
+  | "lifeRegen"
+  | "lifeOnHit"
+  | "lifeOnKill"
+  | "manaOnKill"
+  | "thorns"
+  | "rarityPct";
 
 export const STAT_LABEL: Record<StatKey, string> = {
   fireRes: "fire res",
@@ -67,6 +73,12 @@ export const STAT_LABEL: Record<StatKey, string> = {
   dexterity: "dexterity",
   intelligence: "intelligence",
   skillLevels: "skill levels",
+  lifeRegen: "life regen per second",
+  lifeOnHit: "life per hit",
+  lifeOnKill: "life per kill",
+  manaOnKill: "mana per kill",
+  thorns: "thorns damage",
+  rarityPct: "item rarity",
 };
 
 const ELEMENT_KEY: Record<string, StatKey> = {
@@ -119,6 +131,18 @@ export function modContributions(mod: Mod): Partial<Record<StatKey, number>> {
       return { intelligence: v };
     case "# to all Attributes":
       return { strength: v, dexterity: v, intelligence: v };
+    case "# Life Regeneration per second":
+      return { lifeRegen: v };
+    case "Gain # Life per Enemy Hit with Attacks":
+      return { lifeOnHit: v };
+    case "Gain # Life per enemy killed":
+      return { lifeOnKill: v };
+    case "Gain # Mana per enemy killed":
+      return { manaOnKill: v };
+    case "# to # Physical Thorns damage":
+      return { thorns: (v + (mod.values[1] ?? v)) / 2 };
+    case "#% increased Rarity of Items found":
+      return { rarityPct: v };
   }
   const attr2 = /^# to (Strength|Dexterity|Intelligence) and (Strength|Dexterity|Intelligence)$/.exec(t);
   if (attr2) {

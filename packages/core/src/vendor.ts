@@ -22,6 +22,12 @@ const STAT_FRAG: Record<StatKey, string> = {
   dexterity: "to dex",
   intelligence: "to int",
   skillLevels: "level of",
+  lifeRegen: "life reg",
+  lifeOnHit: "life per.*hit",
+  lifeOnKill: "life per.*kill",
+  manaOnKill: "mana per.*kill",
+  thorns: "thorns",
+  rarityPct: "rarity",
 };
 
 const STOP = new Set(["to", "of", "all", "the", "a", "an", "increased", "reduced", "more", "less", "adds", "gain", "gains", "with", "and", "your", "maximum", "total", "per", "on", "level", "skills", "skill"]);

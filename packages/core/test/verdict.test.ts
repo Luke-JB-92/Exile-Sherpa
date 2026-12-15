@@ -112,7 +112,9 @@ describe("item verdicts", () => {
       const defenceBase = (b: string) => (b === "Rusted Greathelm" ? [29, 0, 0] : b === "Twig Circlet" ? [0, 0, 20] : undefined);
       const old = item("Rarity: Normal\nRusted Greathelm\n", "Rusted Greathelm");
       const better = item("Item Class: Helmets\nRarity: Normal\nRusted Greathelm\n--------\nArmour: 60 (augmented)\n--------\nItem Level: 8\n", "Rusted Greathelm");
-      const v = itemVerdict(better, { ...withSlot("Helmet", old), defenceBase, baseClass: "Helmet" });
+      // Defence counts against the character's total, so a level-8 character (who'd wear this helmet), not the level-58 fixture.
+      const low = withSlot("Helmet", old);
+      const v = itemVerdict(better, { ...low, character: { ...low.character, level: 8 }, defenceBase, baseClass: "Helmet" });
       expect(v.verdict).toBe("Equip");
       expect(v.reasons).toContain("+ adds 31 armour");
       // same ES: the copied tooltip shows 30 (base 20 + 10); the PoB item has the base and the +10 mod
