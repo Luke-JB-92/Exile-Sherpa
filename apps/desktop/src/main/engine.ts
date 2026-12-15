@@ -49,7 +49,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.3";
+export const APP_VERSION = "0.10.4";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -631,6 +631,7 @@ export class Engine {
         weaponBase,
         defenceBase,
         skillWeapons,
+        classOf: baseClass,
       });
       if (v.verdict === "Equip" || v.verdict === "Craft base") {
         const steps = this.planLines(item, this.lastDoll?.find((d) => d.slot === v.slot)?.wants ?? []);

@@ -33,8 +33,11 @@ export interface VerdictContext {
   defenceBase?: (baseType: string) => readonly number[] | undefined;
   /** Weapon types an attack skill needs (PoB names like "Bow"), undefined for spells. */
   skillWeapons?: (skill: string) => readonly string[] | undefined;
+  /** PoB base type of any base ("Crude Bow" -> "Bow"), to know what the main hand holds. */
+  classOf?: (baseType: string) => string | undefined;
 }
 
+const TWO_HAND = new Set(["Bow", "Crossbow", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword"]);
 const WEAPON_TYPES = new Set(["Bow", "Claw", "Crossbow", "Dagger", "Flail", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Spear", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Wand", "Sceptre"]);
 
 /**
@@ -44,9 +47,19 @@ const WEAPON_TYPES = new Set(["Bow", "Claw", "Crossbow", "Dagger", "Flail", "One
 export function wrongWeapon(item: Item, ctx: VerdictContext): string | undefined {
   const skill = ctx.stageBuild?.mainSkill ?? ctx.character?.mainSkill;
   const type = ctx.baseClass;
-  const needs = skill ? ctx.skillWeapons?.(skill) : undefined;
-  if (!skill || !type || !needs?.length || needs.includes("None") || !WEAPON_TYPES.has(type) || needs.includes(type)) return undefined;
-  return `${skill} needs a ${needs.map((n) => n.toLowerCase()).join(" or ")}: it can't use this ${type.toLowerCase()}`;
+  const gated = skill ? ctx.skillWeapons?.(skill) : undefined;
+  const needs = gated?.length && !gated.includes("None") ? gated : undefined;
+  if (!type) return undefined;
+  if (WEAPON_TYPES.has(type)) return skill && needs && !needs.includes(type) ? `${skill} needs a ${needs.map((n) => n.toLowerCase()).join(" or ")}: it can't use this ${type.toLowerCase()}` : undefined;
+  if (type !== "Quiver" && type !== "Shield" && type !== "Focus") return undefined;
+  // Off-hand: what the main hand holds is what the main skill needs, else the equipped (or guide's) main-hand weapon.
+  // shortcut: ignores Giant's Blood style exceptions (two-hand weapon with a shield); add them if a guide uses one.
+  const held = ctx.character?.items["Weapon 1"] ?? ctx.stageBuild?.items["Weapon 1"];
+  const main = needs ?? (held && ctx.classOf?.(held.baseType) ? [ctx.classOf(held.baseType)!] : undefined);
+  if (!main) return undefined;
+  const what = needs && skill ? skill : `your ${main[0].toLowerCase()}`;
+  if (type === "Quiver") return main.includes("Bow") ? undefined : `A quiver only works with a bow; ${what} ${needs ? "uses" : "is"} ${needs ? `a ${main.map((n) => n.toLowerCase()).join(" or ")}` : "not one"}`;
+  return main.some((t) => !TWO_HAND.has(t)) ? undefined : `A ${type.toLowerCase()} needs a free hand; ${what} ${needs ? `uses a two-handed ${main.map((n) => n.toLowerCase()).join(" or ")}` : "is two-handed"}`;
 }
 
 const lc = (m: { template: string }) => m.template.toLowerCase();

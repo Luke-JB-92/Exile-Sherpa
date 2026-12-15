@@ -217,6 +217,8 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 
 88. **Weapon-type gate** (v0.10.3, first step of the item-priority proposal Lukas OK'd): a copied weapon that the guide stage's main skill (else the character's) can't use is never EQUIP, whatever its DPS; the verdict falls through to sell/salvage with "Lightning Arrow needs a bow: it can't use this crossbow". Weapon types per skill come from PoB PoE2 `Data/Skills/act_*.lua` (`weaponTypes`, MIT, already credited) via `scripts/extract_skill_weapons.py` into `packages/data/generated/skill-weapons.json`. Skills whose list includes "None" (warcries and the like) and spells (no list) don't gate. Only weapons are checked; off-hands (quiver needs a bow, shield or focus needs a free hand) and the other priority steps (requirements, survival floor, guide mods first) are still to do.
 
+89. **Off-hand gate** (v0.10.4, Lukas): a quiver needs a bow, a shield or focus needs a one-handed main hand. The main hand is what the main skill needs (from item 88), else the equipped or guide Weapon 1. Not handled: two-handed-plus-shield exceptions (Giant's Blood style).
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Future work packages

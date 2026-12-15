@@ -71,6 +71,16 @@ describe("item verdicts", () => {
       expect(v.reasons[0]).toBe("Lightning Arrow needs a bow: it can't use this crossbow");
       expect(itemVerdict(bow(9), { ...la, baseClass: "Bow" }).verdict).toBe("Equip");
     });
+    it("off-hands: a quiver needs a bow, a shield or focus needs a free hand", () => {
+      const skillWeapons = (s: string) => (s === "Lightning Arrow" ? ["Bow"] : s === "Mace Strike" ? ["One Hand Mace", "Two Hand Mace"] : undefined);
+      const quiver = parseItemText("Item Class: Quivers\nRarity: Normal\nBroadhead Quiver\n--------\nItem Level: 6\n", { resolveBase: (n) => n });
+      const shield = parseItemText("Item Class: Shields\nRarity: Normal\nSplintered Tower Shield\n--------\nItem Level: 6\n", { resolveBase: (n) => n });
+      const as = (main: string, item: typeof quiver, cls: string) => itemVerdict(item, { ...withBow(0), character: { ...withBow(0).character, mainSkill: main }, skillWeapons, baseClass: cls });
+      expect(as("Lightning Arrow", shield, "Shield").reasons[0]).toBe("A shield needs a free hand; Lightning Arrow uses a two-handed bow");
+      expect(as("Mace Strike", quiver, "Quiver").reasons[0]).toBe("A quiver only works with a bow; Mace Strike uses a one hand mace or two hand mace");
+      expect(as("Lightning Arrow", quiver, "Quiver").reasons[0]).not.toMatch(/only works with a bow/);
+      expect(as("Mace Strike", shield, "Shield").reasons[0]).not.toMatch(/free hand/);
+    });
     it("not an upgrade: less damage, and says so", () => {
       const v = itemVerdict(bow(0), withBow(9));
       expect(v.verdict).not.toBe("Equip");
