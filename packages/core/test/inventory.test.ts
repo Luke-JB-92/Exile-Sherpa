@@ -38,7 +38,14 @@ describe("inventory frames", () => {
     // 2x4 staff on rows 0-3, cursor in row 3: the guess alone says rows 1-4
     const p = { x: 1040, y: 790 };
     expect(placeItem(g, p, 2, 4)).toMatchObject({ row: 1 });
-    expect(placeItem(g, p, 2, 4, full({ col: 0, row: 0, w: 2, h: 4 }))).toMatchObject({ col: 0, row: 0 });
+    expect(placeItem(g, p, 2, 4, { occupied: full({ col: 0, row: 0, w: 2, h: 4 }) })).toMatchObject({ col: 0, row: 0 });
+  });
+  it("two tall items side by side: the cursor cell's background colour says which spot", () => {
+    // green staff on cols 0-1, red staff on cols 2-3, rows 0-3; cursor in col 2 (red), nearer cols 1-2
+    const occupied = full({ col: 0, row: 0, w: 4, h: 4 });
+    const tints = Array.from({ length: 60 }, (_, i) => (i % 12 < 2 ? [20, 90, 20] : i % 12 < 4 ? [90, 15, 15] : [20, 20, 20]));
+    expect(placeItem(g, { x: 1110, y: 700 }, 2, 4, { occupied })).toMatchObject({ col: 1 });
+    expect(placeItem(g, { x: 1110, y: 700 }, 2, 4, { occupied, tints })).toMatchObject({ col: 2 });
   });
   it("clicks: pick up, put down, swap, Ctrl+click out, drop outside", () => {
     const staff = { col: 0, row: 0, w: 2, h: 4, tone: "green", label: "staff" };
@@ -70,6 +77,6 @@ describe("inventory frames", () => {
   it("after a picture, frames on empty cells go and a shifted frame moves to its full spot", () => {
     const staff = { col: 0, row: 1, w: 2, h: 4, tone: "green", label: "staff", ac: 0, ar: 3 };
     const gone = { col: 6, row: 0, w: 1, h: 1, tone: "yellow", label: "sold" };
-    expect(reconcileFrames([staff, gone], full({ col: 0, row: 0, w: 2, h: 4 }))).toEqual([{ ...staff, row: 0 }]);
+    expect(reconcileFrames([staff, gone], { occupied: full({ col: 0, row: 0, w: 2, h: 4 }) })).toEqual([{ ...staff, row: 0 }]);
   });
 });

@@ -46,28 +46,53 @@ export function validGrid(g: InvGrid): boolean {
  * Where a w x h item sits when the cursor is at p: the placement inside the grid whose centre is
  * nearest the cursor (people hover near an item's middle). Undefined when p is outside the grid.
  */
-export function placeItem(g: InvGrid, p: { x: number; y: number }, w: number, h: number, occupied?: readonly boolean[]) {
+export function placeItem(g: InvGrid, p: { x: number; y: number }, w: number, h: number, pic?: GridLook) {
   const { cw, ch, left, top } = gridGeometry(g);
   const fx = (p.x - left) / cw;
   const fy = (p.y - top) / ch;
   if (fx < 0 || fy < 0 || fx >= INV_COLS || fy >= INV_ROWS) return undefined;
+  return bestSpot(fx, fy, w, h, pic);
+}
+
+/** What the last inventory picture showed, plus the frames already placed (to stay off them). */
+export interface GridLook {
+  occupied?: readonly boolean[];
+  /** Background colour of each cell (its corners): items show a red, green or blue background behind the art. */
+  tints?: readonly number[][];
+  others?: readonly InvFrame[];
+}
+
+/**
+ * The spot for a w x h item whose cell (fx, fy, in cells) was under the cursor. With a picture: of the
+ * spots holding that cell, one whose cells are all full, with the cursor cell's background colour, off other
+ * frames, nearest the cursor. Without: the spot whose centre is nearest the cursor.
+ */
+export function bestSpot(fx: number, fy: number, w: number, h: number, pic?: GridLook) {
   const clamp = (v: number, hi: number) => Math.min(Math.max(v, 0), hi);
-  const col = clamp(Math.round(fx - w / 2), INV_COLS - w);
-  const row = clamp(Math.round(fy - h / 2), INV_ROWS - h);
-  if (!occupied) return { col, row, w, h };
-  // With a picture of the grid: of the spots that hold the cursor's cell, take one whose cells are all full,
-  // nearest the cursor (a 2x4 staff hovered low could start on row 0 or 1; the empty row says which).
+  const guess = { col: clamp(Math.round(fx - w / 2), INV_COLS - w), row: clamp(Math.round(fy - h / 2), INV_ROWS - h), w, h };
+  const occ = pic?.occupied;
+  if (!occ?.length) return guess;
   const cc = Math.floor(fx);
   const cr = Math.floor(fy);
-  let best: { col: number; row: number; d: number } | undefined;
+  const tint = pic?.tints?.[cr * INV_COLS + cc];
+  const taken = new Set((pic?.others ?? []).flatMap((f) => cellsOf(f)));
+  let best: { col: number; row: number; score: number } | undefined;
   for (let c = Math.max(0, cc - w + 1); c <= Math.min(cc, INV_COLS - w); c++)
     for (let r = Math.max(0, cr - h + 1); r <= Math.min(cr, INV_ROWS - h); r++) {
-      if (!cellsOf({ col: c, row: r, w, h }).every((i) => occupied[i])) continue;
-      const d = (c + w / 2 - fx) ** 2 + (r + h / 2 - fy) ** 2;
-      if (!best || d < best.d) best = { col: c, row: r, d };
+      const cells = cellsOf({ col: c, row: r, w, h });
+      if (!cells.every((i) => occ[i])) continue;
+      const otherTint = tint ? cells.filter((i) => pic?.tints?.[i] && tintDiff(pic.tints[i], tint) >= TINT_DIFF).length : 0;
+      const onOthers = cells.filter((i) => taken.has(i)).length;
+      const score = otherTint * 10 + onOthers * 5 + (c + w / 2 - fx) ** 2 + (r + h / 2 - fy) ** 2;
+      if (!best || score < best.score) best = { col: c, row: r, score };
     }
-  return best ? { col: best.col, row: best.row, w, h } : { col, row, w, h };
+  return best ? { col: best.col, row: best.row, w, h } : guess;
 }
+/** Item backgrounds differ by more than this in one channel (Lukas's red 45/3/4 vs green 4/31/4: 41). */
+export const TINT_DIFF = 25;
+const tintDiff = (a: readonly number[], b: readonly number[]) => Math.max(...a.map((v, k) => Math.abs(v - b[k])));
+/** A cell whose corner colour is this far (0-255, one channel) from an empty cell's holds an item. Empty: 6/6/6; Lukas's green background 4/31/4. */
+export const TINT_FULL = 15;
 
 /** Cell index (row * 12 + col) of each cell a spot covers. */
 export function cellsOf(f: { col: number; row: number; w: number; h: number }): number[] {
@@ -156,7 +181,14 @@ export function cellPrints(pic: Picture, rect: { x: number; y: number; w: number
   return out;
 }
 
-const dist = (a: number[], b: number[]) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
+/** Background colour of each cell: the mean of its 4 corner samples (item art sits mostly in the middle). */
+export function cellTints(prints: number[][]): number[][] {
+  const at = (p: number[], s: number, k: number) => p[s * 3 + k];
+  const corners = [0, SAMPLES - 1, SAMPLES * (SAMPLES - 1), SAMPLES * SAMPLES - 1];
+  return prints.map((p) => [0, 1, 2].map((k) => corners.reduce((sum, s) => sum + at(p, s, k), 0) / 4));
+}
+
+const dist = (a: readonly number[], b: readonly number[]) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length;
 /** Empty cells all show the same pattern, items do not. Below this mean difference (0-255) a cell counts as empty. */
 export const EMPTY_DIFF = 10; // measured on two real screenshots: empty cells 0-6 (6 with frames drawn over), full cells 15+
 
@@ -175,27 +207,26 @@ export function occupancy(prints: number[][], template?: number[]): { occupied: 
   // A nearly full bag can have 4 alike cells of one big item: once the empty look is known, a group that looks different is not it.
   if (look && (!template || dist(look, template) < EMPTY_DIFF)) t = look;
   if (!t) return { occupied: [] };
-  return { occupied: prints.map((p) => dist(p, t!) >= EMPTY_DIFF), template: t };
+  // A dark green or red item background with little art differs only slightly on average, but clearly in its corners.
+  const [et] = cellTints([t]);
+  const tinted = (p: number[]) => tintDiff(cellTints([p])[0], et) >= TINT_FULL;
+  return { occupied: prints.map((p) => dist(p, t!) >= EMPTY_DIFF || tinted(p)), template: t };
 }
 
 /**
- * After a picture: frames on cells that are now empty go (the item left), a frame on partly empty cells is
- * moved to the full spot around its cursor cell if there is one.
+ * After a picture: every frame is placed again around the cell the cursor was on at Ctrl+C (frames placed
+ * before any picture were guesses); a frame whose cells are now empty goes (the item left).
  */
-export function reconcileFrames(frames: InvFrame[], occupied: readonly boolean[]): InvFrame[] {
+export function reconcileFrames(frames: InvFrame[], look: GridLook): InvFrame[] {
+  const occ = look.occupied ?? [];
   const out: InvFrame[] = [];
   for (const f of frames) {
-    const cells = cellsOf(f);
-    if (cells.every((i) => occupied[i])) out.push(f);
-    else if (cells.some((i) => occupied[i]) && f.ac !== undefined && f.ar !== undefined) {
-      for (let c = Math.max(0, f.ac - f.w + 1); c <= Math.min(f.ac, INV_COLS - f.w); c++)
-        for (let r = Math.max(0, f.ar - f.h + 1); r <= Math.min(f.ar, INV_ROWS - f.h); r++)
-          if (cellsOf({ ...f, col: c, row: r }).every((i) => occupied[i])) {
-            out.push({ ...f, col: c, row: r });
-            c = INV_COLS; // found
-            break;
-          }
-    }
+    let next: InvFrame | undefined = f;
+    if (f.ac !== undefined && f.ar !== undefined) {
+      const s = bestSpot(f.ac + 0.5, f.ar + 0.5, f.w, f.h, { ...look, others: out });
+      next = cellsOf(s).every((i) => occ[i]) ? { ...f, col: s.col, row: s.row } : undefined;
+    } else if (!cellsOf(f).every((i) => occ[i])) next = undefined;
+    if (next) out.push(next);
   }
   return out;
 }

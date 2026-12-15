@@ -36,13 +36,14 @@ import {
   occupancy,
   placeItem,
   reconcileFrames,
+  cellTints,
   validGrid,
   type InvFrame,
 } from "@exile-sherpa/core";
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.8.0";
+export const APP_VERSION = "0.8.1";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -211,6 +212,7 @@ export class Engine {
   private chatOpen = false;
   /** Full cells from the last inventory picture, kept up to date by followed clicks (index row * 12 + col). */
   private occupied?: boolean[];
+  private tints?: number[][];
   /** The empty-cell look, learned from pictures. */
   private emptyLook?: number[];
   private held?: InvFrame;
@@ -224,7 +226,8 @@ export class Engine {
     if (r.template) this.emptyLook = r.template;
     if (!r.occupied.length) return;
     this.occupied = r.occupied;
-    this.frames = reconcileFrames(this.frames, r.occupied);
+    this.tints = cellTints(prints);
+    this.frames = reconcileFrames(this.frames, { occupied: r.occupied, tints: this.tints });
     this.emit();
   }
 
@@ -523,12 +526,14 @@ export class Engine {
       });
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
       const grid = this.p.settings.inventory;
-      const size = itemSize(item.name, item.baseType);
-      const spot = grid && at && placeItem(grid, at, size.w, size.h, this.occupied);
+      const size = itemSize(item.name, item.baseType, item.itemClass);
+      const key = textKey(text);
+      const others = this.frames.filter((f) => f.key !== key);
+      const spot = grid && at && placeItem(grid, at, size.w, size.h, { occupied: this.occupied, tints: this.tints, others });
       const cur = grid && at && cellAt(grid, at);
       if (spot && cur) {
         // key: the same item copied again elsewhere was moved, so its old frame goes
-        const f = { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}`, key: textKey(text), ac: cur.col, ar: cur.row };
+        const f = { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}`, key, ac: cur.col, ar: cur.row };
         this.frames = addFrame(this.frames, f);
         this.framesShown = true; // copied over the grid: the inventory is open
       }
@@ -565,7 +570,7 @@ export class Engine {
       // A new area out in the world: the inventory is changing, old frames would lie.
       if (live && e.type === "zone" && !e.isTown && !e.isHideout && (this.frames.length || this.occupied)) {
         this.frames = [];
-        this.occupied = undefined;
+        this.occupied = this.tints = undefined;
         this.held = this.heldFrom = undefined;
         changed = true;
       }

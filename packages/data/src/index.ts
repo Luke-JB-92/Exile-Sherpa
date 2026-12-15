@@ -15,8 +15,17 @@ export const ATTRIBUTION = [
 ];
 
 const icons = iconsJson as Record<string, string>;
-/** Inventory size (cells) of a unique or base, read from its picture link; 1x1 when unknown. */
-export function itemSize(name: string | undefined, baseType: string | undefined): { w: number; h: number } {
+/** Usual inventory size by item class, for bases without a picture link (knives had none). */
+const CLASS_SIZE: Record<string, [number, number]> = {
+  Daggers: [1, 3], Wands: [1, 3], Sceptres: [1, 3], "One Hand Maces": [1, 3], "One Hand Swords": [1, 3], "One Hand Axes": [1, 3],
+  Claws: [2, 2], Spears: [1, 4], Flails: [1, 3], Bows: [2, 4], Crossbows: [2, 4], Quarterstaves: [2, 4], Staves: [2, 4],
+  "Two Hand Maces": [2, 4], "Two Hand Swords": [2, 4], "Two Hand Axes": [2, 4], Quivers: [2, 3], Foci: [2, 2], Shields: [2, 3], Bucklers: [2, 2],
+  "Body Armours": [2, 3], Helmets: [2, 2], Gloves: [2, 2], Boots: [2, 2], Belts: [2, 1], Rings: [1, 1], Amulets: [1, 1],
+  "Life Flasks": [1, 2], "Mana Flasks": [1, 2], Charms: [1, 1], Jewels: [1, 1],
+};
+
+/** Inventory size (cells) of a unique or base, read from its picture link, else by item class; 1x1 when unknown. */
+export function itemSize(name: string | undefined, baseType: string | undefined, itemClass?: string): { w: number; h: number } {
   const path = (name && icons[name]) || (baseType && (icons[baseType] ?? icons[resolveBase(baseType) ?? ""]));
   try {
     // "gen/image/<base64url JSON>/..." -> [25, 14, { f, w, h, ... }]
@@ -27,7 +36,8 @@ export function itemSize(name: string | undefined, baseType: string | undefined)
   } catch {
     /* no picture or another link format */
   }
-  return { w: 1, h: 1 };
+  const c = itemClass && CLASS_SIZE[itemClass];
+  return c ? { w: c[0], h: c[1] } : { w: 1, h: 1 };
 }
 /** Picture link for an item: the unique's own picture, else its base type's. */
 export function itemIcon(name: string | undefined, baseType: string | undefined): string | undefined {
