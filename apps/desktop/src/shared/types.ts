@@ -65,6 +65,8 @@ export interface ViewState {
   doll?: DollSlot[];
   /** Vendor search strings from what the stage still misses ("" when nothing). */
   vendor?: { key: string; levelling: string };
+  /** Pictures of equipped flasks and charms ("Flask 1", "Charm 2", ...), for the equipment panel. */
+  extras?: Record<string, string>;
   pendingPob?: { summary: string };
   /** Gear check: copied items count as equipped while active. */
   gearCheck: { active: boolean; captured: string[]; equipped: string[] };

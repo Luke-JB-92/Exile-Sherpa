@@ -146,7 +146,6 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
       {ready ? (
         <div className="board">
           <div className="gear-col">
-            <VendorBar v={s.vendor} />
             <section className="card equip-card">
               <EquipPanel s={s} cur={cur!.slot} pick={setSlot} />
               <div className="legend">
@@ -156,9 +155,12 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
               </div>
               <GearCheckBar s={s} />
             </section>
-            <SlotRows doll={doll!} cur={cur!.slot} pick={setSlot} />
+            <SlotDetail d={cur!} />
           </div>
-          <Todo s={s} pickSlot={setSlot} />
+          <div className="side-col">
+            <Todo s={s} pickSlot={setSlot} />
+            <VendorBar v={s.vendor} />
+          </div>
         </div>
       ) : null}
       {(!ready || !s.settings.onboardingDone) && <GettingStarted s={s} goGuide={goGuide} canHide={ready} />}
@@ -191,12 +193,21 @@ const PANEL: Record<string, [number, number, number, number]> = {
   Belt: [515, 597, 222, 116],
   Boots: [773, 490, 222, 223],
 };
+/** Flasks and charms: shown, not judged (the guide has no targets for them). */
 const PANEL_EXTRA: [string, number, number, number, number][] = [
-  ["Life flask", 312, 727, 112, 213],
-  ["Charms", 463, 778, 325, 110],
-  ["Mana flask", 830, 727, 113, 213],
+  ["Flask 1", 312, 727, 112, 213],
+  ["Charm 1", 463, 778, 108, 110],
+  ["Charm 2", 571, 778, 109, 110],
+  ["Charm 3", 680, 778, 108, 110],
+  ["Flask 2", 830, 727, 113, 213],
 ];
 const box = ([x, y, w, h]: number[]) => ({ left: `${(x / 1263) * 100}%`, top: `${(y / 967) * 100}%`, width: `${(w / 1263) * 100}%`, height: `${(h / 967) * 100}%` });
+
+/** "2 missing" for slots too small for the mod names. */
+function missingCount(d: NonNullable<ViewState["doll"]>[number]) {
+  const n = d.bars.length + d.checks.filter((c) => !c.met && !c.optional).length;
+  return n ? `${n} missing` : d.short;
+}
 
 /** The equipment panel as in game: each slot in its place, its border coloured by what the guide still wants. */
 function EquipPanel({ s, cur, pick }: { s: ViewState; cur: string; pick: (slot: string) => void }) {
@@ -220,13 +231,16 @@ function EquipPanel({ s, cur, pick }: { s: ViewState; cur: string; pick: (slot: 
               <img className={`eslot-icon${d.icon.target ? " target" : ""}`} src={d.icon.url} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />
             )}
             {!d.icon && <span className="eslot-empty">{SLOT_NAME[d.slot] ?? d.slot}</span>}
+            {d.state !== "ok" && <span className="eslot-cap">{at[2] < 150 ? missingCount(d) : d.short}</span>}
             {s.gearCheck.equipped.includes(d.slot) && <span className="tile-flag" title="From your gear check (Ctrl+C), not from Path of Building">Ctrl+C</span>}
             {d.tooltip && <ItemTooltip t={d.tooltip} />}
           </button>
         );
       })}
       {PANEL_EXTRA.map(([name, ...at]) => (
-        <span key={name} className={`eslot extra${name === "Charms" ? " charms" : ""}`} style={box(at)} title={name} />
+        <span key={name} className="eslot extra" style={box(at)} title={name}>
+          {s.extras?.[name] && <img className="eslot-icon" src={s.extras[name]} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />}
+        </span>
       ))}
     </div>
   );
@@ -266,29 +280,6 @@ function VendorBar({ v }: { v?: ViewState["vendor"] }) {
       <span className="muted small-text">
         {mode === "levelling" ? "Broad: any useful stat for levelling." : "Strict: only what this stage's guide asks for."} Paste it into a vendor window's search box; matching items light up.
       </span>
-    </section>
-  );
-}
-
-/** Game order for the rows under the panel. */
-const ROW_ORDER = ["Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Belt", "Amulet", "Ring 1", "Ring 2"];
-
-/** One row per slot: item and what it misses; the picked row opens the slot's details. */
-function SlotRows({ doll, cur, pick }: { doll: NonNullable<ViewState["doll"]>; cur: string; pick: (slot: string) => void }) {
-  const rows = ROW_ORDER.map((k) => doll.find((d) => d.slot === k)).filter((d): d is (typeof doll)[number] => !!d);
-  return (
-    <section className="card rows">
-      {rows.map((d) => (
-        <div key={d.slot} className={`srow-wrap${d.slot === cur ? " open" : ""}`}>
-          <button className={`srow st-${d.state}`} aria-expanded={d.slot === cur} onClick={() => pick(d.slot)}>
-            <i className={`sw ${d.state === "survival" ? "red" : d.state === "mods" ? "orange" : "green"}`} />
-            <span className="srow-slot">{SLOT_NAME[d.slot] ?? d.slot}</span>
-            <span className="srow-item">{d.item}</span>
-            <span className="srow-short">{d.short}</span>
-          </button>
-          {d.slot === cur && <SlotDetail d={d} />}
-        </div>
-      ))}
     </section>
   );
 }

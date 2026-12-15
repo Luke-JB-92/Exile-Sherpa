@@ -34,7 +34,15 @@ export interface DollSlot {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const pct = (have: number, want: number) => (want > 0 ? Math.max(0, Math.min(100, Math.round((have / want) * 100))) : 0);
 const shortPart = (t: string) => t.replace(/^(no|low) /, "").replace(/^to /, "").replace(/\s*\(.*\)$/, "");
-const lineText = (l: string) => l.replace(/^Pseudo\s+/i, "").replace(/\s*\(local\)$/i, "");
+/** A guide stat line without placeholders: "#% increased Evasion Rating" -> "Increased Evasion Rating". */
+const lineText = (l: string) =>
+  cap(
+    l
+      .replace(/^Pseudo\s+/i, "")
+      .replace(/\s*\(local\)$/i, "")
+      .replace(/^\+?#%?\s+(to\s+)?/, "")
+      .replace(/ # to #/, ""),
+  );
 
 export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]): DollSlot[] {
   const t = { ...DEFAULT_THRESHOLDS, ...ctx.thresholds };

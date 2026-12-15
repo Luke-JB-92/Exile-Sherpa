@@ -45,7 +45,7 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.9.0";
+export const APP_VERSION = "0.9.1";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -407,6 +407,7 @@ export class Engine {
     let ranking: ViewState["ranking"];
     let doll: ViewState["doll"];
     let vendor: ViewState["vendor"];
+    let extras: ViewState["extras"];
     const stageBuild = stage ? this.stageBuild(stage, level) : undefined;
     if (this.character && stage && stageBuild) {
       const name = this.log.activeChar;
@@ -442,6 +443,12 @@ export class Engine {
           const url = mine ? itemIcon(mine.name, mine.baseType) : want && itemIcon(want.name, want.baseType);
           if (url) d.icon = { url, target: !mine };
         }
+        extras = {};
+        for (const k of ["Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"]) {
+          const it = ch.items[k];
+          const url = it && itemIcon(it.name, it.baseType);
+          if (url) extras[k] = url;
+        }
       }
     }
     const nPrices = Object.keys(this.prices.uniques).length + Object.keys(this.prices.currency).length;
@@ -462,6 +469,7 @@ export class Engine {
       ranking,
       doll,
       vendor,
+      extras,
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
       gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
       frames: {

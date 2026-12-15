@@ -41,7 +41,8 @@ export function itemSize(name: string | undefined, baseType: string | undefined,
 }
 /** Picture link for an item: the unique's own picture, else its base type's. */
 export function itemIcon(name: string | undefined, baseType: string | undefined): string | undefined {
-  const path = (name && icons[name]) || (baseType && icons[baseType]);
+  // PoB stores normal and magic items under their full name ("Hale Shabby Hood of the Seal"): fall back to the base in it
+  const path = (name && icons[name]) || (baseType && (icons[baseType] ?? icons[resolveBase(baseType) ?? ""]));
   return path ? `https://web.poecdn.com/${path}` : undefined;
 }
 

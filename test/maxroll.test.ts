@@ -136,10 +136,10 @@ describe("Maxroll .build importer", () => {
     expect(h.target).toBe("Kamasan Tiara (Int Base)");
     expect(h.checks.slice(0, 3)).toEqual([
       { text: "1 to Level of all Minion Skills", met: true },
-      { text: "+#% total Resistance", met: true },
-      { text: "#% increased Energy Shield", met: false },
+      { text: "Total Resistance", met: true },
+      { text: "Increased Energy Shield", met: false },
     ]);
-    expect(h.checks.at(-1)).toEqual({ text: "# to Intelligence", met: false, optional: true });
+    expect(h.checks.at(-1)).toEqual({ text: "Intelligence", met: false, optional: true });
     expect(h.buy?.label).toBe("Trade search");
     expect(h.craft).toBe("or craft on your Kamasan Tiara");
     expect(doll[1]).toMatchObject({ state: "mods", short: "skill levels" }); // projectile levels are not minion levels

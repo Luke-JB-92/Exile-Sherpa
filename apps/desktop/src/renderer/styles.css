@@ -107,10 +107,11 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 
 /* Vendor search bar */
 .vendor { gap: 8px; padding: 12px 16px; }
-.vendor-head { display: flex; align-items: center; gap: 12px; }
-.vendor-head h2 { margin-right: auto; }
+.vendor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.vendor-head h2 { flex-basis: 100%; }
+.vendor-head .primary { margin-left: auto; }
 .seg { display: flex; background: #111317; border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
-.seg button { background: none; border: 0; border-radius: 6px; padding: 4px 10px; color: var(--muted); }
+.seg button { white-space: nowrap; background: none; border: 0; border-radius: 6px; padding: 4px 10px; color: var(--muted); }
 .seg button.on { background: var(--panel2); color: var(--text); }
 .vendor-str { display: block; background: #0f1013; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; color: var(--gold); word-break: break-all; user-select: all; }
 
@@ -120,8 +121,8 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
   background: radial-gradient(ellipse at 50% 40%, #2a2825 0%, #1b1a18 55%, #121110 100%); }
 .eslot { position: absolute; padding: 0; display: flex; align-items: center; justify-content: center; background: #0c0c0d; border: 2px solid #3d3427; border-radius: 3px;
   box-shadow: inset 0 0 0 1px #000, inset 0 0 18px rgba(0, 0, 0, 0.9); transition: border-color 0.12s, background-color 0.12s; }
-.eslot.extra { border-width: 1px; opacity: 0.55; pointer-events: auto; }
-.eslot.charms { background-image: repeating-linear-gradient(90deg, transparent 0 calc(33.3% - 1px), #3d3427 calc(33.3% - 1px) 33.3%); }
+.eslot.extra { border-width: 1px; }
+.eslot.extra:empty { opacity: 0.55; }
 button.eslot:hover { background: #15161a; }
 .eslot.st-survival { border-color: var(--red); }
 .eslot.st-mods { border-color: var(--orange); }
@@ -130,20 +131,14 @@ button.eslot:hover { background: #15161a; }
 .eslot-icon { max-width: 86%; max-height: 86%; object-fit: contain; }
 .eslot-icon.target { opacity: 0.3; filter: grayscale(1); }
 .eslot-empty { font-size: 11px; color: var(--muted); }
+/* What the slot misses, written on it (full details under the panel). */
+.eslot-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 4px; background: rgba(8, 8, 9, 0.85); font-size: 11px; line-height: 1.3; text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eslot.st-survival .eslot-cap { color: var(--red); }
+.eslot.st-mods .eslot-cap { color: var(--orange); }
 .tile-flag { position: absolute; top: 4px; right: 5px; font-size: 9px; color: var(--blue); }
 
-/* Slot rows under the panel */
-.rows { padding: 6px; gap: 2px; }
-.srow { width: 100%; display: grid; grid-template-columns: 10px 76px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; text-align: left; background: none; border: 0; border-radius: 6px; padding: 8px 10px; }
-.srow:hover { background: var(--panel2); }
-.srow-wrap.open .srow { background: var(--panel2); }
-.srow-slot { font-weight: 600; }
-.srow-item, .srow-short { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.srow-item { color: var(--soft); }
-.srow-short { color: var(--muted); text-align: right; }
-.srow.st-survival .srow-short { color: var(--red); }
-.srow.st-mods .srow-short { color: var(--orange); }
-.srow-wrap .detail { margin: 4px 0 8px; }
+.side-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 
 /* Hover tooltip: the equipped item, in the game's colours. */
 .tip { display: none; position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 280px; background: #0d0e10; border: 1px solid #4a4030; border-radius: 6px; padding: 8px 10px; text-align: center; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6); pointer-events: none; }
