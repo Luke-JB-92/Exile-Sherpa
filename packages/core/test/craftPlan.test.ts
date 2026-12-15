@@ -26,6 +26,14 @@ describe("crafting planner", () => {
     expect(p.steps.map((s) => s.currency)).toEqual(["Lesser Essence of Insulation", "Exalted Orb", "Exalted Orb", "Armourer's Scrap"]);
     expect(p.steps[2].count).toBe(2);
   });
+  it("the budget changes the steps: cheap leaves slots open, best adds omen steps", () => {
+    const wants = [{ stat: "fireRes" as const, required: true }, { template: "#% increased Evasion Rating", required: false }];
+    const cheap = craftPlan(hood, hoodBase, wants, data, "cheap").steps.map((s) => s.currency);
+    expect(cheap).toEqual(["Lesser Essence of Insulation", "Exalted Orb", "Armourer's Scrap"]);
+    const best = craftPlan(hood, hoodBase, wants, data, "best");
+    expect(best.steps.map((s) => s.currency)).toEqual(["Lesser Essence of Insulation", "Omen of Sinistral Exaltation", "Exalted Orb", "Omen of Greater Exaltation", "Exalted Orb", "Armourer's Scrap"]);
+    expect(best.prefixes[1]).toMatchObject({ name: "Shade's", step: 3 });
+  });
   it("reads the game's tier and side from Ctrl+Alt+C", () => {
     const adv = parseItemText(`Item Class: Helmets
 Rarity: Magic

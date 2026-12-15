@@ -229,25 +229,30 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   if (rarity === "Rare") {
     for (const p of queue) {
       const other = p.row.affix === "prefix" ? "suffix" : "prefix";
-      const omen = p.row.affix === "prefix" ? "Omen of Sinistral Exaltation" : "Omen of Dextral Exaltation";
-      const steer = budget === "best" && count(other) < 3 ? ` ${omen} first makes it add only a ${p.row.affix}.` : "";
-      p.slot.step = step("Exalted Orb", `Adds 1 random mod, aiming for ${p.row.name} (${p.slot.text}).${steer} If it misses, keep going while slots are open.`, "gamble");
+      // Best: an omen makes the Exalted Orb add only the side the wanted mod is on (pointless when the other side is full).
+      if (budget === "best" && count(other) < 3)
+        step(
+          p.row.affix === "prefix" ? "Omen of Sinistral Exaltation" : "Omen of Dextral Exaltation",
+          `Right-click it in your inventory first: the next Exalted Orb adds only a ${p.row.affix}.`,
+          "safe",
+        );
+      p.slot.step = step("Exalted Orb", `Adds 1 random mod, aiming for ${p.row.name} (${p.slot.text}). If it misses, re-copy the item: the plan adapts.`, "gamble");
     }
     const open = 6 - count("prefix") - count("suffix");
-    if (open > 0)
-      step(
-        "Exalted Orb",
-        budget === "cheap" ? `Fills the ${open} open slot${open > 1 ? "s" : ""} with random mods. Only with spare orbs: they are rare in the campaign.` : `Fills the ${open} open slot${open > 1 ? "s" : ""} with random mods.`,
-        "gamble",
-        open,
-      );
+    if (open > 0 && budget === "cheap") plan.notes.push(`${open} slot${open > 1 ? "s stay" : " stays"} open: filling them takes Exalted Orbs, which are rare in the campaign. Keep them for trades or later.`);
+    else if (open >= 2 && budget === "best") {
+      const pairs = Math.floor(open / 2);
+      step("Omen of Greater Exaltation", `Right-click it before an Exalted Orb: that orb adds two random mods.`, "safe", pairs);
+      step("Exalted Orb", `Fills the ${open} open slots${pairs > 1 ? `, two at a time` : ""}${open % 2 ? ", the last one alone" : ""}.`, "gamble", pairs + (open % 2));
+    } else if (open > 0) step("Exalted Orb", `Fills the ${open} open slot${open > 1 ? "s" : ""} with random mods.`, "gamble", open);
     const full = plan.prefixes.length >= 3 && plan.suffixes.length >= 3;
-    if (full && wants.some((w) => !has(w) && !planned.some((p) => wantedRow(data, base, w, ilvl)?.group === p.row.group)))
-      step(
-        "Chaos Orb",
-        budget === "best" ? "Full: removes a random mod and adds one. Omen of Whittling first removes the lowest-level mod instead." : "Full: removes a random mod and adds a random one. Only if a mod is useless.",
-        "risky",
-      );
+    if (full && wants.some((w) => !has(w) && !planned.some((p) => wantedRow(data, base, w, ilvl)?.group === p.row.group))) {
+      if (budget === "cheap") plan.notes.push("It's full and still misses a mod: a Chaos Orb could swap one, but they are rare in the campaign.");
+      else {
+        if (budget === "best") step("Omen of Whittling", "Right-click it first: the next Chaos Orb removes the lowest-level mod instead of a random one.", "safe");
+        step("Chaos Orb", "Full: removes a mod and adds a random one. Only if a mod is useless.", "risky");
+      }
+    }
   }
   const q = craftKind(item.itemClass ?? base.type, item.baseType);
   if (q && q !== "jewellery" && (item.quality ?? 0) < 20) step(QUALITY[q], `Quality to 20% (now ${item.quality ?? 0}%): more of the base's stats.`, "safe", Math.ceil((20 - (item.quality ?? 0)) / 5));

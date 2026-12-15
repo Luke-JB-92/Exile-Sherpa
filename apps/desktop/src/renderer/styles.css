@@ -32,9 +32,16 @@ code { font-family: Consolas, monospace; font-size: 12px; color: var(--label); }
 .brand { font-family: Marcellus, Georgia, serif; font-size: 18px; color: var(--gold); display: flex; align-items: center; gap: 10px; }
 .logo { display: block; }
 .who { margin-left: auto; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-nav { display: flex; gap: 2px; }
+nav { display: flex; gap: 4px; align-items: center; }
 .tab { background: none; border: none; color: var(--muted); padding: 5px 10px; cursor: pointer; border-radius: 6px; }
+.tab:hover { color: var(--text); }
 .tab.active { color: var(--text); background: var(--panel2); }
+/* Sherpa and Crafting: the two tabs switched all the time, as one big switch */
+.tabs-main { display: flex; gap: 2px; padding: 3px; margin-right: 8px; background: #111317; border: 1px solid var(--line); border-radius: 10px; }
+.tab.main { font-size: 15px; font-weight: 600; padding: 8px 20px; border-radius: 8px; border: 1px solid transparent; }
+.tab.main.active { color: var(--gold); background: #2a2618; border-color: var(--gold); }
+.link-btn { background: none; border: 0; padding: 0 0 0 12px; color: var(--gold); cursor: pointer; font-size: 12px; }
+.link-btn:hover { text-decoration: underline; }
 .notice { display: flex; gap: 12px; justify-content: space-between; flex-wrap: wrap; font-size: 12px; color: var(--muted); padding: 8px 20px; border-top: 1px solid var(--line); }
 .status-line { color: #7d8088; }
 main { flex: 1; min-height: 0; overflow-y: auto; }

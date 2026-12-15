@@ -4,6 +4,8 @@ import logoUrl from "../../branding/logo.svg";
 import { CraftingTab } from "./crafting";
 
 type Tab = "coach" | "craft" | "guide" | "settings";
+const TABS: Tab[] = ["coach", "craft", "guide", "settings"];
+const TAB_NAME: Record<Tab, string> = { coach: "Sherpa", craft: "Crafting", guide: "Guide", settings: "Settings" };
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
 
 /** Reads Maxroll .build files picked or dropped by the user and hands them to the engine. */
@@ -18,6 +20,18 @@ export function App() {
   useEffect(() => {
     void window.sherpa.getState().then(setState);
     return window.sherpa.onState(setState);
+  }, []);
+  // Ctrl+1..4 switch tabs inside this window (Sherpa and Crafting get switched a lot).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = TABS[Number(e.key) - 1];
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && t) {
+        e.preventDefault();
+        setTab(t);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
   if (!state) return <div className="loading">Loading…</div>;
   return (
@@ -48,9 +62,16 @@ export function App() {
           {whoLine(state)}
         </span>
         <nav>
-          {(["coach", "craft", "guide", "settings"] as Tab[]).map((t) => (
-            <button key={t} className={tab === t ? "tab active" : "tab"} onClick={() => setTab(t)}>
-              {t === "coach" ? "Coach" : t === "craft" ? "Crafting" : t === "guide" ? "Guide" : "Settings"}
+          <div className="tabs-main">
+            {TABS.slice(0, 2).map((t, i) => (
+              <button key={t} className={tab === t ? "tab main active" : "tab main"} title={`Ctrl+${i + 1}`} onClick={() => setTab(t)}>
+                {TAB_NAME[t]}
+              </button>
+            ))}
+          </div>
+          {TABS.slice(2).map((t, i) => (
+            <button key={t} className={tab === t ? "tab active" : "tab"} title={`Ctrl+${i + 3}`} onClick={() => setTab(t)}>
+              {TAB_NAME[t]}
             </button>
           ))}
         </nav>
@@ -64,7 +85,7 @@ export function App() {
             ))}
           </div>
         )}
-        {tab === "coach" && <Coach s={state} goGuide={() => setTab("guide")} />}
+        {tab === "coach" && <Coach s={state} goGuide={() => setTab("guide")} goCraft={() => setTab("craft")} />}
         {tab === "craft" && <CraftingTab s={state} />}
         {tab === "guide" && <GuideTab s={state} />}
         {tab === "settings" && <SettingsTab s={state} />}
@@ -121,7 +142,7 @@ const TIER_TAG: Record<number, [string, string]> = {
 const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"] };
 type V = ViewState["recentVerdicts"][number];
 
-function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
+function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goCraft: () => void }) {
   const doll = s.doll;
   const firstGap = doll?.find((d) => d.state !== "ok")?.slot ?? "Helmet";
   const [slot, setSlot] = useState<string>();
@@ -157,7 +178,13 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
               </div>
               <GearCheckBar s={s} />
             </section>
-            <SlotDetail d={cur!} />
+            <SlotDetail
+              d={cur!}
+              onCraft={() => {
+                void send({ type: "craft:pick", slot: cur!.slot });
+                goCraft();
+              }}
+            />
           </div>
           <div className="side-col">
             <Todo s={s} pickSlot={setSlot} />
@@ -174,6 +201,7 @@ function Coach({ s, goGuide }: { s: ViewState; goGuide: () => void }) {
           const v = s.recentVerdicts[i];
           if (v?.slot && doll?.some((d) => d.slot === v.slot)) setSlot(v.slot);
         }}
+        goCraft={goCraft}
       />
     </div>
   );
@@ -523,7 +551,7 @@ function StagePath({ s }: { s: ViewState }) {
   );
 }
 
-function SlotDetail({ d }: { d: NonNullable<ViewState["doll"]>[number] }) {
+function SlotDetail({ d, onCraft }: { d: NonNullable<ViewState["doll"]>[number]; onCraft: () => void }) {
   return (
     <section className="card detail">
       <div className="detail-head">
@@ -570,16 +598,23 @@ function SlotDetail({ d }: { d: NonNullable<ViewState["doll"]>[number] }) {
           {d.craft && !d.craftSteps?.length && <span className="muted">{d.craft}</span>}
         </div>
       )}
-      {!!d.craftSteps?.length && <CraftSteps title={`Or craft your ${d.item.split(", ").at(-1)}`} steps={d.craftSteps} />}
+      {!!d.craftSteps?.length && <CraftSteps title={`Or craft your ${d.item.split(", ").at(-1)}`} steps={d.craftSteps} open={onCraft} />}
     </section>
   );
 }
 
 /** Crafting assistant: the next currency steps, first one highlighted. */
-function CraftSteps({ title, steps }: { title: string; steps: string[] }) {
+function CraftSteps({ title, steps, open }: { title: string; steps: string[]; open?: () => void }) {
   return (
     <div className="craft">
-      <span className="craft-title">{title}</span>
+      <span className="craft-title">
+        {title}
+        {open && (
+          <button className="link-btn" onClick={open}>
+            Open in Crafting →
+          </button>
+        )}
+      </span>
       <ol>
         {steps.map((t, i) => {
           const [orb, ...rest] = t.split(": ");
@@ -600,7 +635,7 @@ function CraftSteps({ title, steps }: { title: string; steps: string[] }) {
   );
 }
 
-function Inventory({ verdicts, picked, pick }: { verdicts: V[]; picked: number; pick: (i: number) => void }) {
+function Inventory({ verdicts, picked, pick, goCraft }: { verdicts: V[]; picked: number; pick: (i: number) => void; goCraft: () => void }) {
   const v = verdicts[picked];
   const [kind, tone] = v ? KIND[v.verdict] : ["", ""];
   return (
@@ -630,7 +665,7 @@ function Inventory({ verdicts, picked, pick }: { verdicts: V[]; picked: number; 
                 {r.replace(/^- /, "− ")}
               </div>
             ))}
-            {!!v.craft?.length && <CraftSteps title="Craft it next" steps={v.craft} />}
+            {!!v.craft?.length && <CraftSteps title="Craft it next" steps={v.craft} open={goCraft} />}
           </div>
           <div className="verdict-side">
             <button className="ghost" title="Clear" onClick={() => send({ type: "verdict:dismiss" })}>

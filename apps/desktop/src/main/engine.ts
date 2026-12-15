@@ -49,7 +49,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.1";
+export const APP_VERSION = "0.10.2";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -450,6 +450,12 @@ export class Engine {
       ranking = { activities: r.activities, gear: r.gear };
       doll = gearDoll(ctx, r.gaps, r.gear);
       vendor = vendorSearch(doll);
+      // Slot details show the same steps as the Crafting tab.
+      for (const d of doll) {
+        const mine = ctx.character.items[d.slot];
+        if (d.craftSteps && mine) d.craftSteps = this.planLines(mine, d.wants ?? []);
+      }
+      this.lastDoll = doll;
       if (!s.offline) {
         const ch = ctx.character;
         for (const d of doll) {
@@ -515,6 +521,13 @@ export class Engine {
 
   emit() {
     this.io.emit(this.view());
+  }
+
+  private lastDoll?: ViewState["doll"];
+  /** Crafting plan as "Currency ×n: what it does" lines, for the verdict card and slot details. */
+  private planLines(item: Item, wants: NonNullable<ViewState["doll"]>[number]["wants"] & object): string[] {
+    const p = craftPlan(item, craftBase(item.baseType), wants, craftData, this.p.craft?.budget ?? "safe");
+    return p.blocked ? [p.blocked] : p.steps.map((st) => `${st.currency}${st.count > 1 ? ` ×${st.count}` : ""}: ${st.text}`);
   }
 
   /** First currency of the last shown plan: used up when the item comes back changed. */
@@ -619,7 +632,7 @@ export class Engine {
         defenceBase,
       });
       if (v.verdict === "Equip" || v.verdict === "Craft base") {
-        const steps = craftSteps(item, craftKind(item.itemClass ?? v.slot, item.baseType));
+        const steps = this.planLines(item, this.lastDoll?.find((d) => d.slot === v.slot)?.wants ?? []);
         if (steps.length) v.craft = steps;
       }
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
