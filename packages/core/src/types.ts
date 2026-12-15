@@ -36,6 +36,8 @@ export interface Item {
   quality?: number;
   sockets?: string;
   requiredLevel?: number;
+  /** Attribute requirements from "Requires: Level 30, 40 Str, 20 Dex". */
+  requires?: { strength?: number; dexterity?: number; intelligence?: number };
   /** Raw "Key: value" properties (Armour, Energy Shield, Stack Size, ...). */
   properties: Record<string, string>;
   mods: Mod[];
@@ -75,6 +77,9 @@ export interface StatTotals {
   fireResOverCap?: number;
   coldResOverCap?: number;
   lightningResOverCap?: number;
+  strength?: number;
+  dexterity?: number;
+  intelligence?: number;
 }
 
 export interface Build {

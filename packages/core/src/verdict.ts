@@ -137,8 +137,37 @@ const DEF_KEYS: (keyof Defences)[] = ["armour", "evasion", "energyShield"];
 /** Relative, so it works at every level: +31 armour on 29 scores about 15 (~120 life), +100 on 500 about 5. */
 const defGain = (n: number, o: number) => 25 * Math.log((n + 10) / (o + 10));
 
-/** Extra score beyond the mods: weapon damage, spell power, armour defences. Same scale as itemValue. */
-function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?: string): number {
+const DEF_LABEL: Record<keyof Defences, string> = { armour: "armour", evasion: "evasion", energyShield: "energy shield" };
+const ARMOUR_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Weapon 2"];
+/** Off-type defences still mitigate hits: half of what the guide's own type is worth. */
+const OFF_TYPE = 0.5;
+/** Bonus for the guide's exact base (about one good mod); same defence type as the guide gets half. */
+const GUIDE_BASE = 6;
+
+function defTypes(baseType: string, ctx: VerdictContext): (keyof Defences)[] | undefined {
+  const b = ctx.defenceBase?.(baseType);
+  return b ? DEF_KEYS.filter((_, i) => (b[i] ?? 0) > 0) : undefined;
+}
+/** Defence types the guide uses in a slot: its base there, else what its armour pieces use. */
+function guideDefTypes(slot: string | undefined, ctx: VerdictContext): Set<keyof Defences> | undefined {
+  const gd = ctx.stageBuild;
+  if (!gd || !slot) return undefined;
+  const own = gd.items[slot] && defTypes(gd.items[slot].baseType, ctx);
+  if (own?.length) return new Set(own);
+  const all = ARMOUR_SLOTS.flatMap((s) => (gd.items[s] && defTypes(gd.items[s].baseType, ctx)) || []);
+  return all.length ? new Set(all) : undefined;
+}
+function guideBaseBonus(item: Item | undefined, slot: string | undefined, ctx: VerdictContext): number {
+  const target = slot ? ctx.stageBuild?.items[slot] : undefined;
+  if (!item) return 0;
+  if (target && target.rarity !== "Unique" && target.baseType === item.baseType) return GUIDE_BASE;
+  const g = guideDefTypes(slot, ctx);
+  const t = defTypes(item.baseType, ctx);
+  return g && t?.length && t.length === g.size && t.every((k) => g.has(k)) ? GUIDE_BASE / 2 : 0;
+}
+
+/** Extra score beyond the mods: weapon damage, spell power, armour defences (weighted by the guide's defence type). Same scale as itemValue. */
+function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?: string, slot?: string): number {
   const wb = ctx.weaponBase;
   let s = 0;
   if (wb) s += dpsScore(weaponDps(item, wb(item.baseType)), old && weaponDps(old, wb(old.baseType)));
@@ -150,10 +179,14 @@ function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?:
     if (nb || ob) {
       const n = nb ? itemDefences(item, nb) : NO_DEF;
       const o = ob && old ? itemDefences(old, ob) : NO_DEF;
-      for (const k of DEF_KEYS) s += defGain(n[k], o[k]);
+      const g = guideDefTypes(slot, ctx);
+      // With a guide type, compare one weighted total: per type, swapping evasion for armour would count as losing all evasion.
+      const eff = (d: Defences) => DEF_KEYS.reduce((t, k) => t + d[k] * (g!.has(k) ? 1 : OFF_TYPE), 0);
+      if (g) s += defGain(eff(n), eff(o));
+      else for (const k of DEF_KEYS) s += defGain(n[k], o[k]);
     }
   }
-  return s;
+  return s + guideBaseBonus(item, slot, ctx) - guideBaseBonus(old, slot, ctx);
 }
 
 function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls?: string): { w: number; line: string }[] {
@@ -276,6 +309,20 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
 const STAT_WEIGHT_REASON: Partial<Record<StatKey, number>> = { life: 0.3, energyShield: 0.2, fireRes: 1, coldRes: 1, lightningRes: 1, chaosRes: 0.5, movementSpeed: 3, skillLevels: 10, spirit: 0.5 };
 
 /** Gives an Equip / Sell / Craft base / Salvage verdict for a copied item. */
+/** "Needs 40 strength, you have 22" when the character can't wear the item yet (the old item's attributes are lost on swap). */
+function attrShort(item: Item, old: Item | undefined, ch: Build | undefined): string | undefined {
+  if (!ch || !item.requires) return undefined;
+  const lost = itemContributions(old);
+  for (const a of ["strength", "dexterity", "intelligence"] as const) {
+    const need = item.requires[a];
+    const now = ch.stats[a];
+    if (need === undefined || now === undefined) continue;
+    const have = now - (lost[a] ?? 0);
+    if (have < need) return `- needs ${need} ${a}, you'd have ${have}: get ${need - have} more first`;
+  }
+  return undefined;
+}
+
 export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const t: Thresholds = { ...DEFAULT_THRESHOLDS, ...ctx.thresholds };
   const ch = ctx.character;
@@ -310,7 +357,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     const target = gd?.items[slot];
     const oldV = itemValue(old, ch, target, t.resCap, old, ctx);
     const newV = itemValue(item, ch, target, t.resCap, old, ctx);
-    const gain = newV - oldV + baseScore(item, old, ctx, ctx.baseClass);
+    const gain = newV - oldV + baseScore(item, old, ctx, ctx.baseClass, slot);
     if (!best || gain > best.gain) best = { slot, gain, newV, oldV };
   }
 
@@ -331,7 +378,14 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     const reasons = diffReasons(item, old, ch, target, t.resCap, ctx, ctx.baseClass);
     if (target?.rarity === "Unique" && item.name === target.name) reasons.unshift(`+ guide target unique for ${best.slot}`);
     if (!old) reasons.unshift(`+ fills an empty ${best.slot} slot`);
+    const g = guideDefTypes(best.slot, ctx);
+    const types = defTypes(item.baseType, ctx);
+    const names = (ks: Iterable<keyof Defences>) => [...ks].map((k) => DEF_LABEL[k]).join("/");
+    if (g && types?.length && !types.some((k) => g.has(k))) reasons.unshift(`Not the guide's base (${names(types)} instead of ${names(g)}), but its mods outweigh that`);
+    else if (target && target.rarity !== "Unique" && target.baseType === item.baseType) reasons.unshift(`+ guide base (${item.baseType})`);
     if (reqNote) reasons.push(reqNote);
+    const short = attrShort(item, old, ch);
+    if (short) return { verdict: "Equip", slot: best.slot, headline: `UPGRADE LATER: ${best.slot}`, reasons: [short, ...reasons], priceEx: totalPrice };
     return { verdict: "Equip", slot: best.slot, headline: `UPGRADE: ${best.slot}`, reasons: reasons.length ? reasons : ["+ better for your build overall"], priceEx: totalPrice };
   }
 

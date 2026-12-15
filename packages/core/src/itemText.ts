@@ -140,6 +140,8 @@ export function parseItemText(text: string, opts: ItemTextOptions = {}): Item {
         if (k === "Requires" || k === "Requirements") {
           const lvl = /Level (\d+)/.exec(v);
           if (lvl) item.requiredLevel = parseInt(lvl[1], 10);
+          for (const [, n, a] of v.matchAll(/(\d+)(?: \(\w+\))? (Str|Dex|Int)\b/g))
+            (item.requires ??= {})[a === "Str" ? "strength" : a === "Dex" ? "dexterity" : "intelligence"] = parseInt(n, 10);
           continue;
         }
         if (k === "Note") continue;

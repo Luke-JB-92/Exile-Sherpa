@@ -181,6 +181,9 @@ const STAT_MAP: Record<string, keyof StatTotals> = {
   FireResistOverCap: "fireResOverCap",
   ColdResistOverCap: "coldResOverCap",
   LightningResistOverCap: "lightningResOverCap",
+  Str: "strength",
+  Dex: "dexterity",
+  Int: "intelligence",
 };
 
 function arr<T>(v: T | T[] | undefined): T[] {

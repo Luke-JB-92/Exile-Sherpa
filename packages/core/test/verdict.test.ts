@@ -128,3 +128,30 @@ describe("item verdicts", () => {
     });
   });
 });
+
+describe("guide bases: the guide's defence type counts most, great mods still win", () => {
+  const helm = (base: string, defLine: string, mods: string, req = "") =>
+    parseItemText(`Item Class: Helmets\nRarity: Rare\nDoom Crown\n${base}\n--------\n${defLine}\n--------\n${req}Item Level: 20\n--------\n${mods}`, { resolveBase: (n) => n });
+  const defenceBase = (b: string) => (b === "Shabby Hood" ? [0, 30, 0] : b === "Rusted Greathelm" ? [30, 0, 0] : undefined);
+  const guide = { ...stageBuild, items: { ...stageBuild.items, Helmet: helm("Shabby Hood", "Evasion Rating: 30", "+30 to maximum Life") } };
+  const me = (h: ReturnType<typeof helm>, stats = character.stats) => ({ ...character, stats, items: { ...character.items, Helmet: h } });
+  const old = helm("Shabby Hood", "Evasion Rating: 300", "+10 to maximum Life");
+  const run = (h: ReturnType<typeof helm>, stats?: typeof character.stats) =>
+    itemVerdict(h, { character: me(old, stats), stageBuild: guide, defenceBase, baseClass: "Helmet" });
+
+  it("same mods: the guide's evasion base wins, the armour one doesn't", () => {
+    expect(run(helm("Shabby Hood", "Evasion Rating: 330", "+30 to maximum Life")).verdict).toBe("Equip");
+    expect(run(helm("Shabby Hood", "Evasion Rating: 330", "+30 to maximum Life")).reasons[0]).toBe("+ guide base (Shabby Hood)");
+    expect(run(helm("Rusted Greathelm", "Armour: 350", "+30 to maximum Life")).verdict).not.toBe("Equip");
+  });
+  it("outstanding mods on another base still win, and say why", () => {
+    const v = run(helm("Rusted Greathelm", "Armour: 350", "+100 to maximum Life\n+40% to Cold Resistance\n+20% to Chaos Resistance"));
+    expect(v.verdict).toBe("Equip");
+    expect(v.reasons[0]).toBe("Not the guide's base (armour instead of evasion), but its mods outweigh that");
+  });
+  it("can't wear it yet: needs more strength", () => {
+    const v = run(helm("Shabby Hood", "Evasion Rating: 330", "+30 to maximum Life", "Requires: Level 10, 40 (augmented) Str\n--------\n"), { ...character.stats, strength: 22 });
+    expect(v.headline).toBe("UPGRADE LATER: Helmet");
+    expect(v.reasons[0]).toBe("- needs 40 strength, you'd have 22: get 18 more first");
+  });
+});

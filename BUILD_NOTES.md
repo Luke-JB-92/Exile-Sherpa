@@ -219,6 +219,8 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 
 89. **Off-hand gate** (v0.10.4, Lukas): a quiver needs a bow, a shield or focus needs a one-handed main hand. The main hand is what the main skill needs (from item 88), else the equipped or guide Weapon 1. Not handled: two-handed-plus-shield exceptions (Giant's Blood style).
 
+90. **Guide bases** (v0.10.5, Lukas OK'd the proposal). The guide's defence type for a slot comes from its base there, else from the mix of its armour pieces. With a guide type, defences are compared as one weighted total (guide type x1, other types x0.5: they still mitigate hits); per type, swapping evasion for armour scored as losing all evasion (~700 life). The guide's exact base gets +6 (about one good mod, "+ guide base"), same defence type +3. Great mods on another base still win and the card says "Not the guide's base (armour instead of evasion), but its mods outweigh that". Attribute requirements ("40 (augmented) Str") are parsed; when the character (PoB Str/Dex/Int stats, minus what the swapped-out item gave) is short, the verdict is "UPGRADE LATER" with "needs 40 strength, you'd have 22". Weights are fixed numbers, no setting; tune from real copies.
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Future work packages
