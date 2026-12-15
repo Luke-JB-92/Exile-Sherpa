@@ -1,7 +1,8 @@
 // The gear "paper doll" of the main window: one entry per slot, built from the ranker's gaps.
 import type { Mod } from "./types.js";
 import { DEFAULT_THRESHOLDS } from "./types.js";
-import { STAT_LABEL, modLabel, type StatKey } from "./mods.js";
+import { STAT_LABEL, modContributions, modLabel, type StatKey } from "./mods.js";
+import { craftKind, craftSteps } from "./craft.js";
 import { findStatMod, formatEx, meetsTarget, type Gap, type RankContext, type Recommendation } from "./rank.js";
 import { priorityMod } from "./maxroll.js";
 
@@ -27,6 +28,8 @@ export interface DollSlot {
   tooltip?: { name: string; rarity: string; lines: { text: string; kind: string }[] };
   buy?: { label: string; url: string };
   craft?: string;
+  /** Crafting assistant: next currency steps on the equipped item, when it falls short and can be crafted. */
+  craftSteps?: string[];
   /** What this slot still misses, for the vendor search: survival stats, or guide mod templates. */
   wants?: { template?: string; stat?: StatKey; required: boolean }[];
 }
@@ -73,7 +76,11 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
       }
     }
     const wants: NonNullable<DollSlot["wants"]> = survival.flatMap((g) => (g.stats ?? []).map((stat) => ({ stat, required: true })));
-    const wantMod = (m: Mod, required = true) => wants.push({ template: m.template, required });
+    const missingStats = new Set<StatKey>(survival.flatMap((g) => g.stats ?? []));
+    const wantMod = (m: Mod, required = true) => {
+      wants.push({ template: m.template, required });
+      if (required) for (const k of Object.keys(modContributions(m)) as StatKey[]) missingStats.add(k);
+    };
     const checks: DollSlot["checks"] = [];
     if (target?.rarity === "Unique") checks.push({ text: `Guide unique: ${target.name}`, met: mine?.name === target.name });
     if (guide && !guide.unique) {
@@ -124,6 +131,7 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
       buy,
       wants,
       craft: state !== "ok" && craftable ? `or craft on your ${mine!.baseType}` : undefined,
+      craftSteps: state !== "ok" && mine && !wantsUnique ? craftSteps(mine, craftKind(slot, mine.baseType), [...missingStats]) : undefined,
     };
   });
 }

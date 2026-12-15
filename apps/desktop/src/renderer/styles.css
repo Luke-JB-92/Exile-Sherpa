@@ -251,3 +251,11 @@ button.eslot:hover { background: #15161a; }
   .inventory { flex-direction: column; }
   .inv-left { width: auto; }
 }
+
+/* Crafting assistant */
+.craft { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
+.craft-title { font-size: 12px; color: var(--blue); }
+.craft ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.craft li b { font-weight: 600; color: var(--text); }
+.craft li:first-child { color: var(--text); }
+.craft li:not(:first-child) { color: var(--soft); }

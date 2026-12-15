@@ -9,6 +9,8 @@ import {
   describeBuild,
   gearDoll,
   vendorSearch,
+  craftKind,
+  craftSteps,
   isPobCode,
   itemVerdict,
   maxrollStageBuild,
@@ -45,7 +47,7 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.9.1";
+export const APP_VERSION = "0.10.0";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -539,6 +541,10 @@ export class Engine {
         weaponBase,
         defenceBase,
       });
+      if (v.verdict === "Equip" || v.verdict === "Craft base") {
+        const steps = craftSteps(item, craftKind(item.itemClass ?? v.slot, item.baseType));
+        if (steps.length) v.craft = steps;
+      }
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
       const grid = this.p.settings.inventory;
       const size = itemSize(item.name, item.baseType, item.itemClass);

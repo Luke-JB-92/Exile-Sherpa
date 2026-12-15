@@ -565,10 +565,36 @@ function SlotDetail({ d }: { d: NonNullable<ViewState["doll"]>[number] }) {
               {d.buy.label} ↗
             </button>
           )}
-          {d.craft && <span className="muted">{d.craft}</span>}
+          {d.craft && !d.craftSteps?.length && <span className="muted">{d.craft}</span>}
         </div>
       )}
+      {!!d.craftSteps?.length && <CraftSteps title={`Or craft your ${d.item.split(", ").at(-1)}`} steps={d.craftSteps} />}
     </section>
+  );
+}
+
+/** Crafting assistant: the next currency steps, first one highlighted. */
+function CraftSteps({ title, steps }: { title: string; steps: string[] }) {
+  return (
+    <div className="craft">
+      <span className="craft-title">{title}</span>
+      <ol>
+        {steps.map((t, i) => {
+          const [orb, ...rest] = t.split(": ");
+          return (
+            <li key={i}>
+              {rest.length ? (
+                <>
+                  <b>{orb}</b>: {rest.join(": ")}
+                </>
+              ) : (
+                t
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -602,6 +628,7 @@ function Inventory({ verdicts, picked, pick }: { verdicts: V[]; picked: number; 
                 {r.replace(/^- /, "− ")}
               </div>
             ))}
+            {!!v.craft?.length && <CraftSteps title="Craft it next" steps={v.craft} />}
           </div>
           <div className="verdict-side">
             <button className="ghost" title="Clear" onClick={() => send({ type: "verdict:dismiss" })}>

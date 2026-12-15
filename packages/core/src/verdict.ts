@@ -15,6 +15,8 @@ export interface Verdict {
   /** Reason lines; "+" for gains, "-" for losses, plain for notes. */
   reasons: string[];
   priceEx?: number;
+  /** Crafting assistant: next currency steps (set by the app for Equip and Craft base verdicts). */
+  craft?: string[];
 }
 
 export interface VerdictContext {
