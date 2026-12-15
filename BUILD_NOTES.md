@@ -227,6 +227,9 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 
 93. **Currency is KEEP, never SELL** (v0.10.8, Lukas saw "SELL · Orb of Alchemy"). Stackable currency gets the new KEEP verdict (blue, like CRAFT) with its poe.ninja value; surplus is traded at the Currency Exchange, vendors pay almost nothing. Gems and other non-gear items keep the old sell/low-value logic.
 
+94. **Unattended run, 16 Dec 2026** (Lukas: "automatically proceed with the next workpackages"). The Future work packages list was empty, so I took the open items from this session's proposals and "not covered" lists, in this order: (1) finish the item-priority proposal (guide stats weigh more, resistance-drop warning), (2) crafting: catalysts for rings and amulets, resistance fluxes, crafted/fractured/desecrated labels in the item view. Each is its own version and commit; nothing is pushed (push only with Lukas's OK).
+95. **Item priority, last steps** (v0.10.9). A stat that the guide's item for that slot also has counts 1.5x in the verdict (so 50 more mana wins a close call when the guide's rings carry mana). An upgrade that takes a resistance from at/above its target (cap, or the guide stage's own value when lower) to below it keeps EQUIP but says so first: "- takes fire res under the cap (75% → 55%): make it up on another item". The survival floor is a warning, not a block: the score already counts the lost resistance, and blocking would hide real upgrades.
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Future work packages

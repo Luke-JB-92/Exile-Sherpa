@@ -159,3 +159,24 @@ describe("guide bases: the guide's defence type counts most, great mods still wi
     expect(v.reasons[0]).toBe("- needs 40 strength, you'd have 22: get 18 more first");
   });
 });
+
+describe("item priority: guide stats weigh more, resistance drops are flagged", () => {
+  const ring = (mods: string) => parseItemText(`Item Class: Rings\nRarity: Rare\nDoom Loop\nIron Ring\n--------\nItem Level: 40\n--------\n${mods}`, { resolveBase: (n) => n });
+  const capped = { ...character.stats, fireRes: 75, fireResOverCap: 0 };
+  it("an upgrade that takes a capped resistance under the cap says so first", () => {
+    const old = ring("+20% to Fire Resistance\n+10 to maximum Life");
+    const me = { ...character, stats: capped, items: { ...character.items, "Ring 1": old, "Ring 2": old } };
+    const v = itemVerdict(ring("+120 to maximum Life"), { character: me, stageBuild: undefined });
+    expect(v.verdict).toBe("Equip");
+    expect(v.reasons[0]).toBe("- takes fire res under the cap (75% → 55%): make it up on another item");
+  });
+  it("the stat the guide's item has wins a close call", () => {
+    const old = ring("+10 to maximum Mana");
+    const me = { ...character, items: { ...character.items, "Ring 1": old, "Ring 2": old } };
+    const guide = { ...stageBuild, items: { ...stageBuild.items, "Ring 1": ring("+60 to maximum Mana"), "Ring 2": ring("+60 to maximum Mana") } };
+    const mana = ring("+60 to maximum Mana");
+    // 50 more mana scores 1.5 on its own (under the 2 an upgrade needs); the guide's rings have mana, so it scores 2.25
+    expect(itemVerdict(mana, { character: me }).verdict).not.toBe("Equip");
+    expect(itemVerdict(mana, { character: me, stageBuild: guide }).verdict).toBe("Equip");
+  });
+});

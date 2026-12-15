@@ -295,6 +295,24 @@ function dpsReason(newDps: number | undefined, oldDps: number | undefined): { w:
 }
 
 const RES_KEYS: StatKey[] = ["fireRes", "coldRes", "lightningRes"];
+/** Extra weight for a stat the guide's item in that slot also has. */
+const GUIDE_STAT = 1.5;
+
+/** "- takes fire res under the cap (75% → 68%)" for each resistance the swap drops below its target (cap, or the guide stage's own value). */
+function resDrops(item: Item, old: Item | undefined, ch: Build, gd: Build | undefined, cap: number, ctx: VerdictContext): string[] {
+  const a = itemContributions(item);
+  const b = itemContributions(old);
+  const out: string[] = [];
+  for (const k of RES_KEYS) {
+    const now = uncapped(ch, k, ctx);
+    if (now === undefined) continue;
+    const after = now - (b[k] ?? 0) + (a[k] ?? 0);
+    const guide = gd?.stats[k as "fireRes"];
+    const target = guide !== undefined ? Math.min(cap, guide) : cap;
+    if (now >= target && after < target) out.push(`- takes ${STAT_LABEL[k]} under ${target === cap ? "the cap" : "the guide's"} (${Math.min(now, cap)}% → ${after}%): make it up on another item`);
+  }
+  return out;
+}
 
 /** Uncapped resistance when PoB saved the overcap, else the capped value. */
 /** The character's resistance including overcap, with the campaign penalty applied; undefined when unknown. */
@@ -316,6 +334,7 @@ function itemValue(item: Item | undefined, ch: Build | undefined, target: Item |
   if (!item) return 0;
   const c = contributions(item, ctx);
   const base = itemContributions(without);
+  const guideStats = itemContributions(target);
   let v = 0;
   for (const [k, val] of Object.entries(c) as [StatKey, number][]) {
     let useful = val;
@@ -325,7 +344,8 @@ function itemValue(item: Item | undefined, ch: Build | undefined, target: Item |
       useful = Math.max(0, Math.min(val, cap - others));
       v += (val - useful) * 0.1; // overcap is worth a little
     }
-    const w = VALUE_WEIGHT[k] ?? 0.5; // resistances: 0.5
+    // Stats the guide's item for this slot has count half again as much: the guide built around them.
+    const w = (VALUE_WEIGHT[k] ?? 0.5) * (guideStats[k] ? GUIDE_STAT : 1); // resistances: 0.5
     v += useful * w;
   }
   // Mods the guide target wants that have no stat mapping: flat bonus per match.
@@ -458,6 +478,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     const reasons = diffReasons(item, old, ch, target, t.resCap, ctx, ctx.baseClass);
     if (target?.rarity === "Unique" && item.name === target.name) reasons.unshift(`+ guide target unique for ${best.slot}`);
     if (!old) reasons.unshift(`+ fills an empty ${best.slot} slot`);
+    reasons.unshift(...resDrops(item, old, ch, gd, t.resCap, ctx));
     const g = guideDefTypes(best.slot, ctx);
     const types = defTypes(item.baseType, ctx);
     const names = (ks: Iterable<keyof Defences>) => [...ks].map((k) => DEF_LABEL[k]).join("/");
