@@ -18,8 +18,11 @@ let watchClicks = false; // only while the inventory frames are shown (inventory
   else inventoryKey = code;
 });
 
+const held = new Set<number>(); // keys down now: Windows repeats a held key, and one press must toggle once
 uIOhook.on("keydown", (e) => {
   if (keyCount++ === 0) port.postMessage({ type: "first-key" });
+  const repeat = held.has(e.keycode);
+  held.add(e.keycode);
   if (CTRL.has(e.keycode)) {
     ctrlDown = true;
     return;
@@ -29,7 +32,7 @@ uIOhook.on("keydown", (e) => {
   if (ctrl && e.keycode === UiohookKey.C) port.postMessage({ type: "ctrl-c" });
   // The inventory frames follow the inventory panel: its key (I by default) opens/closes it, Esc closes panels, Enter opens chat
   // (so a typed "i" is not the inventory key). Only these three keys are passed on, never logged.
-  else if (!ctrl && !e.altKey && !e.shiftKey && !e.metaKey) {
+  else if (!repeat && !ctrl && !e.altKey && !e.shiftKey && !e.metaKey) {
     const ui = e.keycode === inventoryKey ? "inventory" : e.keycode === UiohookKey.Escape ? "escape" : e.keycode === UiohookKey.Enter ? "enter" : undefined;
     if (ui) port.postMessage({ type: "ui-key", key: ui });
   }
@@ -39,6 +42,7 @@ uIOhook.on("mousedown", (e) => {
   if (watchClicks && e.button === 1) port.postMessage({ type: "click", x: e.x, y: e.y, ctrl: ctrlDown || e.ctrlKey });
 });
 uIOhook.on("keyup", (e) => {
+  held.delete(e.keycode);
   if (CTRL.has(e.keycode)) ctrlDown = false;
 });
 setInterval(() => {

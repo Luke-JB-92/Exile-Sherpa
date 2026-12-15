@@ -268,6 +268,14 @@ function framesBounds(g: { x0: number; y0: number; x1: number; y1: number }) {
 }
 let clicksWatched = false;
 
+/** Frame spots and full cells for the diagnostics log (item names and cells only). */
+function framesDiag() {
+  const f = engine.view().frames;
+  const unchecked = new Set(f.unchecked.map((c) => c.row * 12 + c.col));
+  const map = [0, 1, 2, 3, 4].map((r) => Array.from({ length: 12 }, (_, c) => (unchecked.has(r * 12 + c) ? "?" : f.items.some((x) => c >= x.col && c < x.col + x.w && r >= x.row && r < x.row + x.h) ? "#" : ".")).join("")).join("/");
+  return `frames ${f.items.map((x) => `${x.label} @${x.col},${x.row} ${x.w}x${x.h}`).join("; ") || "none"}; cells ${map}`;
+}
+
 /**
  * One picture of the inventory grid, taken after a key press that opened the inventory frames (GGG: one
  * screen read per manual key press). Only the grid's cell colours are used; the picture is never saved.
@@ -291,7 +299,7 @@ async function pictureInventory() {
       { x: (g.x0 - d.bounds.x) * k, y: (g.y0 - d.bounds.y) * k, w: (g.x1 - g.x0) * k, h: (g.y1 - g.y0) * k },
     );
     engine.onInventoryPicture(prints);
-    diag(`inventory picture: ${engine.view().frames.unchecked.length} full cells without a frame, ${engine.view().frames.items.length} frames`);
+    diag(`inventory picture: ${engine.view().frames.unchecked.length} full cells without a frame; ${framesDiag()}`);
   } catch (e) {
     diag(`inventory picture failed: ${(e as Error).message}`);
   } finally {
@@ -383,6 +391,7 @@ async function readCopied(at?: { x: number; y: number }) {
       (kind === "item" ? `, starts "${text.split(/\r?\n/).slice(0, 3).join(" / ").slice(0, 120)}"` : `, starts with "Item Class:": ${text.trimStart().startsWith("Item Class:")}`) +
       (errorsAfter.join("|") !== errorsBefore ? `, error: ${errorsAfter.at(-1)}` : ""),
   );
+  if (kind === "item" && at && engine.p.settings.inventory) diag(`after Ctrl+C at ${Math.round(at.x)},${Math.round(at.y)}: ${framesDiag()}`);
   // Copied while playing: the overlay shows the verdict; without it, bring the main window up (no focus).
   if (kind !== "ignored" && win && !win.isVisible() && !engine.p.settings.overlay.enabled) win.showInactive();
 }

@@ -30,12 +30,12 @@ import {
   type LogSummary,
   type PriceIndex,
   addFrame,
-  cellAt,
+  gridGeometry,
   cellsOf,
   clickFrames,
   occupancy,
   placeItem,
-  reconcileFrames,
+  solveFrames,
   cellTints,
   validGrid,
   type InvFrame,
@@ -43,7 +43,7 @@ import {
 import { ascendancyById, baseClass, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.8.1";
+export const APP_VERSION = "0.8.2";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -227,7 +227,7 @@ export class Engine {
     if (!r.occupied.length) return;
     this.occupied = r.occupied;
     this.tints = cellTints(prints);
-    this.frames = reconcileFrames(this.frames, { occupied: r.occupied, tints: this.tints });
+    this.frames = solveFrames(this.frames, { occupied: r.occupied, tints: this.tints });
     this.emit();
   }
 
@@ -530,11 +530,12 @@ export class Engine {
       const key = textKey(text);
       const others = this.frames.filter((f) => f.key !== key);
       const spot = grid && at && placeItem(grid, at, size.w, size.h, { occupied: this.occupied, tints: this.tints, others });
-      const cur = grid && at && cellAt(grid, at);
-      if (spot && cur) {
+      if (spot && grid && at) {
+        const { cw, ch, left, top } = gridGeometry(grid);
         // key: the same item copied again elsewhere was moved, so its old frame goes
-        const f = { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}`, key, ac: cur.col, ar: cur.row };
-        this.frames = addFrame(this.frames, f);
+        const f = { ...spot, tone: VERDICT_TONE[v.verdict], label: `${v.verdict}: ${item.name ?? item.baseType}`, key, ac: (at.x - left) / cw, ar: (at.y - top) / ch };
+        // with a picture, all frames are placed again together; without, the new one replaces those it overlaps
+        this.frames = this.occupied ? solveFrames([...others, f], { occupied: this.occupied, tints: this.tints }) : addFrame(this.frames, f);
         this.framesShown = true; // copied over the grid: the inventory is open
       }
     } catch (e) {

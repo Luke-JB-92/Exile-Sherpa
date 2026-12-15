@@ -23,7 +23,7 @@ export interface InvFrame {
   label: string;
   /** Fingerprint of the item's text: a new frame for the same item replaces its old one (it was moved). */
   key?: string;
-  /** The cell the cursor was on at Ctrl+C. */
+  /** Where the cursor was at Ctrl+C or the last put-down, in cells (fractional: 2.7 = 70% into column 2). */
   ac?: number;
   ar?: number;
 }
@@ -130,7 +130,8 @@ export function clickFrames(s: FrameState, g: InvGrid, p: { x: number; y: number
   if (s.held) {
     if (!cell) return { frames: s.frames }; // put down outside the inventory: gone
     const spot = placeItem(g, p, s.held.w, s.held.h)!;
-    const placed = { ...s.held, ...spot };
+    const { cw, ch, left, top } = gridGeometry(g);
+    const placed = { ...s.held, ...spot, ac: (p.x - left) / cw, ar: (p.y - top) / ch };
     const under = s.frames.filter((f) => cellsOf(f).some((i) => cellsOf(placed).includes(i)));
     if (under.length > 1) return s; // the game refuses: still held
     const frames = [...s.frames.filter((f) => f !== under[0]), placed];
@@ -214,21 +215,29 @@ export function occupancy(prints: number[][], template?: number[]): { occupied: 
 }
 
 /**
- * After a picture: every frame is placed again around the cell the cursor was on at Ctrl+C (frames placed
- * before any picture were guesses); a frame whose cells are now empty goes (the item left).
+ * Places all frames together on the last picture: each around the spot the cursor was on at Ctrl+C,
+ * on full cells, off the others (two 2x2 gloves stacked in a 2x4 column only fit one way). A few passes
+ * let neighbours settle. A frame with no full spot goes (the item left); of two that still overlap, the
+ * older goes (its item was replaced).
  */
-export function reconcileFrames(frames: InvFrame[], look: GridLook): InvFrame[] {
+export function solveFrames(frames: InvFrame[], look: GridLook): InvFrame[] {
   const occ = look.occupied ?? [];
-  const out: InvFrame[] = [];
-  for (const f of frames) {
-    let next: InvFrame | undefined = f;
-    if (f.ac !== undefined && f.ar !== undefined) {
-      const s = bestSpot(f.ac + 0.5, f.ar + 0.5, f.w, f.h, { ...look, others: out });
-      next = cellsOf(s).every((i) => occ[i]) ? { ...f, col: s.col, row: s.row } : undefined;
-    } else if (!cellsOf(f).every((i) => occ[i])) next = undefined;
-    if (next) out.push(next);
+  let cur = frames.slice();
+  for (let pass = 0; pass < 4; pass++)
+    cur = cur.map((f, k) => {
+      if (f.ac === undefined || f.ar === undefined) return f;
+      const s = bestSpot(f.ac, f.ar, f.w, f.h, { ...look, others: cur.filter((_, j) => j !== k) });
+      return { ...f, col: s.col, row: s.row };
+    });
+  const kept: InvFrame[] = [];
+  for (let k = cur.length - 1; k >= 0; k--) {
+    const f = cur[k];
+    const cells = cellsOf(f);
+    if (!cells.every((i) => occ[i])) continue;
+    if (kept.some((o) => cellsOf(o).some((i) => cells.includes(i)))) continue;
+    kept.unshift(f);
   }
-  return out;
+  return kept;
 }
 
 /** Adds a frame; frames it overlaps are gone (that space now holds the new item), and so is the same item's old frame. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addFrame, cellsOf, clickFrames, gridGeometry, occupancy, placeItem, reconcileFrames, validGrid } from "../src/index.js";
+import { addFrame, cellsOf, clickFrames, gridGeometry, occupancy, placeItem, solveFrames, validGrid } from "../src/index.js";
 
 // 12 x 5 grid, 50 px cells: outer corners (1000, 600) and (1600, 850)
 const g = { x0: 1000, y0: 600, x1: 1600, y1: 850 };
@@ -75,8 +75,15 @@ describe("inventory frames", () => {
     expect(occupancy(fullBag, r.template).occupied.every(Boolean)).toBe(true);
   });
   it("after a picture, frames on empty cells go and a shifted frame moves to its full spot", () => {
-    const staff = { col: 0, row: 1, w: 2, h: 4, tone: "green", label: "staff", ac: 0, ar: 3 };
-    const gone = { col: 6, row: 0, w: 1, h: 1, tone: "yellow", label: "sold" };
-    expect(reconcileFrames([staff, gone], { occupied: full({ col: 0, row: 0, w: 2, h: 4 }) })).toEqual([{ ...staff, row: 0 }]);
+    const staff = { col: 0, row: 1, w: 2, h: 4, tone: "green", label: "staff", ac: 0.5, ar: 3.5 };
+    const gone = { col: 6, row: 0, w: 1, h: 1, tone: "yellow", label: "sold", ac: 6.5, ar: 0.5 };
+    expect(solveFrames([staff, gone], { occupied: full({ col: 0, row: 0, w: 2, h: 4 }) })).toEqual([{ ...staff, row: 0 }]);
+  });
+  it("two alike 2x2 gloves stacked in a full 2x4 column: placed together, they fit only one way", () => {
+    const occupied = full({ col: 10, row: 1, w: 2, h: 4 });
+    // both copied with the cursor near the middle of the column, where either spot would do on its own
+    const a = { col: 10, row: 2, w: 2, h: 2, tone: "salvage", label: "upper", ac: 10.5, ar: 2.4 };
+    const b = { col: 10, row: 2, w: 2, h: 2, tone: "salvage", label: "lower", ac: 10.5, ar: 3.2 };
+    expect(solveFrames([a, b], { occupied }).map((f) => [f.label, f.row])).toEqual([["upper", 1], ["lower", 3]]);
   });
 });
