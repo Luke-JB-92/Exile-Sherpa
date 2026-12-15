@@ -37,6 +37,12 @@ export interface CraftSlot {
   best?: number;
   /** Step that fills a planned slot. */
   step?: number;
+  /** Where the value sits in its tier's range: 0 = lowest roll, 1 = highest. */
+  roll?: number;
+  /** Fractured (locked), desecrated or crafted mods. */
+  kind?: "fractured" | "desecrated" | "crafted";
+  /** The guide wants this mod (only set on mods the item has). */
+  wanted?: boolean;
 }
 export interface CraftStep {
   currency: string;
@@ -117,8 +123,10 @@ export function identifyMod(data: CraftData, base: CraftBase, mod: Mod, ilvl: nu
     cands[0];
   const lad = ladder(data, base, hit);
   const t = tierInfo(lad, hit, ilvl);
+  const l = hit.lines.find((x) => x.template === mod.template);
+  const roll = l && v !== undefined && l.lo !== undefined && l.hi !== undefined && l.hi !== l.lo ? Math.max(0, Math.min(1, (v - l.lo) / (l.hi - l.lo))) : undefined;
   // The game's own tier (Ctrl+Alt+C) wins over the value lookup.
-  return { affix: mod.affix ?? hit.affix, state: "have", text: mod.text, name: hit.name, ...t, tier: mod.tier ?? t.tier, row: hit.group };
+  return { affix: mod.affix ?? hit.affix, state: "have", text: mod.text, name: hit.name, ...t, tier: mod.tier ?? t.tier, roll, row: hit.group };
 }
 
 /** Best roll of a wanted mod this base can get at its item level. */
@@ -153,7 +161,58 @@ function essenceFor(data: CraftData, base: CraftBase, r: Row, ilvl: number, budg
     .sort((a, b) => b.lvl - a.lvl)[0];
 }
 
+/** Perfect Essence (rares, item level 72+) whose own mod is a wanted one: these mods don't roll naturally. */
+function perfectFor(data: CraftData, base: CraftBase, w: CraftWant, ilvl: number) {
+  const keys = essenceKeys(base);
+  return data.essences
+    .filter(([name, lvl]) => /^Perfect/.test(name) && lvl <= ilvl)
+    .map(([name, , per]) => ({ name, lines: keys.map((k) => per[k]).find(Boolean) }))
+    .find((e) => e.lines?.some((t) => (w.template ? line(t).template === w.template : w.stat ? Object.keys(modContributions(makeMod(lowText(t), "explicit"))).includes(w.stat) : false)));
+}
+
 const AFFIX_KINDS = new Set(["explicit", "crafted", "fractured", "desecrated"]);
+const WEAPONS = /^(Bow|Claw|Crossbow|Dagger|Flail|One Hand|Two Hand|Spear|Staff|Talisman|Wand|Sceptre|Quiver)/;
+type Group = "weapon" | "armour" | "jewellery" | "belt" | "jewel";
+function group(type: string | undefined): Group | undefined {
+  if (!type) return undefined;
+  if (WEAPONS.test(type)) return "weapon";
+  if (/^(Helmet|Body Armour|Gloves|Boots|Shield|Focus)$/.test(type)) return "armour";
+  if (type === "Belt") return "belt";
+  if (/^(Amulet|Ring)$/.test(type)) return "jewellery";
+  if (/Jewel/.test(type)) return "jewel";
+  return undefined;
+}
+/**
+ * Greater / Perfect orbs only roll mods of a minimum level (Transmute/Augment 44/70, Regal/Exalted/Chaos 35/50),
+ * so they pay off on high item levels. Greater: best from item level 65, safe from 78; Perfect: best from 78.
+ */
+function orb(name: string, ilvl: number, budget: CraftBudget): { name: string; note: string } {
+  const ta = /Transmutation|Augmentation/.test(name);
+  const [g, pf] = ta ? [44, 70] : [35, 50];
+  if (budget === "best" && ilvl >= 78) return { name: `Perfect ${name}`, note: ` Perfect: only mods of level ${pf}+.` };
+  if ((budget === "best" && ilvl >= (ta ? 55 : 65)) || (budget === "safe" && ilvl >= 78)) return { name: `Greater ${name}`, note: ` Greater: only mods of level ${g}+.` };
+  return { name, note: "" };
+}
+/** Bone for a desecrated mod: Gnawed up to item level 64, Preserved above, Ancient (mod level 40+) on best endgame bases. */
+function bone(g: Group | undefined, ilvl: number, budget: CraftBudget): string | undefined {
+  const part = g === "weapon" ? "Jawbone" : g === "armour" ? "Rib" : g === "jewellery" || g === "belt" ? "Collarbone" : g === "jewel" ? "Cranium" : undefined;
+  if (!part) return undefined;
+  if (part === "Cranium") return "Preserved Cranium";
+  return `${ilvl <= 64 ? "Gnawed" : budget === "best" && ilvl >= 78 ? "Ancient" : "Preserved"} ${part}`;
+}
+/** 1.0 league Forgemark for the item class: basic up to item level 64 (limit unconfirmed), Greater above, Perfect on best endgame bases. */
+function forgemark(g: Group | undefined, ilvl: number, budget: CraftBudget): string | undefined {
+  const names: Partial<Record<Group, string[]>> = {
+    weapon: ["Crimson Iron", "Sanguine Iron", "Sovereign Iron"],
+    armour: ["Scarlet Hide", "Incurable Hide", "Undying Hide"],
+    belt: ["Scarlet Hide", "Incurable Hide", "Undying Hide"],
+    jewellery: ["Vermilion Gold", "Auric Gold", "Eternal Gold"],
+    jewel: ["Raw Bloodstone", "Raw Bloodstone", "Raw Bloodstone"],
+  };
+  const n = g && names[g];
+  return n && n[budget === "best" && ilvl >= 78 ? 2 : ilvl >= 65 ? 1 : 0];
+}
+const UPGRADING: Partial<Record<Group, string>> = { weapon: "Crimson Copper", armour: "Crimson Leather", belt: "Crimson Leather", jewellery: "Crimson Silver" };
 const QUALITY = { weapon: "Blacksmith's Whetstone", caster: "Arcanist's Etcher", armour: "Armourer's Scrap" } as const;
 
 export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data: CraftData, budget: CraftBudget = "safe"): CraftPlan {
@@ -161,8 +220,10 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   if (item.corrupted) return { ...plan, blocked: "Corrupted: no orb can change its mods any more. Only empty sockets can still take runes." };
   if (item.mirrored) return { ...plan, blocked: "Mirrored: it can't be changed." };
   if (item.rarity === "Unique") return { ...plan, blocked: "Unique: only quality, sockets and a Divine Orb (rerolls the values) work on it." };
-  if (/Flask|Charm/.test(item.itemClass ?? base.type ?? "")) plan.notes.push("Flasks and charms stay magic: Transmutation and Augmentation only.");
+  const flask = /Flask|Charm/.test(item.itemClass ?? base.type ?? "");
+  if (flask) plan.notes.push("Flasks and charms stay magic: Transmutation and Augmentation only.");
   const ilvl = item.itemLevel ?? 1;
+  const g = group(base.type);
   const step = (currency: string, text: string, risk: CraftStep["risk"], count = 1) => {
     plan.steps.push({ currency, count, text, risk });
     return plan.steps.length;
@@ -173,27 +234,41 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   }
 
   // Slots the item has now. Hybrid lines (same header, or two lines of one family) take one slot.
+  const wantedMod = (m: Mod) => wants.some((w) => (w.template ? m.template === w.template : w.stat ? (modContributions(m)[w.stat] ?? 0) > 0 : false));
   const seen = new Set<string>();
   for (const m of item.mods.filter((m) => AFFIX_KINDS.has(m.kind))) {
     const id = identifyMod(data, base, m, ilvl);
     const key = m.header ? `h${m.header}` : id?.row ? `r${id.row}` : m.text;
     if (seen.has(key)) continue;
     seen.add(key);
-    const s: CraftSlot = id ?? { affix: m.affix ?? "prefix", state: "have", text: m.text };
-    (s.affix === "prefix" ? plan.prefixes : plan.suffixes).push({ ...s, row: undefined } as CraftSlot);
+    const s: CraftSlot = { ...(id ?? { affix: m.affix ?? "prefix", state: "have", text: m.text }), wanted: wantedMod(m) };
+    if (m.kind !== "explicit") s.kind = m.kind as CraftSlot["kind"];
+    delete (s as { row?: string }).row;
+    (s.affix === "prefix" ? plan.prefixes : plan.suffixes).push(s);
   }
+  const haves = [...plan.prefixes, ...plan.suffixes];
   const has = (w: CraftWant) =>
     item.mods.some((m) => AFFIX_KINDS.has(m.kind) && (w.template ? m.template === w.template : w.stat ? (modContributions(m)[w.stat] ?? 0) > 0 : false));
-  const crafted = item.mods.some((m) => m.kind === "crafted");
+  const crafted = haves.some((h) => h.kind === "crafted");
+  const desecrated = haves.some((h) => h.kind === "desecrated");
+  const fractured = haves.some((h) => h.kind === "fractured");
 
-  // Wanted mods the item misses, as planned slots.
+  // Wanted mods the item misses, as planned slots; the ones with no room on their side are "unplaced".
   const planned: { row: Row; slot: CraftSlot }[] = [];
+  const unplaced: Row[] = [];
+  let perfectWant: { name: string; lines: string[] } | undefined;
   for (const w of wants.filter((w) => !has(w))) {
     const r = wantedRow(data, base, w, ilvl);
-    if (!r || planned.some((p) => p.row.group === r.group)) continue;
+    if (!r && !perfectWant && !crafted && budget !== "cheap" && !flask) {
+      const pe = perfectFor(data, base, w, ilvl);
+      if (pe?.lines) perfectWant = { name: pe.name, lines: pe.lines };
+    }
+    if (!r || planned.some((p) => p.row.group === r.group) || unplaced.some((u) => u.group === r.group)) continue;
     const side = r.affix === "prefix" ? plan.prefixes : plan.suffixes;
-    const room = 3 - side.length;
-    if (room <= 0) continue;
+    if (side.length >= 3) {
+      unplaced.push(r);
+      continue;
+    }
     const t = tierInfo(ladder(data, base, r), r, ilvl);
     const slot: CraftSlot = { affix: r.affix, state: "planned", text: r.text, name: r.name, tiers: t.tiers, tier: t.tier, best: t.tier };
     side.push(slot);
@@ -204,15 +279,19 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   let rarity = item.rarity;
   const count = (side: "prefix" | "suffix") => (side === "prefix" ? plan.prefixes : plan.suffixes).filter((s) => s.state !== "open").length;
   if (rarity === "Normal") {
-    step("Orb of Transmutation", "Makes it magic with 1 random mod.", "gamble");
-    step("Orb of Augmentation", "Adds a 2nd random mod.", "gamble");
+    const t = orb("Orb of Transmutation", ilvl, budget);
+    const a = orb("Orb of Augmentation", ilvl, budget);
+    step(t.name, `Makes it magic with 1 random mod.${t.note}`, "gamble");
+    step(a.name, `Adds a 2nd random mod.${a.note}`, "gamble");
     rarity = "Magic";
-  } else if (rarity === "Magic" && plan.prefixes.length + plan.suffixes.length < 2) {
-    step("Orb of Augmentation", "Adds a 2nd random mod. Do this before the Regal or Essence: they only add one.", "gamble");
+  } else if (rarity === "Magic" && haves.length < 2) {
+    const a = orb("Orb of Augmentation", ilvl, budget);
+    step(a.name, `Adds a 2nd random mod. Do this before the Regal or Essence: they only add one.${a.note}`, "gamble");
   }
   let queue = [...planned];
-  if (rarity === "Magic") {
-    const ess = crafted ? undefined : queue.map((p) => ({ p, e: essenceFor(data, base, p.row, ilvl, budget) })).find((x) => x.e);
+  if (rarity === "Magic" && !flask) {
+    // A planned Perfect Essence needs the one crafted-mod slot: Regal now, not an essence.
+    const ess = crafted || perfectWant ? undefined : queue.map((p) => ({ p, e: essenceFor(data, base, p.row, ilvl, budget) })).find((x) => x.e);
     if (ess?.e) {
       const lines = show(ess.e.lines!.join(", "));
       const n = step(ess.e.name, `Makes it rare and adds ${lines} for sure. Keeps its mods.`, "safe");
@@ -221,12 +300,35 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       queue = queue.filter((p) => p !== ess.p);
     } else {
       const first = queue.shift();
-      const n = step("Regal Orb", `Makes it rare, keeps its mods and adds 1 random mod${first ? `: with luck ${first.row.name} (${first.slot.text})` : ""}.`, "gamble");
+      const r = orb("Regal Orb", ilvl, budget);
+      const why = perfectWant ? ` A Regal, not an essence: the ${perfectWant.name} later needs the item's one crafted-mod slot.` : "";
+      const n = step(r.name, `Makes it rare, keeps its mods and adds 1 random mod${first ? `: with luck ${first.row.name} (${first.slot.text})` : ""}.${r.note}${why}`, "gamble");
       if (first) first.slot.step = n;
     }
     rarity = "Rare";
   }
   if (rarity === "Rare") {
+    const ex = orb("Exalted Orb", ilvl, budget);
+    // Endgame: with exactly 4 mods and at least 2 wanted, a Fracturing Orb locks one for good (1.0: desecrated mods don't count).
+    const fracturable = haves.filter((h) => h.kind !== "desecrated");
+    const keep = fracturable.filter((h) => h.wanted).length;
+    if (budget === "best" && ilvl >= 75 && item.rarity === "Rare" && !fractured && fracturable.length === 4 && haves.length === 4 && keep >= 2)
+      step("Fracturing Orb", `Now, while it has 4 mods: locks 1 of them for good, ${keep} in 4 it's one you want. A locked useless mod stays forever.`, "risky");
+    // Perfect Essence for a mod only it gives: removes a random mod first. Best: an omen limits that to the side with no wanted mod.
+    if (perfectWant) {
+      const pj = haves.filter((h) => h.affix === "prefix");
+      const sj = haves.filter((h) => h.affix === "suffix");
+      const clean = (hs: CraftSlot[]) => hs.length > 0 && hs.every((h) => !h.wanted && h.kind !== "fractured");
+      const side = clean(pj) ? "prefix" : clean(sj) ? "suffix" : undefined;
+      const lines = show(perfectWant.lines.join(", "));
+      if (budget === "best" && side && haves.some((h) => h.wanted)) {
+        step(`Omen of ${side === "prefix" ? "Sinistral" : "Dextral"} Crystallisation`, `Right-click it first: the Perfect Essence then removes only a ${side}, none of which you need.`, "safe");
+        step(perfectWant.name, `Removes a ${side}, then adds ${lines} for sure. Only this essence gives that mod.`, "safe");
+      } else {
+        const keep = haves.filter((h) => h.wanted);
+        step(perfectWant.name, `Removes a random mod${keep.length ? ` (it may hit ${names2(keep)})` : ""}, then adds ${lines} for sure. Only this essence gives that mod.`, keep.length ? "risky" : "safe");
+      }
+    }
     for (const p of queue) {
       const other = p.row.affix === "prefix" ? "suffix" : "prefix";
       // Best: an omen makes the Exalted Orb add only the side the wanted mod is on (pointless when the other side is full).
@@ -236,32 +338,73 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
           `Right-click it in your inventory first: the next Exalted Orb adds only a ${p.row.affix}.`,
           "safe",
         );
-      p.slot.step = step("Exalted Orb", `Adds 1 random mod, aiming for ${p.row.name} (${p.slot.text}). If it misses, re-copy the item: the plan adapts.`, "gamble");
+      p.slot.step = step(ex.name, `Adds 1 random mod, aiming for ${p.row.name} (${p.slot.text}). If it misses, re-copy the item: the plan adapts.${ex.note}`, "gamble");
     }
-    const open = 6 - count("prefix") - count("suffix");
+
+    let open = 6 - count("prefix") - count("suffix");
+    // One open slot can take a desecrated mod instead: you pick 1 of 3 at the Well of Souls.
+    const b = bone(g, ilvl, budget);
+    if (open > 0 && budget !== "cheap" && !desecrated && b) {
+      step(b, `Adds a hidden desecrated mod in an open slot. Reveal it at the Well of Souls and pick the best of 3${budget === "best" ? " (Omen of Abyssal Echoes first lets you reroll the 3 once)" : ""}.`, "gamble");
+      open--;
+    }
     if (open > 0 && budget === "cheap") plan.notes.push(`${open} slot${open > 1 ? "s stay" : " stays"} open: filling them takes Exalted Orbs, which are rare in the campaign. Keep them for trades or later.`);
     else if (open >= 2 && budget === "best") {
       const pairs = Math.floor(open / 2);
       step("Omen of Greater Exaltation", `Right-click it before an Exalted Orb: that orb adds two random mods.`, "safe", pairs);
-      step("Exalted Orb", `Fills the ${open} open slots${pairs > 1 ? `, two at a time` : ""}${open % 2 ? ", the last one alone" : ""}.`, "gamble", pairs + (open % 2));
-    } else if (open > 0) step("Exalted Orb", `Fills the ${open} open slot${open > 1 ? "s" : ""} with random mods.`, "gamble", open);
-    const full = plan.prefixes.length >= 3 && plan.suffixes.length >= 3;
-    if (full && wants.some((w) => !has(w) && !planned.some((p) => wantedRow(data, base, w, ilvl)?.group === p.row.group))) {
-      if (budget === "cheap") plan.notes.push("It's full and still misses a mod: a Chaos Orb could swap one, but they are rare in the campaign.");
-      else {
+      step(ex.name, `Fills the ${open} open slots${pairs > 1 ? `, two at a time` : ""}${open % 2 ? ", the last one alone" : ""}.${ex.note}`, "gamble", pairs + (open % 2));
+    } else if (open > 0) step(ex.name, `Fills the ${open} open slot${open > 1 ? "s" : ""} with random mods.${ex.note}`, "gamble", open);
+
+    // A wanted mod whose side is full: swap a mod out. Safest route first.
+    const u = unplaced[0];
+    if (u) {
+      const side = u.affix === "prefix" ? plan.prefixes : plan.suffixes;
+      const junk = side.filter((h) => h.state === "have" && !h.wanted && h.kind !== "fractured");
+      const allJunk = side.every((h) => h.state === "have" && !h.wanted && h.kind !== "fractured");
+      const sideOmen = u.affix === "prefix" ? "Sinistral" : "Dextral";
+      const desJunk = junk.find((h) => h.kind === "desecrated");
+      const fm = forgemark(g, ilvl, budget);
+      const names = (hs: CraftSlot[]) => hs.map((h) => h.name ?? h.text).join(", ");
+      if (budget === "cheap") plan.notes.push(`It still misses ${u.name} (${u.text}), but its ${u.affix}es are full. Swapping one out takes Chaos Orbs or better, which are rare in the campaign.`);
+      else if (budget === "best" && desJunk) {
+        step("Omen of Light", "Right-click it first: the next Orb of Annulment removes only the desecrated mod.", "safe");
+        step("Orb of Annulment", `Removes ${desJunk.name ?? desJunk.text} (desecrated), freeing a ${u.affix}.`, "safe");
+        step(`Omen of ${sideOmen} Exaltation`, `The next Exalted Orb adds only a ${u.affix}.`, "safe");
+        step(ex.name, `Adds a ${u.affix}, aiming for ${u.name} (${u.text}).${ex.note}`, "gamble");
+      } else if (fm && junk.length && !fractured)
+        step(fm, `1.0 league: mark ${names(junk)} with it, then reforge at Varric's Reforging Bench. Each marked mod becomes a new random mod and is locked (fractured) for good. You pick what goes, not what comes.`, "gamble", junk.length);
+      else if (budget === "best" && allJunk) {
+        step(`Omen of ${sideOmen} Erasure`, `Right-click it first: the next Chaos Orb removes only a ${u.affix} and adds a ${u.affix} back.`, "safe");
+        step(orb("Chaos Orb", ilvl, budget).name, `Swaps a ${u.affix}, aiming for ${u.name} (${u.text}).`, "gamble");
+      } else {
         if (budget === "best") step("Omen of Whittling", "Right-click it first: the next Chaos Orb removes the lowest-level mod instead of a random one.", "safe");
-        step("Chaos Orb", "Full: removes a mod and adds a random one. Only if a mod is useless.", "risky");
+        step(orb("Chaos Orb", ilvl, budget).name, "Full: removes a mod and adds a random one. Only if a mod is useless.", "risky");
       }
     }
+
+    // Campaign: an Upgrading Forgemark raises a wanted mod one tier (item level 35 and below).
+    const up = UPGRADING[g ?? "jewel"];
+    const low = haves.filter((h) => h.wanted && h.tier && h.tier > 1 && h.kind !== "fractured").sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))[0];
+    if (up && low && ilvl <= 35 && !fractured && !plan.steps.some((s) => s.text.startsWith("1.0 league")))
+      step(up, `1.0 league: mark ${low.name ?? low.text} (T${low.tier}) with it and reforge at Varric's Reforging Bench: it goes up one tier.`, "safe");
+
+    // Endgame, last: a Divine Orb rerolls every value within its tier, worth it when a wanted mod rolled low.
+    const lowRoll = haves.filter((h) => h.wanted && h.roll !== undefined && h.roll < 0.5);
+    if (budget === "best" && ilvl >= 65 && lowRoll.length)
+      step("Divine Orb", `Last, once the mods are final: rerolls every value within its tier. ${names2(lowRoll)} rolled low.`, "gamble");
   }
   const q = craftKind(item.itemClass ?? base.type, item.baseType);
   if (q && q !== "jewellery" && (item.quality ?? 0) < 20) step(QUALITY[q], `Quality to 20% (now ${item.quality ?? 0}%): more of the base's stats.`, "safe", Math.ceil((20 - (item.quality ?? 0)) / 5));
 
   // Rares have 3 + 3 room (the plan ends rare); flasks and charms stay magic with 1 + 1.
-  const max = /Flask|Charm/.test(item.itemClass ?? base.type ?? "") ? 1 : 3;
+  const max = flask ? 1 : 3;
   plan.maxPrefix = plan.maxSuffix = max;
   for (const side of [plan.prefixes, plan.suffixes] as const)
     while (side.length < max) side.push({ affix: side === plan.prefixes ? "prefix" : "suffix", state: "open", text: "open" });
   if (crafted) plan.notes.push("It already has a crafted mod: no essence can be used on it.");
+  if (desecrated) plan.notes.push("It has a desecrated mod: no bone can be used on it. If it's still hidden, reveal it at the Well of Souls.");
+  if (fractured) plan.notes.push("It has a fractured mod: that one can't be changed, and no Forgemark works on it.");
   return plan;
 }
+
+const names2 = (hs: CraftSlot[]) => hs.map((h) => h.name ?? h.text).join(", ");

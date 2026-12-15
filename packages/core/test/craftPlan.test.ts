@@ -23,15 +23,16 @@ describe("crafting planner", () => {
     expect(p.suffixes[0]).toMatchObject({ state: "have", name: "of the Seal", tier: 8, tiers: 8 });
     expect(p.suffixes[1]).toMatchObject({ state: "planned", step: 1 });
     expect(p.prefixes[1]).toMatchObject({ state: "planned", name: "Shade's", step: 2 });
-    expect(p.steps.map((s) => s.currency)).toEqual(["Lesser Essence of Insulation", "Exalted Orb", "Exalted Orb", "Armourer's Scrap"]);
-    expect(p.steps[2].count).toBe(2);
+    // one open slot takes a Gnawed bone (campaign item level), the other an Exalted Orb
+    expect(p.steps.map((s) => s.currency)).toEqual(["Lesser Essence of Insulation", "Exalted Orb", "Gnawed Rib", "Exalted Orb", "Armourer's Scrap"]);
+    expect(p.steps[3].count).toBe(1);
   });
   it("the budget changes the steps: cheap leaves slots open, best adds omen steps", () => {
     const wants = [{ stat: "fireRes" as const, required: true }, { template: "#% increased Evasion Rating", required: false }];
     const cheap = craftPlan(hood, hoodBase, wants, data, "cheap").steps.map((s) => s.currency);
     expect(cheap).toEqual(["Lesser Essence of Insulation", "Exalted Orb", "Armourer's Scrap"]);
     const best = craftPlan(hood, hoodBase, wants, data, "best");
-    expect(best.steps.map((s) => s.currency)).toEqual(["Lesser Essence of Insulation", "Omen of Sinistral Exaltation", "Exalted Orb", "Omen of Greater Exaltation", "Exalted Orb", "Armourer's Scrap"]);
+    expect(best.steps.map((s) => s.currency)).toEqual(["Lesser Essence of Insulation", "Omen of Sinistral Exaltation", "Exalted Orb", "Gnawed Rib", "Exalted Orb", "Armourer's Scrap"]);
     expect(best.prefixes[1]).toMatchObject({ name: "Shade's", step: 3 });
   });
   it("reads the game's tier and side from Ctrl+Alt+C", () => {
@@ -52,5 +53,66 @@ Item Level: 14
     expect(craftPlan({ ...hood, corrupted: true }, hoodBase, [], data).blocked).toMatch(/^Corrupted/);
     expect(craftPlan({ ...hood, rarity: "Unique" }, hoodBase, [], data).blocked).toMatch(/^Unique/);
     expect(craftPlan({ ...hood, unidentified: true }, hoodBase, [], data).steps[0].currency).toBe("Scroll of Wisdom");
+  });
+});
+
+describe("map and endgame routes", () => {
+  const vestBase = { type: "Body Armour", subType: "Evasion", tags: (crafting.baseTags as Record<string, string[]>)["Leather Vest"] };
+  const vest = (rarity: string, ilvl: number, pre: string[], suf: string[], des?: string) =>
+    parseItemText(
+      `Item Class: Body Armours\nRarity: ${rarity}\n${rarity === "Rare" ? "Doom Coat\n" : ""}Leather Vest\n--------\nEvasion Rating: 30\n--------\nItem Level: ${ilvl}\n--------\n` +
+        [...pre.map((m) => `{ Prefix Modifier "P" }\n${m}`), ...suf.map((m) => `{ Suffix Modifier "S" }\n${m}`), ...(des ? [`{ Desecrated Suffix Modifier "of the Hunt" (Tier: 2) }\n${des}`] : [])].join("\n") +
+        "\n",
+      { resolveBase: () => "Leather Vest" },
+    );
+  const lifeFire = [{ stat: "life" as const, required: true }, { stat: "fireRes" as const, required: true }];
+  const cur = (p: ReturnType<typeof craftPlan>) => p.steps.map((s) => s.currency);
+
+  it("Greater and Perfect orbs on high item level bases, by budget", () => {
+    const white = vest("Normal", 80, [], []);
+    expect(cur(craftPlan(white, vestBase, [], data, "cheap")).slice(0, 2)).toEqual(["Orb of Transmutation", "Orb of Augmentation"]);
+    expect(cur(craftPlan(white, vestBase, [], data, "safe")).slice(0, 2)).toEqual(["Greater Orb of Transmutation", "Greater Orb of Augmentation"]);
+    expect(cur(craftPlan(white, vestBase, [], data, "best")).slice(0, 2)).toEqual(["Perfect Orb of Transmutation", "Perfect Orb of Augmentation"]);
+  });
+
+  it("Perfect Essence for a mod only it gives: Regal first, then the essence; best limits the removal to the useless side", () => {
+    const wants = [{ template: "#% increased maximum Life", required: true }, { stat: "fireRes" as const, required: true }];
+    const magic = craftPlan(vest("Magic", 80, ["+30 to maximum Mana"], ["+20% to Fire Resistance"]), vestBase, wants, data, "safe");
+    expect(cur(magic)[0]).toBe("Greater Regal Orb");
+    expect(magic.steps[0].text).toContain("Perfect Essence of the Body later needs the item's one crafted-mod slot");
+    expect(cur(magic)[1]).toBe("Perfect Essence of the Body");
+    expect(magic.steps[1].risk).toBe("risky");
+    const best = craftPlan(vest("Rare", 80, ["+30 to maximum Mana"], ["+20% to Fire Resistance"]), vestBase, wants, data, "best");
+    expect(cur(best).slice(0, 2)).toEqual(["Omen of Sinistral Crystallisation", "Perfect Essence of the Body"]);
+    expect(best.steps[1].risk).toBe("safe");
+  });
+
+  it("full and missing a mod: Omen of Light on a useless desecrated mod (best), Forgemarks (safe)", () => {
+    const full = vest("Rare", 70, ["+30 to maximum Mana", "+20 to Evasion Rating", "+10 to Stun Threshold"], ["+20% to Fire Resistance", "+10 to Dexterity"], "+8 to Intelligence");
+    const wants = [{ stat: "fireRes" as const, required: true }, { stat: "coldRes" as const, required: true }];
+    const best = craftPlan(full, vestBase, wants, data, "best");
+    expect(cur(best)).toEqual(expect.arrayContaining(["Omen of Light", "Orb of Annulment", "Omen of Dextral Exaltation", "Greater Exalted Orb"]));
+    const safe = craftPlan(full, vestBase, wants, data, "safe");
+    const fm = safe.steps.find((s) => s.currency === "Incurable Hide")!;
+    expect(fm.count).toBe(2); // the dexterity and the desecrated suffix
+    expect(fm.text).toContain("Varric's Reforging Bench");
+    expect(best.notes.join(" ")).toContain("no bone");
+  });
+
+  it("endgame: Fracturing Orb at exactly 4 mods with 2 wanted, Divine Orb last when a wanted mod rolled low", () => {
+    const four = vest("Rare", 80, ["+30 to maximum Mana", "+40 to maximum Life"], ["+11% to Fire Resistance", "+10 to Dexterity"]);
+    const p = craftPlan(four, vestBase, lifeFire, data, "best");
+    expect(cur(p)[0]).toBe("Fracturing Orb");
+    expect(p.steps[0].text).toContain("2 in 4");
+    const lowRoll = [...p.prefixes, ...p.suffixes].some((s) => s.wanted && s.roll !== undefined && s.roll < 0.5);
+    expect(lowRoll).toBe(true);
+    expect(cur(p).at(-2)).toBe("Divine Orb");
+    expect(cur(craftPlan(four, vestBase, lifeFire, data, "safe"))).not.toContain("Fracturing Orb");
+  });
+
+  it("campaign: an Upgrading Forgemark raises a wanted mod one tier (item level 35 and below)", () => {
+    const p = craftPlan(hood, hoodBase, [{ stat: "life", required: true }], data, "safe");
+    const up = p.steps.find((s) => s.currency === "Crimson Leather");
+    expect(up?.text).toContain("Hale (T10)");
   });
 });
