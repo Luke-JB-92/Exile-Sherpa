@@ -252,6 +252,16 @@ function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?:
   return s + guideBaseBonus(item, slot, ctx) - guideBaseBonus(old, slot, ctx);
 }
 
+/**
+ * How much better `item` is than `old` in `slot`, on the verdict's own scale (weapon DPS, defences, weighted stats,
+ * resistances up to the cap). `without` is what the slot holds now, so resistances count as if it were swapped out.
+ */
+export function slotGain(item: Item, old: Item, slot: string, ctx: VerdictContext, without: Item | undefined = ctx.character?.items[slot]): number {
+  const cap = { ...DEFAULT_THRESHOLDS, ...ctx.thresholds }.resCap;
+  const target = ctx.stageBuild?.items[slot];
+  return itemValue(item, ctx.character, target, cap, without, ctx) - itemValue(old, ctx.character, target, cap, without, ctx) + baseScore(item, old, ctx, ctx.baseClass, slot);
+}
+
 /** The character's total defences: PoB's totals, else the sum over its equipped armour pieces. */
 function charDefences(ctx: VerdictContext): Defences | undefined {
   const ch = ctx.character;

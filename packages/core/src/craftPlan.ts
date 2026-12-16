@@ -12,6 +12,8 @@ export type CraftEssenceRow = [string, number, Record<string, string[]>];
 export interface CraftData {
   mods: CraftModRow[];
   essences: CraftEssenceRow[];
+  /** Runes and soul cores: name, slot key ("weapon", "caster", "armour" or a class like "bow"), level requirement, mod lines. */
+  runes?: [string, string, number, string[]][];
 }
 /** The base being crafted: PoB type ("Helmet"), subType and tags ("dex_armour", "helmet", ...). */
 export interface CraftBase {

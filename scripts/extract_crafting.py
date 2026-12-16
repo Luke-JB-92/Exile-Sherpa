@@ -44,5 +44,20 @@ for f in sorted(os.listdir(bd)):
     for m in re.finditer(r'itemBases\["([^"]+)"\] = \{(.*?)\n\}',s,re.S):
         tg=re.search(r'\n\ttags = \{([^}]*)\}',m.group(2)); nm=re.search(r'\n\tname = "([^"]+)"',m.group(2))
         if tg and nm and 'hidden = true' not in m.group(2): tags[nm.group(1)]=[t for t in re.findall(r'(\w+) = true',tg.group(1)) if t!='default' and not t.endswith('_basetype')]
-json.dump({'source':'Path of Building Community (PoE2), MIT licence; item data (c) Grinding Gear Games','mods':mods,'essences':ess,'baseTags':tags},open(out,'w',encoding='utf-8'),separators=(',',':'))
-print(len(mods),'mods',len(ess),'essences',len(tags),'bases')
+# runes and soul cores: [name, slot key ("weapon", "caster", "armour", or a class like "bow"/"gloves"), level requirement, mod lines]
+runes=[]; name=key=typ=None; lines=[]; lvl=0; depth=0
+for l in open(os.path.join(data,'ModRunes.lua'),encoding='utf-8'):
+    if m:=re.match(r'^\t\["([^"]+)"\] = \{',l): name=m.group(1); continue
+    if m:=re.match(r'^\t\t\["([^"]+)"\] = \{',l): key=m.group(1); lines=[]; lvl=0; typ=None; depth=0; continue
+    if key is None: continue
+    if re.match(r'^\t\t\t\t\w+ = \{\s*$',l): depth+=1; continue  # bonded = { ... }: a second mod set, skipped
+    if depth and re.match(r'^\t\t\t\t\},',l): depth-=1; continue
+    if depth: continue
+    if m:=re.match(r'^\t\t\t\ttype = "(\w+)"',l): typ=m.group(1)
+    elif m:=re.match(r'^\t\t\t\t"(.+)",\s*$',l): lines.append(m.group(1))
+    elif m:=re.match(r'^\t\t\t\tlevelReq = (\d+)',l): lvl=int(m.group(1))
+    elif re.match(r'^\t\t\},',l):
+        if typ in('Rune','SoulCore') and lines: runes.append([name,key,lvl,lines])
+        key=None
+json.dump({'source':'Path of Building Community (PoE2), MIT licence; item data (c) Grinding Gear Games','mods':mods,'essences':ess,'baseTags':tags,'runes':runes},open(out,'w',encoding='utf-8'),separators=(',',':'))
+print(len(mods),'mods',len(ess),'essences',len(tags),'bases',len(runes),'rune rows')

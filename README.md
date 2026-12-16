@@ -42,7 +42,7 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
   - It also recognises good bases to craft on.
   - Flasks and charms are judged on their own numbers.
   - Jewels are judged against the jewel your build wants. Guides don't name jewels, so Sherpa picks the colour and mods from your main skill, weapon and armour. It also compares them with the jewels you have socketed in Path of Building.
-- **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots.
+- **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots. Items with rune sockets get the rune that helps your build most.
 - **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it.
 - **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, your best upgrade and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
 

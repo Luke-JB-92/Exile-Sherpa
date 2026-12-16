@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## Unreleased
+
+- Crafting tab: rune advice. For an item with rune sockets, a step names the rune that helps most: each Lesser/normal/Greater rune your level allows is put in the item and scored like an item verdict (weapon DPS, defences, resistances up to the cap, stats your guide's item has). Soul cores and named runes only when you counted one with Ctrl+C. It also names the best of the runes you counted. Guides don't name runes (Maxroll .build files have no gear), so this is rule-based. Rune data from Path of Building (MIT).
+
 ## 0.12.2 (2026-12-16)
 
 - Crafting tab: a step that marks, removes or upgrades a mod frames that mod on the item card with its step number, and names it by its text instead of the affix name (plain Ctrl+C in game shows no names).

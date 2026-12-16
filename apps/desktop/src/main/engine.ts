@@ -49,6 +49,8 @@ import {
   passiveTrail,
   jewelTarget,
   type JewelTarget,
+  runeStep,
+  type VerdictContext,
 } from "@exile-sherpa/core";
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
@@ -579,6 +581,11 @@ export class Engine {
     if (!c || !item) return undefined;
     const wants = /Jewel/i.test(item.itemClass ?? baseClass(item.baseType) ?? "") ? this.wantsFor(item, c.slot, stageBuild) : (doll?.find((d) => d.slot === c.slot)?.wants ?? []);
     const plan = craftPlan(item, craftBase(item.baseType), wants, craftData, c.budget ?? "safe");
+    const rune = !plan.blocked && c.slot ? runeStep(item, c.slot, this.verdictCtx(item, stageBuild), craftData, c.counts) : undefined;
+    if (rune) {
+      const vaal = plan.steps.findIndex((s) => s.currency === "Vaal Orb"); // corrupting stays the very last step
+      plan.steps.splice(vaal < 0 ? plan.steps.length : vaal, 0, rune);
+    }
     this.craftFirst = plan.steps[0]?.currency;
     const offline = this.p.settings.offline;
     return {
@@ -658,27 +665,31 @@ export class Engine {
     return "ignored";
   }
 
+  /** What the verdict (and the rune advisor) needs about the character, guide stage and game data. */
+  private verdictCtx(item: Item, sb: Build | undefined): VerdictContext {
+    return {
+      character: this.character,
+      stageBuild: sb,
+      jewel: this.jewel(sb),
+      prices: this.prices,
+      thresholds: this.p.settings.thresholds,
+      baseClass: baseClass(item.baseType),
+      weaponBase,
+      defenceBase,
+      flaskBase,
+      skillWeapons,
+      classOf: baseClass,
+      resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,
+    };
+  }
+
   checkItem(text: string, at?: { x: number; y: number }) {
     try {
       const item = parseItemText(text, { resolveBase: (n) => resolveBase(n) });
       const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
       const stage = pickStage(this.p.guide, level, this.p.settings.stageOverride);
       const sb = stage ? this.stageBuild(stage, level) : undefined;
-      const v = itemVerdict(item, {
-        character: this.character,
-        stageBuild: sb,
-        jewel: this.jewel(sb),
-        stageLabel: stage?.label,
-        prices: this.prices,
-        thresholds: this.p.settings.thresholds,
-        baseClass: baseClass(item.baseType),
-        weaponBase,
-        defenceBase,
-        flaskBase,
-        skillWeapons,
-        classOf: baseClass,
-        resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,
-      });
+      const v = itemVerdict(item, { ...this.verdictCtx(item, sb), stageLabel: stage?.label });
       if (v.verdict === "Equip" || v.verdict === "Craft base") {
         const steps = this.planLines(item, this.wantsFor(item, v.slot, sb));
         if (steps.length) v.craft = steps;
