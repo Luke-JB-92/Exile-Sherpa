@@ -569,6 +569,8 @@ function loadDemo() {
   engine.useCode(demoStage3, "stage", "Endgame");
   engine.useCode(demoChar, "character");
   engine.checkItem(demoItem);
+  // overlay screenshot: also show the town reminder
+  if (process.env.SHERPA_TAB === "overlay") engine.onLogEvents([{ type: "zone", zoneId: "G1_town", areaLevel: 15, isTown: true, isHideout: false }], true);
 }
 
 function createWindow() {
@@ -619,7 +621,9 @@ function createWindow() {
     consoleErrors++;
     console.log(`[render-process-gone] ${d.reason}`);
   });
-  void win.loadFile(join(__dirname, "../renderer/index.html"), process.env.SHERPA_TAB ? { query: { tab: process.env.SHERPA_TAB } } : undefined);
+  // SHERPA_TAB=overlay (with SHERPA_SCREENSHOT): draw the overlay panel in the main window, to check it without the game.
+  if (process.env.SHERPA_TAB === "overlay") void win.loadFile(join(__dirname, "../renderer/overlay.html"));
+  else void win.loadFile(join(__dirname, "../renderer/index.html"), process.env.SHERPA_TAB ? { query: { tab: process.env.SHERPA_TAB } } : undefined);
 
   if (SCREENSHOT) {
     win.webContents.once("did-finish-load", () => {

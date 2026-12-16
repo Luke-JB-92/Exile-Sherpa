@@ -80,6 +80,8 @@ export interface ViewState {
   /** Last copied items' verdicts, newest first (max 4). */
   recentVerdicts: (Verdict & { itemName: string; at: number })[];
   hint?: string;
+  /** In town or hideout since the last character refresh: remind to save in PoB. pobLevel/level when they differ. */
+  town?: { viaFile: boolean; pobLevel?: number; level?: number };
   log: { path?: string; found: boolean; activeChar?: string; lastZone?: string };
   prices: { status: "ok" | "stale" | "offline" | "none"; fetchedAt?: number; count: number };
   hotkeyError?: string;

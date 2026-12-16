@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
-import "@fontsource/marcellus/latin-400.css";
 import "./overlay.css";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { keyLabel, overlayText } from "./overlayText";
+import { FRESH_MS, keyLabel, overlayText } from "./overlayText";
 import logoUrl from "../../branding/logo.svg";
 
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
@@ -19,6 +18,16 @@ function Overlay() {
     void window.sherpa.getState().then(setS);
     return window.sherpa.onState(setS);
   }, []);
+  // Re-render when a fresh verdict stops leading the card.
+  const [, tick] = useState(0);
+  const at = s?.verdict?.at;
+  useEffect(() => {
+    if (!at) return;
+    const left = at + FRESH_MS - Date.now();
+    if (left <= 0) return;
+    const id = setTimeout(() => tick((n) => n + 1), left + 50);
+    return () => clearTimeout(id);
+  }, [at]);
   if (!s) return null;
   const t = overlayText(s);
   const o = s.settings.overlay;
@@ -105,13 +114,14 @@ function Overlay() {
         ) : (
           <>
             {t.notice && <span className="gold">{t.notice.title}</span>}
+            {t.town && !t.notice && <span className="gold">Save PoB</span>}
             {gaps}
             <button className="next" title="Show more" {...hot} onClick={toggle}>
               {t.next}
             </button>
-            {t.last && (
-              <span className="last" title={t.last.text}>
-                <span className={t.last.tone}>{t.last.text.split(" · ")[0]}</span> {t.last.text.split(" · ").slice(1).join(" · ")}
+            {t.item && (
+              <span className="last" title={`${t.item.kind} · ${t.item.name}`}>
+                <span className={t.item.tone}>{t.item.kind}</span> {t.item.name}
               </span>
             )}
           </>
@@ -120,32 +130,51 @@ function Overlay() {
       </div>
       {o.card && (
         <div className="body">
-          {t.notice && (
-            <div className="gc">
-              <i className="dia" />
-              <span>
-                {t.notice.title}: {t.notice.text} · {t.notice.more}
-              </span>
+          {t.town && (
+            <div className="town">
+              {t.town.text}
+              {t.town.more && <span className="more"> · {t.town.more}</span>}
             </div>
           )}
-          {t.cols.length > 0 ? (
-            <div className="cols">
-              {t.cols.map((c) => (
-                <div key={c.label} className="col">
-                  <span className="label">{c.label}</span>
-                  <span className={`text ${c.tone ?? ""}`} title={c.text}>
-                    {c.text}
-                  </span>
-                  {c.sub && (
-                    <span className="sub" title={c.sub}>
-                      {c.sub}
-                    </span>
-                  )}
-                </div>
-              ))}
+          {t.notice && (
+            <div className="town">
+              {t.notice.title}: {t.notice.text} · {t.notice.more}
             </div>
-          ) : (
-            <div className="empty">{t.next}</div>
+          )}
+          {t.item?.fresh && (
+            <div className={`band ${t.item.tone}`}>
+              <div className="one">
+                <span className="chip">{t.item.kind}</span>
+                <span className="name" title={t.item.name}>
+                  {t.item.name}
+                </span>
+              </div>
+              {t.item.why && <div className="sub" title={t.item.why}>{t.item.why}</div>}
+            </div>
+          )}
+          {t.rows.map((r) => (
+            <div key={r.label} className="row">
+              <span className="label">{r.label}</span>
+              <div className="cell">
+                <div className="text" title={r.text}>
+                  {r.text}
+                </div>
+                {r.sub && (
+                  <div className="sub" title={r.sub}>
+                    {r.sub}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          {!t.rows.length && !t.item && <div className="row empty">{t.next}</div>}
+          {t.item && !t.item.fresh && (
+            <div className="row">
+              <span className="label">Last</span>
+              <div className="cell text" title={`${t.item.kind} · ${t.item.name}`}>
+                <span className={t.item.tone}>{t.item.kind}</span> {t.item.name}
+              </div>
+            </div>
           )}
           {handle}
         </div>

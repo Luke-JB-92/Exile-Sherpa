@@ -50,7 +50,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.13";
+export const APP_VERSION = "0.10.14";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -173,6 +173,8 @@ export class Engine {
   /** Newest first, at most 4. */
   private verdicts: NonNullable<ViewState["verdict"]>[] = [];
   private hint?: string;
+  /** Entered town or hideout and the character wasn't refreshed since. */
+  private inTown = false;
   private log: LogSummary = { levels: {}, bonuses: {}, fullHistory: {}, highestAct: 0 };
   private logInfo: ViewState["log"] = { found: false };
   prices: PriceIndex = { uniques: {}, currency: {} };
@@ -276,6 +278,7 @@ export class Engine {
 
   /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */
   private setCharacter(code: string, b: Build) {
+    this.inTown = false; // refreshed: the town reminder is done
     this.p.characterCode = code;
     this.p.characterAt = Date.now();
     this.livePassives.clear();
@@ -506,6 +509,9 @@ export class Engine {
       verdict: this.verdicts[0],
       recentVerdicts: this.verdicts,
       hint: this.hint,
+      town: this.inTown
+        ? { viaFile: !!this.p.settings.pobBuildFile, ...(this.character && (this.liveLevel() ?? 0) > this.character.level ? { pobLevel: this.character.level, level: this.liveLevel() } : {}) }
+        : undefined,
       log: this.logInfo,
       prices: {
         status: s.offline ? "offline" : nPrices === 0 ? "none" : this.prices.stale ? "stale" : "ok",
@@ -694,6 +700,7 @@ export class Engine {
         changed = true;
       }
       if (!live) continue;
+      if (e.type === "zone") this.inTown = e.isTown || e.isHideout;
       if (e.type === "zone" && (e.isTown || e.isHideout)) {
         const lvl = this.liveLevel();
         const stale = lvl && this.character ? ` Your saved character is level ${this.character.level}, you are level ${lvl}.` : "";
