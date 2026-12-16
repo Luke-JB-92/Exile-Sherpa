@@ -152,11 +152,18 @@ function watchPob() {
 
 // ---- Overlay add-on: a click-through, always-on-top panel that only shows text from the app.
 // The window is the panel. Its position, width and expanded height are saved per display.
-const ROW_H = 36; // one-line bar, CSS px at 100%
-const DEF_W = 720;
+const ROW_H = 28; // one-line bar, CSS px at 100%
+const DEF_W = 560;
 const DEF_H = 176; // expanded
+// The open card never gets smaller than three step rows or a readable passive map.
 const MIN_W = 280;
-const MIN_H = 112;
+const MIN_H = 160;
+// The passive map needs more room than the steps: the card grows to this when it opens on the map.
+const TREE_MIN_W = 440;
+const TREE_MIN_H = 320;
+const onMap = () => engine.p.settings.overlay.card && !!engine.p.settings.overlay.tree;
+const minW = () => (onMap() ? TREE_MIN_W : MIN_W) * overlayScale();
+const minH = () => (onMap() ? TREE_MIN_H : MIN_H) * overlayScale();
 const overlayScale = () => engine.p.settings.overlay.scale / 100;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), Math.max(lo, hi));
 
@@ -173,8 +180,8 @@ function overlayBounds() {
   const raw = o.positions[String(d.id)];
   const ok = (v?: number) => (Number.isFinite(v) ? v : undefined); // the state file is user-editable
   const saved = raw && ok(raw.x) !== undefined && ok(raw.y) !== undefined ? { x: raw.x, y: raw.y, b: ok(raw.b), w: ok(raw.w), h: ok(raw.h) } : undefined;
-  const width = Math.round(clamp(saved?.w ?? DEF_W * sc, MIN_W * sc, wa.width));
-  const height = Math.round(o.card ? clamp(saved?.h ?? DEF_H * sc, MIN_H * sc, wa.height) : ROW_H * sc);
+  const width = Math.round(clamp(saved?.w ?? DEF_W * sc, minW(), wa.width));
+  const height = Math.round(o.card ? clamp(saved?.h ?? DEF_H * sc, minH(), wa.height) : ROW_H * sc);
   // Default: top edge, a quarter in from the left (clear of the boss bar and the minimap).
   const x = saved?.x ?? wa.x + Math.round(wa.width / 4 - width / 2);
   // In the lower half the panel grows upward, so expanding never pushes it off the bottom.
@@ -215,6 +222,64 @@ function createOverlay() {
   void overlay.loadFile(join(__dirname, "../renderer/overlay.html"));
 }
 
+// ---- Item pill: a small click-through window next to the panel, shown for a while after each Ctrl+C.
+const PILL_MS = 15_000; // a new copy restarts it
+const PILL_H = 32;
+let pill: BrowserWindow | null = null;
+let pillTimer: ReturnType<typeof setTimeout> | undefined;
+let pillAt = 0;
+
+/** Under the panel, or above it when it sits in the lower half of the screen. */
+function pillBounds() {
+  const sc = overlayScale();
+  const ob = overlay?.getBounds() ?? overlayBounds();
+  const wa = screen.getDisplayMatching(ob).workArea;
+  const width = Math.round(clamp(Math.max(ob.width, 420 * sc), 0, wa.width));
+  const height = Math.round(PILL_H * sc);
+  const below = ob.y + ob.height < wa.y + wa.height / 2;
+  return { x: clamp(ob.x, wa.x, wa.x + wa.width - width), y: below ? ob.y + ob.height + 4 : ob.y - height - 4, width, height };
+}
+
+function showPill() {
+  if (!pill) {
+    pill = new BrowserWindow({
+      ...pillBounds(),
+      frame: false,
+      transparent: true,
+      backgroundColor: "#00000000",
+      hasShadow: false,
+      resizable: false,
+      minimizable: false,
+      maximizable: false,
+      fullscreenable: false,
+      skipTaskbar: true,
+      focusable: false,
+      alwaysOnTop: true,
+      show: false,
+      title: "Exile Sherpa item",
+      webPreferences: { preload: join(__dirname, "../preload/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    });
+    pill.setAlwaysOnTop(true, "screen-saver");
+    pill.setIgnoreMouseEvents(true); // shows text only, never takes the mouse
+    pill.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    pill.webContents.on("will-navigate", (e) => e.preventDefault());
+    pill.webContents.on("console-message", (details: any, ...legacy: any[]) => {
+      const level = details?.level ?? legacy[0];
+      if (level === "error" || level === 3) consoleErrors++;
+    });
+    pill.webContents.on("did-finish-load", () => pill?.webContents.setZoomFactor(overlayScale()));
+    pill.once("ready-to-show", () => pill?.showInactive());
+    pill.on("closed", () => (pill = null));
+    void pill.loadFile(join(__dirname, "../renderer/overlay.html"), { hash: "pill" });
+  } else {
+    pill.setBounds(pillBounds());
+    pill.webContents.setZoomFactor(overlayScale());
+    pill.showInactive();
+  }
+  clearTimeout(pillTimer);
+  pillTimer = setTimeout(() => pill?.hide(), PILL_MS);
+}
+
 function applyOverlayScale() {
   if (!overlay) return;
   overlay.setBounds(overlayBounds());
@@ -222,7 +287,10 @@ function applyOverlayScale() {
 }
 
 function syncOverlay() {
-  if (!engine.p.settings.overlay.enabled) return overlay?.hide();
+  if (!engine.p.settings.overlay.enabled) {
+    pill?.hide();
+    return overlay?.hide();
+  }
   if (!overlay) return createOverlay();
   if (!overlay.isVisible()) overlay.showInactive();
 }
@@ -252,8 +320,8 @@ function resizeOverlay(phase: "start" | "move" | "end") {
   const wa = screen.getDisplayMatching(b).workArea;
   const sc = overlayScale();
   const card = engine.p.settings.overlay.card;
-  const width = Math.round(clamp(b.width + c.x - resizeFrom.cx, MIN_W * sc, wa.x + wa.width - b.x));
-  const height = card ? Math.round(clamp(b.height + c.y - resizeFrom.cy, MIN_H * sc, wa.y + wa.height - b.y)) : b.height;
+  const width = Math.round(clamp(b.width + c.x - resizeFrom.cx, minW(), wa.x + wa.width - b.x));
+  const height = card ? Math.round(clamp(b.height + c.y - resizeFrom.cy, minH(), wa.y + wa.height - b.y)) : b.height;
   overlay.setBounds({ x: b.x, y: b.y, width, height });
   if (phase === "end") {
     resizeFrom = undefined;
@@ -434,14 +502,15 @@ let quitting = false;
 /** The key helper watches the game's inventory key (Settings), to show and hide the inventory frames. */
 function sendInventoryKey() {
   keys?.postMessage({ type: "inventory-key", key: engine.p.settings.inventoryKey });
+  keys?.postMessage({ type: "tree-key", key: engine.p.settings.treeKey });
 }
 function startKeyListener() {
   keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile Sherpa key listener" });
   sendInventoryKey();
   clicksWatched = false;
   keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[]; key?: string; x?: number; y?: number; ctrl?: boolean }) => {
-    if (m.type === "bad-inventory-key") {
-      engine.keyListenError = `Inventory key "${m.key}" is not a key Sherpa knows. Use a letter, a digit or F1-F12.`;
+    if (m.type === "bad-inventory-key" || m.type === "bad-tree-key") {
+      engine.keyListenError = `${m.type === "bad-tree-key" ? "Passive tree" : "Inventory"} key "${m.key}" is not a key Sherpa knows. Use a letter, a digit or F1-F12.`;
       engine.emit();
     } else if (m.type === "stats") diag(`keys in the last 30 s: ${(m.keys ?? 1) - 1}, Ctrl shortcuts (key codes; C = ${46}): ${m.ctrlCombos?.join(", ") || "none"}`);
     else if (m.type === "started") diag(`key listener started (Sherpa ${APP_VERSION}, helper process)`);
@@ -452,8 +521,9 @@ function startKeyListener() {
       engine.emit();
     } else if (m.type === "click" && typeof m.x === "number" && typeof m.y === "number") {
       if (gameInFront()) engine.onInventoryClick(screen.screenToDipPoint({ x: m.x, y: m.y }), !!m.ctrl);
-    } else if (m.type === "ui-key" && (m.key === "inventory" || m.key === "escape" || m.key === "enter")) {
-      if (gameInFront()) engine.command({ type: "frames:key", key: m.key }); // typing C elsewhere is not the inventory
+    } else if (m.type === "ui-key" && (m.key === "inventory" || m.key === "tree" || m.key === "escape" || m.key === "enter")) {
+      // handleCommand, so the overlay resizes when the passive map opens or closes
+      if (gameInFront()) void handleCommand({ type: "frames:key", key: m.key }); // typing C elsewhere is not the inventory
     } else if (m.type === "ctrl-c") {
       const inGame = gameInFront();
       const seq = gameWin.last?.clipSeq;
@@ -575,9 +645,9 @@ async function handleCommand(cmd: SherpaCommand) {
   const after = engine.p.settings;
   if (after.hotkey !== before.hotkey || after.cardHotkey !== before.cardHotkey || after.gearHotkey !== before.gearHotkey || after.framesHotkey !== before.framesHotkey)
     registerHotkeys();
-  if (after.inventoryKey !== before.inventoryKey) sendInventoryKey();
+  if (after.inventoryKey !== before.inventoryKey || after.treeKey !== before.treeKey) sendInventoryKey();
   if (after.pobBuildFile !== before.pobBuildFile) watchPob();
-  if (after.overlay.scale !== before.overlay.scale || after.overlay.card !== before.overlay.card) applyOverlayScale();
+  if (after.overlay.scale !== before.overlay.scale || after.overlay.card !== before.overlay.card || after.overlay.tree !== before.overlay.tree) applyOverlayScale();
   if (after.alwaysOnTop !== before.alwaysOnTop) applyWindowSettings();
   if (after.overlay.enabled !== before.overlay.enabled) syncOverlay();
   if (after.clientTxtPath !== before.clientTxtPath) startLogTail();
@@ -598,11 +668,13 @@ function loadDemo() {
 }
 
 function createWindow() {
+  // SHERPA_SIZE=1900x1000: window size for screenshots (SHERPA_TAB=overlay with 440x320 shows the overlay at its passive-map minimum).
+  const [sw, sh] = (process.env.SHERPA_SIZE ?? "").split("x").map(Number);
   win = new BrowserWindow({
-    width: 1040,
-    height: 860,
-    minWidth: 720,
-    minHeight: 600,
+    width: sw || 1040,
+    height: sh || 860,
+    minWidth: sw ? 200 : 720,
+    minHeight: sh ? 120 : 600,
     title: "Exile Sherpa",
     backgroundColor: "#14161a",
     useContentSize: true,
@@ -647,6 +719,7 @@ function createWindow() {
   });
   // SHERPA_TAB=overlay (with SHERPA_SCREENSHOT): draw the overlay panel in the main window, to check it without the game.
   if (process.env.SHERPA_TAB === "overlay") void win.loadFile(join(__dirname, "../renderer/overlay.html"));
+  else if (process.env.SHERPA_TAB === "pill") void win.loadFile(join(__dirname, "../renderer/overlay.html"), { hash: "pill" });
   else void win.loadFile(join(__dirname, "../renderer/index.html"), process.env.SHERPA_TAB ? { query: { tab: process.env.SHERPA_TAB } } : undefined);
 
   if (SCREENSHOT) {
@@ -679,6 +752,12 @@ app.whenReady().then(() => {
     emit: (s) => {
       win?.webContents.send("sherpa:state", s);
       overlay?.webContents.send("sherpa:state", s);
+      pill?.webContents.send("sherpa:state", s);
+      const at = s.verdict?.at ?? 0;
+      if (at !== pillAt) {
+        pillAt = at;
+        if (at && s.settings.overlay.enabled && !SCREENSHOT) showPill();
+      }
       syncFrames(s);
       if (s.frames.shown !== clicksWatched) {
         clicksWatched = s.frames.shown; // clicks are only passed on while the inventory is open

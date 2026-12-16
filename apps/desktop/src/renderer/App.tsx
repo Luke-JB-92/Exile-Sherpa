@@ -3,10 +3,11 @@ import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 import logoUrl from "../../branding/logo.svg";
 import { CraftingTab } from "./crafting";
 import { PANEL, box } from "./panel";
+import { TreeTab } from "./tree";
 
-type Tab = "coach" | "craft" | "guide" | "settings";
-const TABS: Tab[] = ["coach", "craft", "guide", "settings"];
-const TAB_NAME: Record<Tab, string> = { coach: "Sherpa", craft: "Crafting", guide: "Guide", settings: "Settings" };
+type Tab = "coach" | "craft" | "tree" | "guide" | "settings";
+const TABS: Tab[] = ["coach", "craft", "tree", "guide", "settings"];
+const TAB_NAME: Record<Tab, string> = { coach: "Sherpa", craft: "Crafting", tree: "Tree", guide: "Guide", settings: "Settings" };
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
 
 /** Reads Maxroll .build files picked or dropped by the user and hands them to the engine. */
@@ -23,7 +24,7 @@ export function App() {
     void window.sherpa.getState().then(setState);
     return window.sherpa.onState(setState);
   }, []);
-  // Ctrl+1..4 switch tabs inside this window (Sherpa and Crafting get switched a lot).
+  // Ctrl+1..5 switch tabs inside this window (Sherpa and Crafting get switched a lot).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = TABS[Number(e.key) - 1];
@@ -65,14 +66,14 @@ export function App() {
         </span>
         <nav>
           <div className="tabs-main">
-            {TABS.slice(0, 2).map((t, i) => (
+            {TABS.slice(0, 3).map((t, i) => (
               <button key={t} className={tab === t ? "tab main active" : "tab main"} title={`Ctrl+${i + 1}`} onClick={() => setTab(t)}>
                 {TAB_NAME[t]}
               </button>
             ))}
           </div>
-          {TABS.slice(2).map((t, i) => (
-            <button key={t} className={tab === t ? "tab active" : "tab"} title={`Ctrl+${i + 3}`} onClick={() => setTab(t)}>
+          {TABS.slice(3).map((t, i) => (
+            <button key={t} className={tab === t ? "tab active" : "tab"} title={`Ctrl+${i + 4}`} onClick={() => setTab(t)}>
               {TAB_NAME[t]}
             </button>
           ))}
@@ -102,6 +103,7 @@ export function App() {
         )}
         {tab === "coach" && <Coach s={state} goGuide={() => setTab("guide")} goCraft={() => setTab("craft")} />}
         {tab === "craft" && <CraftingTab s={state} />}
+        {tab === "tree" && <TreeTab s={state} />}
         {tab === "guide" && <GuideTab s={state} />}
         {tab === "settings" && <SettingsTab s={state} />}
       </main>
@@ -859,6 +861,10 @@ function SettingsTab({ s }: { s: ViewState }) {
         <label className="check">
           <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Expanded: do next, upgrade and last item
           (or click the overlay text, or {st.cardHotkey.replace("CommandOrControl", "Ctrl")} in game)
+        </label>
+        <label className="field">
+          Your passive tree key in game (the open overlay switches to the passive map when you press it, and back with it or Esc)
+          <input defaultValue={st.treeKey} maxLength={3} onBlur={(e) => set({ treeKey: e.target.value })} />
         </label>
         <label className="field inline">
           <span className="grow">Overlay size: {st.overlay.scale}%</span>

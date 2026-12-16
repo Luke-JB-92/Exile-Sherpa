@@ -33,7 +33,8 @@ The only official download is this repo's [Releases](https://github.com/Luke-JB-
   - It also recognises good bases to craft on.
   - Flasks and charms are judged on their own numbers.
 - **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques.
-- **Overlay (optional).** A small, click-through card on top of the game. It shows your last item verdict, your next step and your best upgrade. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
+- **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it.
+- **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, your best upgrade and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
 
 ## Fair play: what Sherpa reads and what it doesn't
 

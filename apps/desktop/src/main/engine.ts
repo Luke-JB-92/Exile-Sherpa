@@ -46,11 +46,12 @@ import {
   validGrid,
   type InvFrame,
   campaignResShift,
+  passiveTrail,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.23";
+export const APP_VERSION = "0.11.0";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -69,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   gearHotkey: "CommandOrControl+Shift+G",
   framesHotkey: "CommandOrControl+Shift+F",
   inventoryKey: "I",
+  treeKey: "P",
   readInventory: true,
   framesEnabled: false, // experimental: placement is unreliable with a full inventory (BUILD_NOTES 82)
   pobBuildFile: "",
@@ -525,6 +527,7 @@ export class Engine {
       },
       hotkeyError: this.hotkeyError,
       update: this.update,
+      trail: this.trailView(stageBuild, level),
       keyListenError: this.keyListenError,
       errors: this.errors.slice(-3),
       knownLeagues: KNOWN_LEAGUES,
@@ -545,6 +548,19 @@ export class Engine {
 
   /** First currency of the last shown plan: used up when the item comes back changed. */
   private craftFirst?: string;
+  /** The guide's passive path, ticked off by the character's passives (PoB snapshot plus allocations from Client.txt). */
+  private trailView(guide: Build | undefined, level: number): ViewState["trail"] {
+    if (!guide?.passiveSteps?.length) return undefined;
+    const taken = this.character?.passives ?? [];
+    const t = passiveTrail(guide.passiveSteps, taken, treeNode, treeEdges, this.trailFocus);
+    // Same count as rank's "Spend N unspent passive points": tree nodes only (no class start, no ascendancy).
+    const tree = taken.filter((n) => (treeNode(n)?.kind ?? 4) !== 4).length;
+    return { ...t, unspent: this.character ? Math.max(0, level - 1 - tree) : 0 };
+  }
+
+  /** A later trail step picked in the Tree tab: the map is framed on it (not saved). */
+  private trailFocus?: number;
+
   private craftView(doll: ViewState["doll"]): ViewState["craft"] {
     const c = this.p.craft;
     const item: Item | undefined = c?.text ? parseItemText(c.text, { resolveBase: (n) => resolveBase(n) }) : c?.slot ? this.character?.items[c.slot] : undefined;
@@ -823,13 +839,21 @@ export class Engine {
         }
         break;
       case "frames:key": {
-        if (!this.p.settings.framesEnabled) break;
-        const was = this.framesShown;
+        // Game panel keys (sent while the game is in front). Enter opens chat, where they are typed text.
+        const chatWas = this.chatOpen;
         if (cmd.key === "enter") this.chatOpen = !this.chatOpen;
-        else if (cmd.key === "escape") {
-          if (this.chatOpen) this.chatOpen = false;
-          else this.framesShown = false;
-        } else if (!this.chatOpen && !this.calibrating) this.framesShown = !this.framesShown;
+        if (cmd.key === "escape") this.chatOpen = false;
+        // The overlay card follows the passive tree panel: its key opens the map and goes back, Esc goes back.
+        const o = this.p.settings.overlay;
+        if (o.enabled && !chatWas && (cmd.key === "tree" || (cmd.key === "escape" && o.card && o.tree))) {
+          this.p.settings = { ...this.p.settings, overlay: { ...o, card: true, tree: cmd.key === "tree" && !(o.card && o.tree) } };
+          this.persist();
+        }
+        if (!this.p.settings.framesEnabled || cmd.key === "tree") break;
+        const was = this.framesShown;
+        if (cmd.key === "escape") {
+          if (!chatWas) this.framesShown = false;
+        } else if (cmd.key === "inventory" && !this.chatOpen && !this.calibrating) this.framesShown = !this.framesShown;
         if (!was && this.framesShown) this.wantPicture = true; // the inventory key opened it: one picture of the grid
         if (was && !this.framesShown && this.held) {
           // closed with an item on the cursor: the game puts it back
@@ -838,6 +862,9 @@ export class Engine {
         }
         break;
       }
+      case "trail:focus":
+        this.trailFocus = cmd.step;
+        break;
       case "frames:clear":
         this.frames = [];
         break;
@@ -870,6 +897,7 @@ export class Engine {
         break;
       case "settings:update":
         if (typeof cmd.settings.inventoryKey === "string") cmd.settings.inventoryKey = cmd.settings.inventoryKey.trim().toUpperCase() || "I";
+        if (typeof cmd.settings.treeKey === "string") cmd.settings.treeKey = cmd.settings.treeKey.trim().toUpperCase() || "P";
         this.p.settings = {
           ...this.p.settings,
           ...cmd.settings,

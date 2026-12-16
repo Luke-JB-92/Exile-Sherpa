@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Engine, emptyPersisted } from "../src/main/engine";
-import { FRESH_MS, overlayText, shortStep } from "../src/renderer/overlayText";
+import { overlayText, shortStep } from "../src/renderer/overlayText";
 
 const demo = (f: string) => readFileSync(join(__dirname, "../demo", f), "utf8");
 
@@ -30,9 +30,8 @@ describe("overlay text", () => {
     expect(t.gaps).toMatch(/^\d+ gaps$/);
     expect(t.rows.map((r) => r.label)).toEqual(["Next", "Upgrade"]);
     expect(t.rows[1].sub).toBe(`then ${shortStep(v.ranking!.gear[1].title)}`);
-    // a fresh Ctrl+C leads the card; after FRESH_MS it is a quiet last line
-    expect(t.item).toEqual({ kind: "EQUIP", name: "Storm Spiral → Ring 2", why: "fills cold res gap (+62%, cap reached)", tone: "green", fresh: true });
-    expect(overlayText(v, v.verdict!.at + FRESH_MS + 1).item?.fresh).toBe(false);
+    // the copied item goes to the item pill
+    expect(t.item).toEqual({ kind: "EQUIP", name: "Storm Spiral → Ring 2", why: "fills cold res gap (+62%, cap reached)", tone: "green" });
     expect(t.who).toMatch(/^Lv \d+ · /);
   });
   it("short steps for the overlay", () => {

@@ -22,6 +22,7 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+html, body { overflow: hidden; } /* only <main> scrolls; a scrolled page showed tabs as empty */
 body { background: var(--bg); color: var(--text); font: 13px/1.4 Inter, "Segoe UI", system-ui, sans-serif; }
 .app { display: flex; flex-direction: column; height: 100%; }
 .loading { padding: 20px; color: var(--muted); }
@@ -343,3 +344,31 @@ button.eslot:hover { background: #15161a; }
 .craft-table thead th { color: var(--muted); font-weight: 500; }
 .craft-table tbody th { font-weight: 600; }
 .craft-table tbody tr:last-child th, .craft-table tbody tr:last-child td { border-bottom: 0; }
+
+/* Tree tab: the guide's passive path, ticked off, and the map around the next node */
+/* fills the window: list and map take the full height, the map the full width */
+.main-page:has(> .tree-page) { height: 100%; box-sizing: border-box; }
+.main-page > .tree-page { max-width: none; height: 100%; display: grid; grid-template-columns: minmax(260px, 360px) minmax(0, 1fr); gap: 12px; }
+.tree-page .trail, .tree-page .tree-side { display: flex; flex-direction: column; min-height: 0; }
+.tree-page .panel { margin: 0; }
+.trail-sum { margin: -4px 0 8px; }
+.trail-list { position: relative; list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow: auto; }
+.trail-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+.trail-list li.done .tname { color: var(--muted); text-decoration: line-through; }
+.trail-list li.next { background: #2a2416; color: #e0b866; }
+.tname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tdot { width: 8px; height: 8px; border-radius: 50%; margin: auto; background: #3a3f48; }
+.tdot.notable { width: 12px; height: 12px; }
+.tdot.keystone { width: 14px; height: 14px; }
+.trail-list li.done .tdot { background: #7ccf80; }
+.trail-list li.next .tdot { background: none; box-shadow: inset 0 0 0 2px #e0b866; }
+.off-path { margin-top: 8px; font-size: 12px; color: #ef8a80; }
+.tree-side .muted { font-size: 12px; margin-top: 8px; }
+.tree-side .tree-map { display: block; flex: 1; min-height: 240px; width: 100%; background: #14161a; border: 1px solid #2c313b; border-radius: 8px; }
+.tree-side h2 { display: flex; align-items: center; gap: 12px; }
+.tree-side h2 .back { margin-left: auto; text-transform: none; letter-spacing: 0; font-size: 12px; }
+.trail-list li.can { cursor: pointer; }
+.trail-list li.can:hover { background: var(--card); }
+.trail-list li.todo .tname { color: #e0b866; }
+.trail-list li.todo .tdot { background: #e0b866; }
+.trail-list li.picked { box-shadow: inset 0 0 0 1px #e0b866; }

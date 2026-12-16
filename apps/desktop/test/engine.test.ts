@@ -256,3 +256,23 @@ describe("Client.txt tail", () => {
     expect(e.wantPicture).toBe(true);
   });
 });
+
+describe("passive tree key", () => {
+  it("opens the overlay card on the passive map, closes it again, Esc goes back, typed in chat it does nothing", () => {
+    const e = new Engine(emptyPersisted(), { save: () => {}, emit: () => {} });
+    const o = () => e.p.settings.overlay;
+    e.command({ type: "settings:update", settings: { overlay: { ...o(), card: false } } });
+    e.command({ type: "frames:key", key: "tree" });
+    expect([o().card, o().tree]).toEqual([true, true]);
+    e.command({ type: "frames:key", key: "tree" });
+    expect(o().tree).toBe(false);
+    e.command({ type: "frames:key", key: "tree" });
+    e.command({ type: "frames:key", key: "escape" });
+    expect(o().tree).toBe(false);
+    e.command({ type: "frames:key", key: "enter" }); // chat open: "p" is typed text
+    e.command({ type: "frames:key", key: "tree" });
+    expect(o().tree).toBe(false);
+    e.command({ type: "frames:key", key: "escape" }); // closes chat, not the map (which is off)
+    expect(o().card).toBe(true);
+  });
+});

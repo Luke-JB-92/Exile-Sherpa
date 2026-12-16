@@ -19,16 +19,16 @@ export interface OverlayText {
   who: string;
   /** In town since the last refresh: "Save in PoB (Ctrl+S)" and, when behind, "PoB is Lv 14". */
   town?: { text: string; more?: string };
-  /** The last copied item. Fresh (copied in the last FRESH_MS) shows as a band on top, else as a quiet line at the bottom. */
-  item?: OverlayItem & { fresh: boolean };
+  /** The last copied item, for the item pill (the main process shows it for 15 s after each copy). */
+  item?: OverlayItem;
   /** Guide steps, one short line each with an optional detail line. */
   rows: { label: string; text: string; sub?: string }[];
   /** Gear check or inventory marking in progress. */
   notice?: { title: string; text: string; more: string };
 }
 
-/** How long a copied item's verdict leads the card. */
-export const FRESH_MS = 30_000;
+
+
 
 const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"], Keep: ["KEEP", "blue"] };
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -56,7 +56,7 @@ export function shortStep(title: string): string {
 const firstClause = (s?: string) => s?.replace(/\s*\([^)]*\)?/g, "").split(/[,.;:]\s/)[0].replace(/\.$/, "");
 
 /** What the in-game overlay shows, derived from the app state only. */
-export function overlayText(s: ViewState, now = Date.now()): OverlayText {
+export function overlayText(s: ViewState): OverlayText {
   const acts = s.ranking?.activities ?? [];
   const gear = s.ranking?.gear ?? [];
   const n = (s.doll ?? []).filter((d) => d.state !== "ok").length; // gear slots that need work, as on the doll
@@ -64,12 +64,15 @@ export function overlayText(s: ViewState, now = Date.now()): OverlayText {
   const rows: OverlayText["rows"] = [];
   if (acts[0]) rows.push({ label: "Next", text: shortStep(acts[0].title), sub: firstClause(acts[0].how) ?? (acts[1] && `then ${shortStep(acts[1].title)}`) });
   if (gear[0]) rows.push({ label: "Upgrade", text: shortStep(gear[0].title), sub: gear[1] && `then ${shortStep(gear[1].title)}` });
+  const tr = s.trail;
+  const step = tr?.steps[tr.next];
+  if (tr && step) rows.push({ label: "Passive", text: `Next node: ${step.name}`, sub: tr.unspent ? `${tr.unspent} to spend` : tr.steps[tr.next + 1] && `then ${tr.steps[tr.next + 1].name}` });
   let item: OverlayText["item"];
   const v = s.verdict;
   if (v) {
     const [kind, tone] = KIND[v.verdict];
     const why = v.reasons.find((r) => r.startsWith("+") || r.startsWith("-"))?.replace(/^[+-]\s*/, "");
-    item = { kind, tone, name: `${v.itemName}${v.verdict === "Equip" && v.slot ? ` → ${v.slot}` : ""}`, why, fresh: now - v.at < FRESH_MS };
+    item = { kind, tone, name: `${v.itemName}${v.verdict === "Equip" && v.slot ? ` → ${v.slot}` : ""}`, why };
   }
   const town = s.town && {
     text: s.town.viaFile ? "In town: save in PoB (Ctrl+S)" : "In town: refresh your PoB code",

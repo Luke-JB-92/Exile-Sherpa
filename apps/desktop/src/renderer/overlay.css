@@ -19,13 +19,12 @@ body { font: 13px/18px Inter, "Segoe UI", system-ui, sans-serif; color: #ece7da;
 .dia.cap.l { left: -3px; }
 .dia.cap.r { right: -3px; }
 
-.bar { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; white-space: nowrap; min-width: 0; }
-.panel.open .bar { height: 32px; border-bottom: 1px solid #2e2618; font-size: 11px; color: #9a9ca3; }
+.bar { flex: none; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 4px; white-space: nowrap; min-width: 0; }
+.panel.open .bar { height: 28px; border-bottom: 1px solid #2e2618; font-size: 11px; color: #9a9ca3; }
 .grip { flex: none; cursor: grab; color: #8a7a58; padding: 4px; font-size: 12px; letter-spacing: -2px; touch-action: none; }
 .panel.busy .grip { cursor: grabbing; }
 .next { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .next:hover, .link:hover { color: #e0b866; }
-.last { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: #9a9ca3; font-size: 11px; padding-left: 12px; border-left: 1px solid rgba(201, 164, 92, 0.2); }
 .gaps { flex: none; display: inline-flex; align-items: center; gap: 8px; color: #ef8a80; font-size: 11px; }
 .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .spacer { flex: 1; }
@@ -35,24 +34,10 @@ kbd { font: 11px/16px Inter, "Segoe UI", sans-serif; color: #9a9ca3; padding: 0 
 
 .body { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* town reminder and gear check: a gold strip on top */
-.town { flex: none; padding: 6px 12px; background: color-mix(in srgb, #2a2213 var(--bg-a, 100%), transparent); color: #e0b866; font-size: 11px; line-height: 16px; border-bottom: 1px solid #3a3122; }
+.town { flex: none; padding: 4px 10px; background: color-mix(in srgb, #2a2213 var(--bg-a, 100%), transparent); color: #e0b866; font-size: 11px; line-height: 16px; border-bottom: 1px solid #3a3122; }
 .town .more { color: #b39a66; }
-/* a fresh Ctrl+C leads the card: tinted band, coloured edge, verdict chip */
-.band { flex: none; padding: 8px 12px; border-left: 3px solid; border-bottom: 1px solid #3a3122; }
-.band .one { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.band .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ece7da; }
-.band .sub { padding-left: 0; }
-.chip { flex: none; font-size: 11px; line-height: 16px; font-weight: 600; padding: 0 6px; border-radius: 3px; color: #12100c; }
-.band.green { border-color: #7ccf80; background: color-mix(in srgb, #18221a var(--bg-a, 100%), transparent); }
-.band.yellow { border-color: #e2be55; background: color-mix(in srgb, #221e12 var(--bg-a, 100%), transparent); }
-.band.blue { border-color: #6fb3dc; background: color-mix(in srgb, #141d24 var(--bg-a, 100%), transparent); }
-.band.salvage { border-color: #a7a9ae; background: color-mix(in srgb, #1a1a1b var(--bg-a, 100%), transparent); }
-.band.green .chip { background: #7ccf80; }
-.band.yellow .chip { background: #e2be55; }
-.band.blue .chip { background: #6fb3dc; }
-.band.salvage .chip { background: #a7a9ae; }
 /* guide steps: label column, one line each, details below */
-.row { flex: none; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; padding: 6px 12px; border-bottom: 1px solid #1f1b14; }
+.row { flex: none; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 8px; padding: 4px 10px; border-bottom: 1px solid #1f1b14; }
 .row:last-of-type { border-bottom: 0; }
 .label { font-size: 11px; line-height: 18px; color: #b39a66; }
 .cell { min-width: 0; }
@@ -72,3 +57,24 @@ kbd { font: 11px/16px Inter, "Segoe UI", sans-serif; color: #9a9ca3; padding: 0 
 .blue { color: #6fb3dc; }
 .salvage { color: #a7a9ae; }
 .gold { color: #e0b866; }
+.link.on { color: #e0b866; }
+
+/* find-it card: the next passive on a small map */
+.find { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; padding: 4px 10px 6px; }
+.find-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.find-head .gold { overflow: hidden; text-overflow: ellipsis; }
+.find .tree-map { flex: 1; min-height: 0; width: 100%; border-radius: 3px; background: color-mix(in srgb, #14161a var(--bg-a, 100%), transparent); }
+
+/* item pill: its own window; the whole pill takes the verdict colour */
+.pill { display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 4px); box-sizing: border-box; height: 28px; margin: 2px; padding: 0 12px 0 4px; border: 1px solid; border-radius: 14px; white-space: nowrap; }
+.pill .chip { border-radius: 10px; flex: none; font-size: 11px; line-height: 18px; font-weight: 600; padding: 0 8px; color: #12100c; }
+.pill .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: #ece7da; }
+.pill .why { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; color: #c4c6cc; }
+.pill.green { border-color: #7ccf80; background: #18221a; }
+.pill.yellow { border-color: #e2be55; background: #221e12; }
+.pill.blue { border-color: #6fb3dc; background: #141d24; }
+.pill.salvage { border-color: #a7a9ae; background: #1a1a1b; }
+.pill.green .chip { background: #7ccf80; }
+.pill.yellow .chip { background: #e2be55; }
+.pill.blue .chip { background: #6fb3dc; }
+.pill.salvage .chip { background: #a7a9ae; }

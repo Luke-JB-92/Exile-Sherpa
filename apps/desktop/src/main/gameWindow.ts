@@ -65,6 +65,8 @@ export class GameWindow {
       this.waiting.splice(0).forEach((r) => r(undefined as unknown as WindowInfo));
     });
     this.ps.on("error", () => undefined);
+    // Writing to a helper that is exiting (app closing, PowerShell gone) fails with EPIPE: ask() then times out.
+    this.ps.stdin.on("error", () => undefined);
   }
 
   /** A fresh answer, or undefined when the helper doesn't run or takes longer than 300 ms. */
@@ -81,6 +83,8 @@ export class GameWindow {
   }
 
   stop() {
-    this.ps?.kill();
+    const ps = this.ps;
+    this.ps = undefined; // no more questions while it exits
+    ps?.kill();
   }
 }

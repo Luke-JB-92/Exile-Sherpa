@@ -1,5 +1,5 @@
 // Types shared by main, preload and renderer. Type-only: no runtime imports.
-import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan } from "@exile-sherpa/core";
+import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail } from "@exile-sherpa/core";
 
 export interface Settings {
   league: string;
@@ -14,6 +14,8 @@ export interface Settings {
   framesHotkey: string;
   /** The game's inventory key (a letter, digit or F1-F12; uiohook key name), so the frames open and close with the inventory. */
   inventoryKey: string;
+  /** The game's passive tree key (uiohook key name, "P" by default): the overlay card switches to the passive map with it. */
+  treeKey: string;
   /** When the inventory key or the frames key opens the frames: take one picture of the inventory grid (kept in memory only). */
   readInventory: boolean;
   /** Inventory frames (experimental, off by default). */
@@ -43,6 +45,8 @@ export interface OverlaySettings {
   scale: number;
   /** Background opacity in percent (30-100, 100 = solid); text and borders stay solid. */
   opacity: number;
+  /** The open card shows the passive map ("Passive" in the header) instead of the steps. */
+  tree?: boolean;
 }
 
 export interface StageView {
@@ -88,6 +92,8 @@ export interface ViewState {
   hotkeyError?: string;
   /** A newer release on GitHub. installed: the installer copy updates itself (ready = downloaded); a portable copy only links to it. */
   update?: { version: string; ready: boolean; installed: boolean };
+  /** The guide's passive path for the current stage, with points to spend (same count as the "unspent" step). */
+  trail?: Trail & { unspent: number };
   keyListenError?: string;
   errors: string[];
   knownLeagues: string[];
@@ -122,7 +128,8 @@ export type SherpaCommand =
   | { type: "frames:calibrate" }
   | { type: "frames:clear" }
   /** From the key listener: the game's inventory key, Esc or Enter (chat). */
-  | { type: "frames:key"; key: "inventory" | "escape" | "enter" }
+  | { type: "frames:key"; key: "inventory" | "tree" | "escape" | "enter" }
+  | { type: "trail:focus"; step?: number }
   | { type: "gear:clear" }
   | { type: "pob:browse" }
   | { type: "card:toggle" }

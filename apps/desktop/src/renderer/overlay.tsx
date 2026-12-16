@@ -4,7 +4,8 @@ import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
 import "./overlay.css";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { FRESH_MS, keyLabel, overlayText } from "./overlayText";
+import { keyLabel, overlayText } from "./overlayText";
+import { TreeMap } from "./tree";
 import logoUrl from "../../branding/logo.svg";
 
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
@@ -18,16 +19,6 @@ function Overlay() {
     void window.sherpa.getState().then(setS);
     return window.sherpa.onState(setS);
   }, []);
-  // Re-render when a fresh verdict stops leading the card.
-  const [, tick] = useState(0);
-  const at = s?.verdict?.at;
-  useEffect(() => {
-    if (!at) return;
-    const left = at + FRESH_MS - Date.now();
-    if (left <= 0) return;
-    const id = setTimeout(() => tick((n) => n + 1), left + 50);
-    return () => clearTimeout(id);
-  }, [at]);
   if (!s) return null;
   const t = overlayText(s);
   const o = s.settings.overlay;
@@ -37,6 +28,13 @@ function Overlay() {
     onPointerLeave: () => !busy && void send({ type: "overlay:hover", over: false }),
   };
   const toggle = () => send({ type: "settings:update", settings: { overlay: { ...o, card: !o.card } } });
+  // "Passive" opens the card on the passive map, or goes back to the steps.
+  const treeOn = o.card && !!o.tree;
+  const passive = (
+    <button className={`link${treeOn ? " on" : ""}`} title={treeOn ? "Back to the steps" : "Where is the next passive node?"} {...hot} onClick={() => send({ type: "settings:update", settings: { overlay: { ...o, card: true, tree: !treeOn } } })}>
+      Passive
+    </button>
+  );
   const grip = (
     <span
       className="grip"
@@ -107,6 +105,7 @@ function Overlay() {
             {gaps}
             <span className="spacer" />
             {keys(s.settings.cardHotkey)}
+            {passive}
             <button className="link" title="Show one line" {...hot} onClick={toggle}>
               Less
             </button>
@@ -119,62 +118,45 @@ function Overlay() {
             <button className="next" title="Show more" {...hot} onClick={toggle}>
               {t.next}
             </button>
-            {t.item && (
-              <span className="last" title={`${t.item.kind} · ${t.item.name}`}>
-                <span className={t.item.tone}>{t.item.kind}</span> {t.item.name}
-              </span>
-            )}
+            {passive}
           </>
         )}
         {!o.card && handle}
       </div>
       {o.card && (
         <div className="body">
-          {t.town && (
-            <div className="town">
-              {t.town.text}
-              {t.town.more && <span className="more"> · {t.town.more}</span>}
-            </div>
-          )}
-          {t.notice && (
-            <div className="town">
-              {t.notice.title}: {t.notice.text} · {t.notice.more}
-            </div>
-          )}
-          {t.item?.fresh && (
-            <div className={`band ${t.item.tone}`}>
-              <div className="one">
-                <span className="chip">{t.item.kind}</span>
-                <span className="name" title={t.item.name}>
-                  {t.item.name}
-                </span>
-              </div>
-              {t.item.why && <div className="sub" title={t.item.why}>{t.item.why}</div>}
-            </div>
-          )}
-          {t.rows.map((r) => (
-            <div key={r.label} className="row">
-              <span className="label">{r.label}</span>
-              <div className="cell">
-                <div className="text" title={r.text}>
-                  {r.text}
+          {treeOn ? (
+            <FindIt s={s} />
+          ) : (
+            <>
+              {t.town && (
+                <div className="town">
+                  {t.town.text}
+                  {t.town.more && <span className="more"> · {t.town.more}</span>}
                 </div>
-                {r.sub && (
-                  <div className="sub" title={r.sub}>
-                    {r.sub}
+              )}
+              {t.notice && (
+                <div className="town">
+                  {t.notice.title}: {t.notice.text} · {t.notice.more}
+                </div>
+              )}
+              {t.rows.map((r) => (
+                <div key={r.label} className="row">
+                  <span className="label">{r.label}</span>
+                  <div className="cell">
+                    <div className="text" title={r.text}>
+                      {r.text}
+                    </div>
+                    {r.sub && (
+                      <div className="sub" title={r.sub}>
+                        {r.sub}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            </div>
-          ))}
-          {!t.rows.length && !t.item && <div className="row empty">{t.next}</div>}
-          {t.item && !t.item.fresh && (
-            <div className="row">
-              <span className="label">Last</span>
-              <div className="cell text" title={`${t.item.kind} · ${t.item.name}`}>
-                <span className={t.item.tone}>{t.item.kind}</span> {t.item.name}
-              </div>
-            </div>
+                </div>
+              ))}
+              {!t.rows.length && <div className="row empty">{t.next}</div>}
+            </>
           )}
           {handle}
         </div>
@@ -183,4 +165,44 @@ function Overlay() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<Overlay />);
+const KIND = ["small node", "notable", "keystone", "jewel socket", "class start"];
+
+/** Find-it card: the next passive node on a small map, with the word for the game's tree search. */
+function FindIt({ s }: { s: ViewState }) {
+  const t = s.trail;
+  const step = t?.steps[t.focus];
+  if (!t || !step) return <div className="row empty">{t ? "Every node of this stage's path is taken." : "Load a Maxroll guide in the app to see the passive path."}</div>;
+  return (
+    <div className="find">
+      <div className="find-head">
+        <span className="gold">{step.name}</span>
+        <span className="sub">
+          {KIND[step.kind]}
+          {t.unspent ? ` · ${t.unspent} to spend` : ""}
+        </span>
+      </div>
+      {t.map && <TreeMap map={t.map} small />}
+      <div className="sub">Search "{step.name}" in the passive tree</div>
+    </div>
+  );
+}
+
+/** Item pill: its own small window, shown by the main process for a while after each Ctrl+C. */
+function Pill() {
+  const [s, setS] = useState<ViewState | null>(null);
+  useEffect(() => {
+    void window.sherpa.getState().then(setS);
+    return window.sherpa.onState(setS);
+  }, []);
+  const item = s && overlayText(s).item;
+  if (!item) return null;
+  return (
+    <div className={`pill ${item.tone}`}>
+      <span className="chip">{item.kind}</span>
+      <span className="name">{item.name}</span>
+      {item.why && <span className="why">· {item.why}</span>}
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(location.hash === "#pill" ? <Pill /> : <Overlay />);

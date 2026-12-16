@@ -2,6 +2,15 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.11.0 (2026-12-16)
+
+- New Tree tab: the guide's passive path in allocation order. Nodes tick off as you allocate them in game (read from Client.txt), and a map shows the area around your next node.
+- Overlay: smaller bar and rows, and a minimum size so text doesn't cramp. A "Passive" button in its header switches the card to the passive map, and the card has a "Next node" row.
+- Copied items now show in their own pill next to the overlay, coloured by verdict (EQUIP, SELL, CRAFT, SALVAGE). The pill hides after 15 seconds; a new copy restarts the timer.
+- The overlay switches to the passive map when you press the game's passive tree key (P by default, set in Settings), and back with it or Esc. On the map the card grows to at least 440 x 320.
+- Tree tab: click a later step to see the path up to it.
+- Fixed: an "EPIPE" error box could appear when closing the app.
+
 ## 0.10.23 (2026-12-17)
 
 - Guide page: the "Check an item" box is gone. Ctrl+C on an item in game does the same.

@@ -1,4 +1,5 @@
 import treeJson from "../generated/tree.json";
+import treeMapJson from "../generated/tree-map.json";
 import basesJson from "../generated/bases.json";
 import tradeStatsJson from "../generated/trade-stats.json";
 import campaignJson from "../generated/campaign-bonuses.json";
@@ -67,6 +68,14 @@ export const classes: Record<string, string[]> = tree.classes;
 export function passiveNode(stringId: string): number | undefined {
   return tree.ids[stringId];
 }
+
+const treeMap = treeMapJson as unknown as { nodes: Record<string, [number, number, number, string]>; edges: [number, number][] };
+/** A main-tree node's position, kind and name, for the passive map (ascendancy nodes are not in it). */
+export function treeNode(id: number): { x: number; y: number; kind: number; name: string } | undefined {
+  const n = treeMap.nodes[id];
+  return n && { x: n[0], y: n[1], kind: n[2], name: n[3] };
+}
+export const treeEdges: [number, number][] = treeMap.edges;
 
 export interface BaseInfo {
   type: string;

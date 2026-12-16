@@ -1,0 +1,14 @@
+/* Passive map, shared by the Tree tab and the overlay's find-it card. Sizes are set in the SVG (tree units). */
+.tree-map .e { stroke: #2c313b; }
+.tree-map .e.s1 { stroke: #ece7da; }
+.tree-map .e.s2 { stroke: #9c8048; }
+.tree-map .e.s3 { stroke: #e0b866; }
+.tree-map .n { fill: #2a2e36; stroke: #4a505c; }
+.tree-map .n.s1 { fill: #ece7da; stroke: #ece7da; }
+.tree-map .n.s2 { fill: #14161a; stroke: #9c8048; }
+.tree-map .n.s3 { fill: #e0b866; stroke: #e0b866; }
+.tree-map .halo { fill: none; stroke: #e0b866; opacity: 0.7; }
+.tree-map .lbl { fill: #9a9ca3; font-family: Inter, "Segoe UI", sans-serif; paint-order: stroke; stroke: #14161a; stroke-width: 0.3em; }
+.tree-map .lbl.s3 { fill: #e0b866; }
+.tree-map .lbl.s1 { fill: #ece7da; }
+.tree-map .lbl.focus { fill: #e0b866; font-weight: 600; }
