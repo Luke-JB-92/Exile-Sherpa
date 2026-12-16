@@ -86,6 +86,8 @@ export interface ViewState {
   log: { path?: string; found: boolean; activeChar?: string; lastZone?: string };
   prices: { status: "ok" | "stale" | "offline" | "none"; fetchedAt?: number; count: number };
   hotkeyError?: string;
+  /** A newer release on GitHub. installed: the installer copy updates itself (ready = downloaded); a portable copy only links to it. */
+  update?: { version: string; ready: boolean; installed: boolean };
   keyListenError?: string;
   errors: string[];
   knownLeagues: string[];
@@ -126,6 +128,8 @@ export type SherpaCommand =
   | { type: "pob:browse" }
   | { type: "card:toggle" }
   | { type: "onboarding:dismiss" }
+  /** Restart now and install the downloaded update (handled in main). */
+  | { type: "update:install" }
   /** A campaign bonus ("Act 1: +30 Spirit (…)") the player has, ticked by hand for the current character. */
   | { type: "bonus:toggle"; label: string }
   | { type: "clipboard:paste" }

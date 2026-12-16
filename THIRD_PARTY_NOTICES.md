@@ -115,5 +115,6 @@ Compiled in our own words from public community guides: poe-vault.com (PoE2 0.4/
 - React, react-dom — MIT, (c) Meta Platforms, Inc. and affiliates
 - fast-xml-parser — MIT, (c) Amit Kumar Gupta
 - fflate — MIT, (c) Arjun Barrett
+- electron-updater and its dependencies (builder-util-runtime, js-yaml, semver, lazy-val, fs-extra and others) — MIT (js-yaml MIT, semver ISC), (c) electron-builder contributors and their authors
 - Electron — MIT, (c) Electron contributors; Chromium licences are in LICENSES.chromium.html next to the executable
 - Inter (The Inter Project Authors) and Marcellus (Astigmatic) fonts — SIL Open Font License 1.1, bundled via @fontsource; licence texts in `licenses/OFL-1.1-*.txt`

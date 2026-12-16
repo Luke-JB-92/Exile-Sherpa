@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, screen, shell, utilityProcess, type Display, type UtilityProcess } from "electron";
-import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
-import { basename, isAbsolute, join, relative } from "node:path";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { autoUpdater } from "electron-updater";
 import { execFile } from "node:child_process";
 import { GameWindow } from "./gameWindow";
 import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
@@ -482,9 +483,30 @@ function startKeyListener() {
   });
 }
 
+/** Checks GitHub Releases on start and every 6 h. Only the installer copy downloads and installs (on restart or quit). */
+function checkUpdates() {
+  if (!app.isPackaged || SCREENSHOT || DEMO) return;
+  const installed = existsSync(join(dirname(process.execPath), "Uninstall Exile Sherpa.exe"));
+  autoUpdater.autoDownload = installed;
+  autoUpdater.autoInstallOnAppQuit = installed;
+  const show = (version: string, ready: boolean) => {
+    engine.update = { version, ready, installed };
+    engine.emit();
+  };
+  autoUpdater.on("update-available", (i) => show(i.version, false));
+  autoUpdater.on("update-downloaded", (i) => show(i.version, true));
+  autoUpdater.on("error", (e) => diag(`update check failed: ${e.message}`));
+  const check = () => void autoUpdater.checkForUpdates().catch(() => undefined); // errors go to the "error" event
+  check();
+  setInterval(check, 6 * 3_600_000);
+}
+
 async function handleCommand(cmd: SherpaCommand) {
   const before = { ...engine.p.settings };
   switch (cmd.type) {
+    case "update:install":
+      if (engine.update?.ready) autoUpdater.quitAndInstall();
+      return;
     case "demo:load":
       loadDemo();
       return;
@@ -698,6 +720,7 @@ app.whenReady().then(() => {
     setTimeout(() => void clipboard.writeText(demoItem).then(() => readCopied()), 2400);
   }
   void refreshPrices();
+  checkUpdates();
   setInterval(() => void refreshPrices(), 10 * 60 * 1000 + 5000);
 });
 

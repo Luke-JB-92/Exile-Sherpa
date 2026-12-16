@@ -94,6 +94,20 @@ export function App() {
         <span>Fan-made, read-only tool. Not affiliated with or endorsed by Grinding Gear Games.</span>
         <span className="status-line">
           Prices: {priceLabel(state)} · Client.txt: {state.log.found ? `watching${state.log.activeChar ? ` (${state.log.activeChar})` : ""}` : "not found"}
+          {state.update && (
+            <span className="update">
+              {" · "}
+              {state.update.ready ? (
+                <a onClick={() => send({ type: "update:install" })}>Update {state.update.version} ready: restart now</a>
+              ) : state.update.installed ? (
+                `Downloading update ${state.update.version}…`
+              ) : (
+                <a onClick={() => send({ type: "open:url", url: "https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest" })}>
+                  Version {state.update.version} on GitHub ↗
+                </a>
+              )}
+            </span>
+          )}
           {state.hotkeyError && <span className="warn"> · {state.hotkeyError}</span>}
           {state.keyListenError && <span className="warn"> · {state.keyListenError}</span>}
         </span>

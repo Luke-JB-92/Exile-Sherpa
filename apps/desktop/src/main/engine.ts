@@ -50,7 +50,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.19";
+export const APP_VERSION = "0.10.20";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -194,6 +194,7 @@ export class Engine {
   private errors: string[] = [];
   private activeClass?: string;
   hotkeyError?: string;
+  update?: ViewState["update"];
   keyListenError?: string;
 
   constructor(persisted: Persisted, private io: EngineIO) {
@@ -523,6 +524,7 @@ export class Engine {
         count: nPrices,
       },
       hotkeyError: this.hotkeyError,
+      update: this.update,
       keyListenError: this.keyListenError,
       errors: this.errors.slice(-3),
       knownLeagues: KNOWN_LEAGUES,

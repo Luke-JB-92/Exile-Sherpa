@@ -42,13 +42,13 @@ Sherpa follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 - It reads **the clipboard**, once per Ctrl+C you press, and **the game's `Client.txt` log** (level, zone, town, quest rewards).
 - If you point it at your **Path of Building** save, it reads that too.
 - It **never** sends keys or mouse input to the game, reads game memory or game files, or uses the GGG API.
-- Online, it fetches prices from [poe.ninja](https://poe.ninja) and item pictures from GGG's public image server. Offline mode in Settings turns both off.
+- Online, it fetches prices from [poe.ninja](https://poe.ninja) and item pictures from GGG's public image server. Offline mode in Settings turns both off. On start and every 6 hours it also checks GitHub Releases for a new version.
 
 ## Getting started
 
 1. From [Releases](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest), download one of these:
-   - **Installer:** `Exile-Sherpa-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall.
-   - **Portable:** `Exile-Sherpa-<version>-win-x64.zip`. Unzip it anywhere and run `Exile Sherpa.exe`.
+   - **Installer:** `Exile-Sherpa-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall. It updates itself: new versions download in the background and install when you restart.
+   - **Portable:** `Exile-Sherpa-<version>-win-x64.zip`. Unzip it anywhere and run `Exile Sherpa.exe`. It tells you when a new version is out, but you download it yourself.
 2. In **Guide**, import your guide's `.build` files or PoB codes.
 3. In **Settings**, paste your character's PoB code, or point Sherpa at your saved PoB build so it updates whenever you save there.
 4. Play in **windowed fullscreen** if you want the overlay.

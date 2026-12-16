@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.10.20 (2026-12-16)
+
+- Updates: the installed app checks GitHub Releases on start and every 6 hours, downloads a new version in the background and installs it on restart (link in the footer). The portable zip shows a link to the new release instead.
+
 ## 0.10.19 (2026-12-16)
 
 - Permanent bonuses: the 1.0 log only records skill books, not stat rewards like resistances, Spirit or life. The card now lists those with a checkbox: tick the ones you already have (saved per character).

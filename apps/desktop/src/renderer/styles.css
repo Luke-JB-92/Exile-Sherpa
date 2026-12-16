@@ -77,6 +77,7 @@ textarea { width: 100%; resize: vertical; font-family: Consolas, monospace; font
 .muted { color: var(--muted); }
 .ok { color: var(--green); font-size: 11px; }
 .warn { color: var(--yellow); font-size: 11px; }
+.update, .update a { color: var(--gold); }
 .banner { border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; border: 1px solid var(--line); }
 .banner.prompt { background: #2a2416; border-color: #6b5a33; }
 .prompt-title { font-weight: 600; }
