@@ -39,13 +39,15 @@ export function TreeMap({ map, small }: { map: NonNullable<Trail["map"]>; small?
     .filter((n) => n.id === map.focus || ((n.kind === 1 || n.kind === 2) && n.name))
     .filter((n) => n.x > vx && n.x < vx + vw && n.y > vy && n.y < vy + vh)
     .sort((a, b) => (b.id === map.focus ? 1 : 0) - (a.id === map.focus ? 1 : 0) || (b.state === 3 ? 1 : 0) - (a.state === 3 ? 1 : 0) || d(a) - d(b));
-  const placed: [number, number, number, number][] = [];
+  // The focused node and its ring stay clear of other labels.
+  const fr = focus ? R[focus.kind] + 10 * unit : 0;
+  const placed: [number, number, number, number][] = focus ? [[focus.x - fr, focus.y - fr, 2 * fr, 2 * fr]] : [];
   const labels = want.filter((n) => {
     const size = (n.id === map.focus ? fs + 2 : fs) * unit;
     const w = n.name.length * size * 0.56;
     const r: [number, number, number, number] = [n.x - w / 2, n.y + R[n.kind] + 2 * unit, w, size * 1.25];
     if (r[0] < vx || r[0] + r[2] > vx + vw || r[1] + r[3] > vy + vh) return false; // cut off at the edge
-    if (placed.some((p) => r[0] < p[0] + p[2] && p[0] < r[0] + r[2] && r[1] < p[1] + p[3] && p[1] < r[1] + r[3])) return false;
+    if (placed.slice(n.id === map.focus ? 1 : 0).some((p) => r[0] < p[0] + p[2] && p[0] < r[0] + r[2] && r[1] < p[1] + p[3] && p[1] < r[1] + r[3])) return false;
     placed.push(r);
     return true;
   });

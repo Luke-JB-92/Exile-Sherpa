@@ -129,3 +129,53 @@ const charXml = xml({
 writeFileSync(join(outDir, "character.xml"), charXml);
 writeFileSync(join(outDir, "character.txt"), encode(charXml));
 console.log("fixtures written to", outDir);
+
+// Demo passive path for the Tree tab (SHERPA_DEMO_TREE=1): a Maxroll-style .build stage whose allocation order walks the
+// real tree from the Ranger start to nearby notables, and a level 24 character who has taken its first 20 nodes.
+const map = JSON.parse(readFileSync(join(root, "packages/data/generated/tree-map.json"), "utf8"));
+const links = new Map();
+for (const [a, b] of map.edges) for (const [x, y] of [[a, b], [b, a]]) links.set(x, [...(links.get(x) ?? []), y]);
+/** Shortest route (node ids, start excluded) from any node in `from` to the nearest node passing `goal`. */
+function route(from, goal) {
+  const prev = new Map([...from].map((n) => [n, -1]));
+  const queue = [...from];
+  while (queue.length) {
+    const n = queue.shift();
+    if (!from.has(n) && goal(n)) {
+      const out = [];
+      for (let x = n; !from.has(x); x = prev.get(x)) out.unshift(x);
+      return out;
+    }
+    for (const m of links.get(n) ?? []) if (!prev.has(m) && map.nodes[m]?.[2] !== 4) (prev.set(m, n), queue.push(m));
+  }
+  return [];
+}
+const RANGER = 50459;
+const taken = new Set([RANGER]);
+const path = [];
+while (path.length < 45) {
+  const r = route(taken, (n) => map.nodes[n][2] === 1); // walk to the nearest notable not taken yet
+  if (!r.length) break;
+  r.forEach((n) => (taken.add(n), path.push(n)));
+}
+const stringId = Object.fromEntries(Object.entries(tree.ids).map(([s, n]) => [n, s]));
+const demoDir = join(root, "apps/desktop/demo");
+writeFileSync(
+  join(demoDir, "tree-stage.build.txt"),
+  JSON.stringify({
+    name: "Demo passive path (synthetic)",
+    ascendancy: "Ranger1",
+    passives: path.filter((n) => stringId[n]).map((n, i) => ({ id: stringId[n], level_interval: [1, 100], additional_text: `Allocation Step #${i + 1}` })),
+    skills: [],
+    inventory_slots: [],
+  }),
+);
+const treeCharXml = xml({
+  level: 24,
+  ascNodes: deadeye.slice(0, 2),
+  treeNodes: path.slice(0, 20),
+  stats: { Life: 520, EnergyShield: 0, FireResist: 40, ColdResist: 35, LightningResist: 45, ChaosResist: 0, Spirit: 30 },
+  skills: mainSkills(9, ["Chain"]),
+  items: charItems,
+});
+writeFileSync(join(demoDir, "tree-character.txt"), encode(treeCharXml));

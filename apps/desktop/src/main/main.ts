@@ -14,6 +14,8 @@ import demoStage2 from "../../demo/guide-stage-2.txt";
 import demoStage3 from "../../demo/guide-stage-3.txt";
 import demoChar from "../../demo/character.txt";
 import demoItem from "../../demo/ring-upgrade.txt";
+import demoTreeStage from "../../demo/tree-stage.build.txt";
+import demoTreeChar from "../../demo/tree-character.txt";
 
 const SCREENSHOT = process.env.SHERPA_SCREENSHOT;
 const DEMO = process.env.SHERPA_DEMO === "1";
@@ -75,6 +77,7 @@ function applyWindowSettings() {
 
 // Global shortcuts work while the game has focus, so the overlay needs no clicks.
 function registerHotkeys() {
+  if (SCREENSHOT) return; // screenshot runs take no keys (and a running copy would make them show "could not register")
   const s = engine.p.settings;
   const wanted: [string, SherpaCommand][] = [
     [s.hotkey, { type: "overlay:toggle" }],
@@ -656,6 +659,12 @@ async function handleCommand(cmd: SherpaCommand) {
 }
 
 function loadDemo() {
+  // SHERPA_DEMO_TREE=1: a synthetic Maxroll-style stage and a character partway along it, for the Tree tab and passive map.
+  if (process.env.SHERPA_DEMO_TREE) {
+    engine.importBuilds([{ name: "Demo passive path.build", text: demoTreeStage }]);
+    engine.useCode(demoTreeChar, "character");
+    return;
+  }
   engine.command({ type: "guide:clear" });
   engine.command({ type: "guide:rename", name: "Demo: Lightning Arrow Deadeye (synthetic)" });
   engine.useCode(demoStage1, "stage", "Act 1-3 leveling");

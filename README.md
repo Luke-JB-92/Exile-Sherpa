@@ -16,12 +16,21 @@ The only official download is this repo's [Releases](https://github.com/Luke-JB-
 
 *The main window: where you are in the guide, your gear against it, and what to do before the next stage.*
 
-| Crafting tab | In-game overlay |
+| Crafting tab | Tree tab |
 | --- | --- |
-| ![Crafting tab: a ring drawn with its prefix and suffix tiers, and the next currency steps](docs/img/crafting.png) | ![Overlay: a town reminder, a fresh EQUIP verdict and the next two steps](docs/img/overlay.png) |
-| The item you're crafting, with its tiers and the next currency steps | Your last Ctrl+C verdict and next steps on top of the game |
+| ![Crafting tab: a ring drawn with its prefix and suffix tiers, and the next currency steps](docs/img/crafting.png) | ![Tree tab: the guide's passive path ticked off on the left, a map around the next node on the right](docs/img/tree.png) |
+| The item you're crafting, with its tiers and the next currency steps | The guide's passive path, ticked off as you allocate, and where your next node is |
 
-*All screenshots use demo data, in offline mode (item pictures off).*
+| In-game overlay | Overlay on the passive map |
+| --- | --- |
+| ![Overlay: a town reminder, the next step and the best upgrade](docs/img/overlay.png) | ![Overlay switched to the passive map: the next node ringed, the path to take in gold](docs/img/overlay-map.png) |
+| Your next step and best upgrade on top of the game | Press the game's passive tree key and it shows where your next node is |
+
+Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
+
+![Item pill: EQUIP, Storm Spiral to Ring 2, fills the cold resistance gap](docs/img/pill.png)
+
+*All screenshots use demo data, in offline mode (item pictures off). The passive path is synthetic.*
 
 ## Features
 
