@@ -2,13 +2,17 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.10.22 (2026-12-16)
+
+- Updates show as a banner under the header (Restart now, or Download for the portable zip) instead of a small footer link.
+
 ## 0.10.21 (2026-12-16)
 
 - Crafting tab: "Plan an item you wear" is a small gear doll with the same coloured borders as the Sherpa tab, instead of a row of buttons.
 
 ## 0.10.20 (2026-12-16)
 
-- Updates: the installed app checks GitHub Releases on start and every 6 hours, downloads a new version in the background and installs it on restart (link in the footer). The portable zip shows a link to the new release instead.
+- Updates: the installed app checks GitHub Releases on start and every 6 hours, downloads a new version in the background and installs it on restart (banner since 0.10.22). The portable zip shows a link to the new release instead.
 
 ## 0.10.19 (2026-12-16)
 

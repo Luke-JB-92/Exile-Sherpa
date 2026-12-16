@@ -485,6 +485,8 @@ function startKeyListener() {
 
 /** Checks GitHub Releases on start and every 6 h. Only the installer copy downloads and installs (on restart or quit). */
 function checkUpdates() {
+  // Self-test: show the update banner as if this version were downloaded (no network).
+  if (process.env.SHERPA_SELFTEST_UPDATE) return void (engine.update = { version: process.env.SHERPA_SELFTEST_UPDATE, ready: true, installed: true });
   if (!app.isPackaged || SCREENSHOT || DEMO) return;
   const installed = existsSync(join(dirname(process.execPath), "Uninstall Exile Sherpa.exe"));
   autoUpdater.autoDownload = installed;
