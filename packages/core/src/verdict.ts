@@ -190,7 +190,8 @@ function craftStart(item: Item, slot: string | undefined, ctx: VerdictContext, t
   if (!slot || !ch || item.corrupted || item.unidentified || (item.rarity !== "Normal" && item.rarity !== "Magic")) return undefined;
   if (/^(Flask|Charm)/.test(slot) || wrongWeapon(item, ctx)) return undefined;
   const ilvl = item.itemLevel ?? 0;
-  const need = ch.level < 65 ? ch.level + 3 : t.craftBaseMinItemLevel;
+  // Campaign drops come from zones near your level, often a few levels below it: those still roll useful mods.
+  const need = ch.level < 65 ? ch.level - 5 : t.craftBaseMinItemLevel;
   if (ilvl < need) return undefined;
   const old = ch.items[slot];
   const why: string[] = [];
@@ -243,8 +244,8 @@ function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?:
       for (const k of DEF_KEYS) s += (g && !g.has(k) ? OFF_TYPE : 1) * defScore(n[k], o[k], tot?.[k], ctx.character?.level);
     }
   }
-  const hit = attackHit(ctx);
-  if (hit) s += 60 * Math.log((1 + addedAttack(item).avg / hit) / (1 + addedAttack(old).avg / hit));
+  const atk = attackChange(item, old, ctx);
+  if (atk) s += 60 * Math.log(atk.r);
   return s + guideBaseBonus(item, slot, ctx) - guideBaseBonus(old, slot, ctx);
 }
 
@@ -272,18 +273,43 @@ function defScore(n: number, o: number, total: number | undefined, level = 1): n
 }
 
 const ADDED_ATTACK = /^adds # to # (physical|fire|cold|lightning|chaos) damage to attacks$/;
-/** Flat damage an item adds to attacks (gloves, rings, quivers): average per hit, and "1–2 cold" parts for the text. */
-function addedAttack(item: Item | undefined): { avg: number; parts: string[] } {
-  let avg = 0;
-  const parts: string[] = [];
-  for (const m of item?.mods ?? []) {
-    const a = ADDED_ATTACK.exec(lc(m));
-    if (!a) continue;
+/** What gear other than the weapon adds to attacks (gloves, rings, amulets, quivers): flat damage per element, attack speed, crit. */
+function attackMods(item: Item | undefined, ctx: VerdictContext) {
+  const out = { flat: {} as Record<string, [number, number]>, speed: 0, critChance: 0, critBonus: 0 };
+  if (!item || ctx.weaponBase?.(item.baseType)) return out; // a weapon's own speed and crit are local: weaponDps counts them
+  for (const m of item.mods) {
+    const t = lc(m);
+    const a = ADDED_ATTACK.exec(t);
     const [lo = 0, hi = lo] = m.values;
-    avg += (lo + hi) / 2;
-    parts.push(`${lo}–${hi} ${a[1]}`);
+    if (a) out.flat[a[1]] = [(out.flat[a[1]]?.[0] ?? 0) + lo, (out.flat[a[1]]?.[1] ?? 0) + hi];
+    else if (t === "#% increased attack speed") out.speed += lo;
+    else if (/^#% increased critical hit chance( for attacks)?$/.test(t)) out.critChance += lo;
+    else if (/^#% increased critical damage bonus( for attack damage)?$/.test(t)) out.critBonus += lo;
   }
-  return { avg, parts };
+  return out;
+}
+
+/**
+ * Attack damage of the new item against the old, as a ratio, with the changes in words ("cold 5–10 vs 4–8", "attack speed 0% vs 7%").
+ * Attack builds only. shortcut: crit uses the weapon's base crit and PoE2's +100% base bonus, no other crit sources; accuracy isn't counted.
+ */
+function attackChange(item: Item, old: Item | undefined, ctx: VerdictContext): { r: number; parts: string[] } | undefined {
+  const hit = attackHit(ctx);
+  if (!hit) return undefined;
+  const w = ctx.character?.items["Weapon 1"];
+  const baseCrit = ((w && ctx.weaponBase?.(w.baseType)?.[5]) || 5) / 100;
+  const n = attackMods(item, ctx);
+  const o = attackMods(old, ctx);
+  const avg = (f: Record<string, [number, number]>) => Object.values(f).reduce((s, [lo, hi]) => s + (lo + hi) / 2, 0);
+  const mult = (x: typeof n) => (1 + avg(x.flat) / hit) * (1 + x.speed / 100) * (1 + baseCrit * (1 + x.critChance / 100) * (1 + x.critBonus / 100));
+  const parts: string[] = [];
+  const range = (v?: [number, number]) => (v ? `${v[0]}–${v[1]}` : "none");
+  for (const el of new Set([...Object.keys(n.flat), ...Object.keys(o.flat)]))
+    if (range(n.flat[el]) !== range(o.flat[el])) parts.push(`${el} ${range(n.flat[el])} vs ${range(o.flat[el])}`);
+  if (n.speed !== o.speed) parts.push(`attack speed ${n.speed}% vs ${o.speed}%`);
+  if (n.critChance !== o.critChance) parts.push(`crit chance +${n.critChance}% vs +${o.critChance}%`);
+  if (n.critBonus !== o.critBonus) parts.push(`crit damage +${n.critBonus}% vs +${o.critBonus}%`);
+  return { r: mult(n) / mult(o), parts };
 }
 /** Average hit of the character's weapon, for attack builds only (undefined for spells or without a known weapon). */
 function attackHit(ctx: VerdictContext): number | undefined {
@@ -319,14 +345,11 @@ function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls
       out.push({ w: Math.abs(defScore(n[k], o[k], tot?.[k], ctx.character?.level)) * 3, line: d > 0 ? `+ adds ${d} ${DEF_LABEL[k]}` : `- loses ${-d} ${DEF_LABEL[k]}` });
     }
   }
-  const hit = attackHit(ctx);
-  const na = addedAttack(item);
-  const oa = addedAttack(old);
-  if (hit && na.avg !== oa.avg) {
-    const r = (1 + na.avg / hit) / (1 + oa.avg / hit);
-    const pct = Math.round((r - 1) * 100);
-    const what = (na.avg > oa.avg ? na : oa).parts.join(", ");
-    out.push({ w: Math.abs(60 * Math.log(r)) * 3, line: pct > 0 ? `+ adds ${what} damage to attacks (~${pct}% more per hit)` : `- loses ${what} damage to attacks (~${-pct}% less per hit)` });
+  const atk = attackChange(item, old, ctx);
+  if (atk?.parts.length) {
+    const pct = Math.round((atk.r - 1) * 100);
+    const sum = pct ? `~${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} attack damage` : "about the same attack damage";
+    out.push({ w: Math.abs(60 * Math.log(atk.r)) * 3, line: `${atk.r >= 1 ? "+" : "-"} ${sum}: ${atk.parts.join(", ")}` });
   }
   return out;
 }
@@ -518,6 +541,15 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
         return { verdict: "Salvage", headline: "LOW VALUE", reasons: [`Worth about ${formatEx(totalPrice)}, under your sell threshold of ${formatEx(t.sellMinEx)}`], priceEx: totalPrice };
       return { verdict: "Sell", headline: "SELL OR KEEP", reasons: [`Not gear; no price known${ctx.prices ? "" : " (offline)"}. Check its value before vendoring.`] };
     }
+  }
+
+  // Jewels go in passive tree sockets, not gear slots. shortcut: no comparison with socketed jewels yet (see BUILD_NOTES, jewel todo).
+  if (/Jewel/i.test(item.itemClass ?? "") && !item.corrupted) {
+    if (totalPrice !== undefined && totalPrice >= t.sellMinEx)
+      return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice)}`, reasons: [`${item.name ?? item.baseType} sells for about ${formatEx(totalPrice)} (poe.ninja)`], priceEx: totalPrice };
+    const reasons = ["Jewels go into jewel sockets on your passive tree: keep it for a free socket, or one your guide takes later"];
+    if (item.rarity === "Rare" && item.mods.filter((m) => m.kind !== "implicit").length >= 3) reasons.push("A rare jewel with several mods may sell on trade: price-check it");
+    return { verdict: "Keep", headline: "KEEP: jewel", reasons, priceEx: totalPrice };
   }
 
   const slots = slotsForItem(item, ctx.baseClass);

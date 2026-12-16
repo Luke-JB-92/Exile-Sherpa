@@ -84,6 +84,17 @@ describe("item verdicts", () => {
       expect(as("Lightning Arrow", quiver, "Quiver").reasons[0]).not.toMatch(/only works with a bow/);
       expect(as("Mace Strike", shield, "Shield").reasons[0]).not.toMatch(/free hand/);
     });
+    it("quivers: attack speed and crit count with the flat damage (Lukas's Dusk Needle vs Vengeance Rod)", () => {
+      const q = (name: string, mods: string) => parseItemText(`Item Class: Quivers\nRarity: Rare\n${name}\nBroadhead Quiver\n--------\nItem Level: 20\n--------\n${mods}\n`, { resolveBase: (n) => n });
+      const worn = q("Vengeance Rod", "Adds 4 to 8 Cold Damage to Attacks\nAdds 2 to 4 Physical Damage to Attacks\nAdds 6 to 11 Fire Damage to Attacks\n7% increased Attack Speed");
+      const crit = q("Dusk Needle", "Adds 2 to 5 Physical Damage to Attacks\nAdds 5 to 10 Cold Damage to Attacks\n16% increased Critical Hit Chance for Attacks\n17% increased Critical Damage Bonus for Attack Damage");
+      const c = { ...withBow(0), baseClass: "Quiver", character: { ...withBow(0).character, items: { ...withBow(0).character.items, "Weapon 2": worn } } };
+      const v = itemVerdict(crit, c);
+      expect(v.verdict).not.toBe("Equip");
+      expect(v.reasons.join("\n")).toMatch(/- ~\d+% less attack damage: .*cold 5–10 vs 4–8.*attack speed 0% vs 7%, crit chance \+16% vs \+0%, crit damage \+17% vs \+0%/);
+      const fast = q("Swift Rod", "Adds 4 to 8 Cold Damage to Attacks\nAdds 2 to 4 Physical Damage to Attacks\nAdds 6 to 11 Fire Damage to Attacks\n20% increased Attack Speed");
+      expect(itemVerdict(fast, c).verdict).toBe("Equip");
+    });
     it("Giant's Blood lets a two-handed mace take a shield; other attack skills that can't use a weapon are named", () => {
       const skillWeapons = (s: string) => (s === "Boneshatter" ? ["Two Hand Mace"] : s === "Lightning Arrow" ? ["Bow"] : s === "Ice Shot" ? ["Bow"] : s === "Shield Charge" ? ["Shield"] : undefined);
       const shield = parseItemText("Item Class: Shields\nRarity: Normal\nSplintered Tower Shield\n--------\nItem Level: 6\n", { resolveBase: (n) => n });
@@ -212,6 +223,15 @@ describe("skill gems", () => {
   });
 });
 
+describe("jewels", () => {
+  it("are kept, not salvaged (Lukas's Sapphire of Paralyzing)", () => {
+    const j = parseItemText("Item Class: Jewels\nRarity: Magic\nSapphire of Paralyzing\n--------\nItem Level: 30\n--------\n18% increased Shock Duration\n", { resolveBase: (n) => n });
+    const v = itemVerdict(j, { character });
+    expect(v.verdict).toBe("Keep");
+    expect(v.headline).toBe("KEEP: jewel");
+  });
+});
+
 describe("craft bases: good starting points, not only the guide's exact base", () => {
   const bases = (basesJson as { bases: Record<string, { d?: number[] }> }).bases;
   const defenceBase = (b: string) => bases[b]?.d;
@@ -219,6 +239,9 @@ describe("craft bases: good starting points, not only the guide's exact base", (
     parseItemText(`Item Class: Helmets\nRarity: ${rarity}\n${base}\n--------\nItem Level: ${ilvl}\n--------\n`, { resolveBase: (n) => n });
   const me = (lv: number, helmet: string) => ({ ...character, level: lv, items: { ...character.items, Helmet: hood(helmet, 10, "Magic") } });
   const ask = (it: ReturnType<typeof hood>, lv: number, worn: string) => itemVerdict(it, { character: me(lv, worn), defenceBase, baseClass: "Helmet" });
+  it("campaign: a drop a few levels under yours still counts (Lukas's level 25, coat item level 22)", () => {
+    expect(ask(hood("Felt Cap", 22), 25, "Shabby Hood").verdict).toBe("Craft base");
+  });
   it("same defence type, stronger base, item level above yours: CRAFT BASE with why", () => {
     const v = ask(hood("Felt Cap", 20), 15, "Shabby Hood");
     expect(v.verdict).toBe("Craft base");
@@ -227,6 +250,6 @@ describe("craft bases: good starting points, not only the guide's exact base", (
   it("not when the defence type differs, the base is weaker or the item level is too low", () => {
     expect(ask(hood("Rusted Greathelm", 20), 15, "Shabby Hood").verdict).not.toBe("Craft base");
     expect(ask(hood("Shabby Hood", 20), 15, "Felt Cap").verdict).not.toBe("Craft base");
-    expect(ask(hood("Felt Cap", 12), 15, "Shabby Hood").verdict).not.toBe("Craft base");
+    expect(ask(hood("Felt Cap", 9), 15, "Shabby Hood").verdict).not.toBe("Craft base");
   });
 });
