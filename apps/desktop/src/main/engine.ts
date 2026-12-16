@@ -50,7 +50,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.18";
+export const APP_VERSION = "0.10.19";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -91,6 +91,8 @@ export interface Persisted {
   equipped?: Record<string, string>;
   /** Crafting tab: the copied item (text) or an equipped slot, the budget, and currency stacks counted from Ctrl+C. */
   craft?: { text?: string; slot?: string; budget?: CraftBudget; counts?: Record<string, number>; at?: number; change?: string };
+  /** Campaign bonuses ticked off by hand, per character name from Client.txt (the 1.0 log doesn't record them). */
+  bonusesDone?: Record<string, string[]>;
 }
 
 /** Client.txt time ("2026/12/14 12:21:52", local) in ms. */
@@ -139,6 +141,12 @@ export function sanitizePersisted(raw: unknown): Persisted {
       counts: c.counts && typeof c.counts === "object" ? Object.fromEntries(Object.entries(c.counts).filter(([, v]) => Number.isFinite(v))) as Record<string, number> : undefined,
     };
   }
+  if (r.bonusesDone && typeof r.bonusesDone === "object")
+    p.bonusesDone = Object.fromEntries(
+      Object.entries(r.bonusesDone)
+        .filter(([, v]) => Array.isArray(v))
+        .map(([k, v]) => [k, (v as unknown[]).filter((x): x is string => typeof x === "string")]),
+    );
   p.settings.overlay.scale = clampScale(p.settings.overlay.scale);
   p.settings.overlay.opacity = clampOpacity(p.settings.overlay.opacity);
   return p;
@@ -436,7 +444,7 @@ export class Engine {
       const name = this.log.activeChar;
       let campaign: ReturnType<typeof campaignProgress>;
       if (name && this.log.fullHistory[name] && this.logMatchesCharacter(this.activeClass)) {
-        campaign = campaignProgress(this.log.highestAct, this.log.bonuses[name]);
+        campaign = campaignProgress(this.log.highestAct, this.log.bonuses[name], this.p.bonusesDone?.[name]);
       }
       const ctx = {
         character: this.character,
@@ -844,6 +852,16 @@ export class Engine {
         this.p.craft = { ...this.p.craft, budget: cmd.budget };
         this.persist();
         break;
+      case "bonus:toggle": {
+        const name = this.log.activeChar;
+        if (!name) break;
+        const all = { ...this.p.bonusesDone };
+        const mine = all[name] ?? [];
+        all[name] = mine.includes(cmd.label) ? mine.filter((l) => l !== cmd.label) : [...mine, cmd.label];
+        this.p.bonusesDone = all;
+        this.persist();
+        break;
+      }
       case "onboarding:dismiss":
         this.p.settings.onboardingDone = true;
         this.persist();

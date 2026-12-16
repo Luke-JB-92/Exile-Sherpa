@@ -115,6 +115,17 @@ describe("desktop engine", () => {
     e.onLogEvents([{ type: "level-up", charName: "Alt", charClass: "Witch", level: 80 }], true);
     expect(e.view().character?.liveLevel).toBeUndefined();
   });
+  it("campaign bonuses the 1.0 log misses can be ticked off by hand", () => {
+    const { e } = makeEngine();
+    e.useCode(demo("guide-stage-2.txt"), "stage");
+    e.useCode(demo("character.txt"), "character");
+    e.onLogEvents([2, 20].map((level) => ({ type: "level-up" as const, charName: "Zap", charClass: "Deadeye", level })), true);
+    e.onLogEvents([{ type: "zone", zoneId: "G2_town", areaLevel: 20, isTown: true, isHideout: false }], true);
+    const card = () => e.view().ranking?.activities.find((a) => a.checklist);
+    const first = card()!.checklist![0];
+    e.command({ type: "bonus:toggle", label: first });
+    expect(card()?.checklist ?? []).not.toContain(first);
+  });
   it("only opens allowed URLs", () => {
     const { e, opened } = makeEngine();
     e.command({ type: "open:url", url: "https://www.pathofexile.com/trade2/search/poe2/Standard?q=%7B%7D" });

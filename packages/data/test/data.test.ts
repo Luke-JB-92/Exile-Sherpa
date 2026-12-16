@@ -29,6 +29,10 @@ describe("game data", () => {
     expect(p).toMatchObject({ expected: 5, received: 3, throughAct: "Act 1" });
     expect(p?.missing).toEqual(["Act 1: +10% Cold Resistance (Beira, Clearfell)", "Act 1: Bonus maximum Life (Candlemass, Ogham Manor)"]);
     expect(campaignProgress(2, ["+10% to Cold Resistance", "+20 to maximum Life"])?.missing).toHaveLength(3);
+    // Ticked off by the player (the 1.0 log doesn't record stat rewards).
+    const t = campaignProgress(2, ["2 Weapon Set Passive Skill Points"], ["Act 1: +10% Cold Resistance (Beira, Clearfell)"]);
+    expect(t).toMatchObject({ received: 2 });
+    expect(t?.missing).not.toContain("Act 1: +10% Cold Resistance (Beira, Clearfell)");
   });
 
   it("item sizes come from the picture links; base defences and crit from PoB", () => {

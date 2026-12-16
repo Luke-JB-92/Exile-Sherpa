@@ -126,6 +126,8 @@ export type SherpaCommand =
   | { type: "pob:browse" }
   | { type: "card:toggle" }
   | { type: "onboarding:dismiss" }
+  /** A campaign bonus ("Act 1: +30 Spirit (…)") the player has, ticked by hand for the current character. */
+  | { type: "bonus:toggle"; label: string }
   | { type: "clipboard:paste" }
   | { type: "craft:pick"; slot: string }
   | { type: "craft:budget"; budget: CraftBudget };

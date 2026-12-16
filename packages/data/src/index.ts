@@ -148,12 +148,14 @@ function bonusKind(text: string): string {
 }
 
 /**
- * Permanent bonuses for acts fully passed (act < highestAct): how many, how many the log shows, and the
- * quests whose reward is missing. Undefined when no act is complete yet.
+ * Permanent bonuses for acts fully passed (act < highestAct): how many, how many the log shows or the player
+ * ticked off (`ticked`, as "Act 1: …" labels), and the quests not confirmed yet. Undefined when no act is complete.
+ * The 1.0 log still records skill books but no longer the stat rewards (Lukas's log, Dec 2026), hence `ticked`.
  */
 export function campaignProgress(
   highestAct: number,
   received: readonly string[] = [],
+  ticked: readonly string[] = [],
 ): { expected: number; received: number; throughAct: string; missing: string[] } | undefined {
   const done = campaignActs.filter((a) => a.act < Math.floor(highestAct));
   if (!done.length) return undefined;
@@ -163,6 +165,7 @@ export function campaignProgress(
   let expected = 0;
   for (const b of done.flatMap((a) => a.bonuses.filter(logged).map((t) => `${a.label}: ${t}`))) {
     expected++;
+    if (ticked.includes(b)) continue;
     const k = bonusKind(b);
     if ((have.get(k) ?? 0) > 0) have.set(k, have.get(k)! - 1);
     else missing.push(b);

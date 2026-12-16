@@ -25,6 +25,8 @@ export interface Gap {
   parts?: { stats: StatKey[]; text: string }[];
   /** What to do, when it depends on the gap (activity gaps; else the kind's default). */
   how?: string;
+  /** Items the player can tick off by hand (campaign bonuses the log can't confirm). */
+  checklist?: string[];
 }
 
 export interface Recommendation {
@@ -36,6 +38,8 @@ export interface Recommendation {
   url?: string;
   slot?: string;
   priceEx?: number;
+  /** Items the player can tick off by hand (campaign bonuses the log can't confirm). */
+  checklist?: string[];
 }
 
 /** How to do each activity, in general terms (no act numbers or locations we can't check). */
@@ -228,7 +232,10 @@ export function detectGaps(ctx: RankContext): Gap[] {
       size: missed / 2,
       cost: 3,
       reason: `Missed permanent bonuses: ${ctx.campaign.received} of ${ctx.campaign.expected} through ${ctx.campaign.throughAct}`,
-      how: ctx.campaign.missing?.length ? `Not in your log yet: ${ctx.campaign.missing.join("; ")}.` : undefined,
+      how: ctx.campaign.missing?.length
+        ? "The 1.0 log only shows skill books. Tick the rewards you already have; finish the others in earlier acts."
+        : undefined,
+      checklist: ctx.campaign.missing?.length ? ctx.campaign.missing : undefined,
     });
   }
 
@@ -445,7 +452,7 @@ export function rank(ctx: RankContext): RankResult {
   // Activities.
   const activities: Recommendation[] = gaps
     .filter((g) => g.panel === "activity")
-    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason, how: g.how ?? ACTIVITY_HOW[g.kind] }));
+    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason, how: g.how ?? ACTIVITY_HOW[g.kind], ...(g.checklist ? { checklist: g.checklist } : {}) }));
   for (const g of topGear) {
     if (g.priceEx === undefined) continue;
     const need = g.priceEx - (t.currencyOnHandEx ?? 0);

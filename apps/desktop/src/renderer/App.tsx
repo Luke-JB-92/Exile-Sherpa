@@ -372,6 +372,17 @@ function Todo({ s, pickSlot }: { s: ViewState; pickSlot: (slot: string) => void 
               </div>
               <div className="todo-title">{a.title}</div>
               {a.how && <div className="todo-how">{a.how}</div>}
+              {a.checklist && (
+                <ul className="todo-check">
+                  {a.checklist.map((l) => (
+                    <li key={l}>
+                      <label>
+                        <input type="checkbox" onChange={() => send({ type: "bonus:toggle", label: l })} /> {l}
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {(a.slot || a.url) && (
                 <div className="row">
                   {a.slot && (

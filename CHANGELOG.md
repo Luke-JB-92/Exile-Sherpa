@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.10.19 (2026-12-16)
+
+- Permanent bonuses: the 1.0 log only records skill books, not stat rewards like resistances, Spirit or life. The card now lists those with a checkbox: tick the ones you already have (saved per character).
+
 ## 0.10.18 (2026-12-16)
 
 - Windows installer next to the portable zip: per-user (no admin rights), choice of folder, Start menu and desktop shortcuts, settings kept on uninstall.
