@@ -1,3 +1,4 @@
+import type { JewelTarget } from "./jewel.js";
 import type { Build, GuideStage, Item, Mod, PriceIndex, Thresholds, TreeInfo } from "./types.js";
 import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, itemContributions, modContributions, modLabel, sameStat, type StatKey } from "./mods.js";
@@ -50,6 +51,8 @@ const ACTIVITY_HOW: Record<string, string> = {
   "missing-support": "Cut it from an Uncut Support Gem and put it in your main skill's sockets.",
   "gem-level": "Level it up with a higher-level Uncut Skill Gem.",
   "unspent-passives": "Open the passive tree and follow the guide's path.",
+  "jewel-socket": "Copy jewels you find with Ctrl+C: Sherpa marks the ones for your build and plans a craft from a white one. Socketed one already? Re-import your character in Path of Building.",
+  "guide-jewel": "Buy it on trade or look for it while mapping, then socket it where your guide does.",
   "off-path-passives": "Refund them with gold in the passive tree, then follow the guide's path.",
   farm: "Clear content you are fast at and sell what Sherpa marks SELL.",
 };
@@ -77,6 +80,8 @@ export interface RankContext {
   /** Campaign permanent bonuses: received vs expected so far, only when the log covers the whole campaign. */
   campaign?: { received: number; expected: number; throughAct: string; missing?: string[] };
   maxPerPanel?: number;
+  /** The build's jewel target and the character's jewel sockets (jewelTarget). */
+  jewel?: JewelTarget;
 }
 
 export const RES_SLOTS = ["Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt"];
@@ -313,6 +318,21 @@ export function detectGaps(ctx: RankContext): Gap[] {
       });
     }
   }
+
+  const jt = ctx.jewel;
+  const free = jt ? jt.sockets - jt.socketed.length : 0;
+  if (jt && free > 0)
+    gaps.push({
+      tier: 3,
+      panel: "activity",
+      kind: "jewel-socket",
+      size: Math.min(2, free),
+      cost: 2,
+      reason: `Fill ${free} empty jewel socket${free === 1 ? "" : "s"}: ${jt.base === "Emerald" ? "an" : "a"} ${jt.base} with ${jt.wants.slice(0, 2).map((w) => w.text).join(" or ")}`,
+    });
+  const own = new Set((ch.jewels ?? []).map((j) => j.item.name));
+  for (const u of jt?.uniques.filter((n) => !own.has(n)) ?? [])
+    gaps.push({ tier: 4, panel: "activity", kind: "guide-jewel", size: 1.5, cost: 4, reason: `Get ${u}: your guide sockets this unique jewel` });
 
   // ---- Tier 4: gear targets --------------------------------------------
   for (const [slot, target] of Object.entries(gd.items)) {

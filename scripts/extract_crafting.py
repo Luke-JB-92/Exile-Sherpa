@@ -1,5 +1,5 @@
 # Crafting data from Path of Building PoE2 (MIT; item data (c) Grinding Gear Games):
-# explicit mods with prefix/suffix, mod level (tier ladder) and the base tags they roll on, the 82 essences,
+# explicit mods (gear and jewels) with prefix/suffix, mod level (tier ladder) and the base tags they roll on, the 82 essences,
 # and the tags of every base. Usage: python scripts/extract_crafting.py <PoB folder> packages/data/generated/crafting.json
 import re,sys,json,os
 pob=sys.argv[1]; out=sys.argv[2]
@@ -25,7 +25,9 @@ def parse(f):
                    'g':g.group(1) if g else mid,'x':strings(body),'k':[k for k,v in zip(keys,vals) if v>0 and k!='default']}
     return mods
 items=parse('ModItem.lua'); excl=parse('ModItemExclusive.lua')
-mods=[[('P' if m['t']=='Prefix' else 'S'),m['a'],m['l'],m['g'],m['x'],m['k']] for m in items.values() if m['t'] in('Prefix','Suffix') and m['k']]
+# jewel mods roll on base tags strjewel / dexjewel / intjewel (Ruby, Emerald, Sapphire) and *_radius_jewel (Time-Lost)
+jewels=parse('ModJewel.lua')
+mods=[[('P' if m['t']=='Prefix' else 'S'),m['a'],m['l'],m['g'],m['x'],m['k']] for m in [*items.values(),*jewels.values()] if m['t'] in('Prefix','Suffix') and m['k']]
 ess=[]
 for l in open(os.path.join(data,'Essence.lua'),encoding='utf-8'):
     m=re.search(r'name = "([^"]+)", type = "([^"]+)", tierLevel = (\d+), mods = \{(.*)\}, \},',l)

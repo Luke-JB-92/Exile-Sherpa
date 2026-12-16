@@ -95,6 +95,8 @@ export interface Build {
   skills: SkillGroup[];
   /** Equipped items by PoB slot name ("Helmet", "Ring 1", ...). */
   items: Record<string, Item>;
+  /** Jewels in passive tree sockets (PoB), by socket node id. */
+  jewels?: { node: number; item: Item }[];
   stats: StatTotals;
   /** Name of the main active skill, if PoB marked one. */
   mainSkill?: string;

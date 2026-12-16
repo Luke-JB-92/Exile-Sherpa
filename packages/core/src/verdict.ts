@@ -4,6 +4,7 @@ import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, itemContributions, modContributions, sameStat, type StatKey } from "./mods.js";
 import { modWeight, formatEx } from "./rank.js";
 import { slotsForItem } from "./trade.js";
+import { jewelHits, jewelScore, type JewelTarget } from "./jewel.js";
 
 export type VerdictKind = "Equip" | "Sell" | "Craft base" | "Salvage" | "Keep";
 
@@ -40,6 +41,8 @@ export interface VerdictContext {
   resShift?: number | null;
   /** Flask and charm bases: subType and [recovered, seconds, charges per use, max charges]. */
   flaskBase?: (baseType: string) => FlaskBase | undefined;
+  /** The jewel the build wants and the character's jewel sockets (see jewelTarget). */
+  jewel?: JewelTarget;
 }
 
 const TWO_HAND = new Set(["Bow", "Crossbow", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword"]);
@@ -543,14 +546,8 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     }
   }
 
-  // Jewels go in passive tree sockets, not gear slots. shortcut: no comparison with socketed jewels yet (see BUILD_NOTES, jewel todo).
-  if (/Jewel/i.test(item.itemClass ?? "") && !item.corrupted) {
-    if (totalPrice !== undefined && totalPrice >= t.sellMinEx)
-      return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice)}`, reasons: [`${item.name ?? item.baseType} sells for about ${formatEx(totalPrice)} (poe.ninja)`], priceEx: totalPrice };
-    const reasons = ["Jewels go into jewel sockets on your passive tree: keep it for a free socket, or one your guide takes later"];
-    if (item.rarity === "Rare" && item.mods.filter((m) => m.kind !== "implicit").length >= 3) reasons.push("A rare jewel with several mods may sell on trade: price-check it");
-    return { verdict: "Keep", headline: "KEEP: jewel", reasons, priceEx: totalPrice };
-  }
+  // Jewels go in passive tree sockets, not gear slots.
+  if (/Jewel/i.test(item.itemClass ?? "")) return jewelVerdict(item, ctx, t, totalPrice);
 
   const slots = slotsForItem(item, ctx.baseClass);
   const reqNote = ch && item.requiredLevel && item.requiredLevel > Math.max(ch.level, 0) ? `Requires level ${item.requiredLevel} (you are ${ch.level})` : undefined;
@@ -636,4 +633,46 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const salvageNote = (item.quality ?? 0) > 0 || item.sockets ? `Salvage for its ${[(item.quality ?? 0) > 0 ? "quality" : "", item.sockets ? "sockets" : ""].filter(Boolean).join(" and ")}` : "No use for your build and no known value";
   if (totalPrice !== undefined) reasons.push(`Worth about ${formatEx(totalPrice)} (under your sell threshold)`);
   return { verdict: "Salvage", slot: best?.slot, headline: "SALVAGE", reasons: [...reasons, salvageNote] };
+}
+
+/** A copied jewel against the build's jewel target and the jewels the character has socketed. */
+function jewelVerdict(item: Item, ctx: VerdictContext, t: Thresholds, price: number | undefined): Verdict {
+  const j = ctx.jewel;
+  const name = item.name ?? item.baseType;
+  if (item.rarity === "Unique" && item.name && j?.uniques.includes(item.name))
+    return { verdict: "Equip", headline: "EQUIP: your guide's jewel", reasons: [`Your guide socketed ${item.name} in its passive tree`], priceEx: price };
+  if (price !== undefined && price >= t.sellMinEx)
+    return { verdict: "Sell", headline: `SELL: ~${formatEx(price)}`, reasons: [`${name} sells for about ${formatEx(price)} (poe.ninja)`], priceEx: price };
+  if (item.rarity === "Unique")
+    return price !== undefined
+      ? { verdict: "Salvage", headline: "SALVAGE", reasons: [`Worth about ${formatEx(price)} (under your sell threshold) and your guide doesn't use it`], priceEx: price }
+      : { verdict: "Keep", headline: "KEEP: price-check it", reasons: ["Unique jewel with no known price: check it on trade before you vendor it"] };
+  // shortcut: Time-Lost jewels add mods to the passives around their socket; judging that needs the socket's surroundings. Later: tree map radius.
+  if (/^Time-Lost/.test(item.baseType))
+    return { verdict: "Keep", headline: "KEEP: Time-Lost jewel", reasons: ["It changes the passives around its socket: compare it in Path of Building before you socket or sell it"] };
+  if (!j) return { verdict: "Keep", headline: "KEEP: jewel", reasons: ["Load a character and guide to judge it: jewels go into jewel sockets on your passive tree"] };
+
+  const score = jewelScore(item, j.weights);
+  const hits = jewelHits(item, j.weights).map((h) => `+ ${h}`);
+  const free = j.sockets - j.socketed.length;
+  const plural = (n: number) => `${n} jewel socket${n === 1 ? "" : "s"}`;
+  if (score > 0 && free > 0)
+    return { verdict: "Equip", headline: "EQUIP: free jewel socket", reasons: [`You have ${plural(free)} with no jewel in ${free === 1 ? "it" : "them"}`, ...hits] };
+  const worst = [...j.socketed].sort((a, b) => a.score - b.score)[0];
+  if (worst && score > worst.score + 1)
+    return { verdict: "Equip", headline: "EQUIP: better jewel", reasons: [`Better for your build than ${worst.item.name ?? worst.item.baseType} (${worst.score} vs ${score} points)`, ...hits] };
+  if (score >= 3 && j.sockets === 0)
+    return { verdict: "Keep", headline: "KEEP: for your first jewel socket", reasons: [j.guideSockets ? `Your guide's tree for this stage has ${plural(j.guideSockets)}` : "Jewel sockets come later on the passive tree", ...hits] };
+
+  const wanted = item.mods.filter((m) => m.kind === "explicit" && (j.weights[m.template] ?? 0) >= 2).length;
+  const explicit = item.mods.filter((m) => m.kind === "explicit").length;
+  if (!item.corrupted && item.baseType === j.base && (item.rarity === "Normal" || (item.rarity === "Magic" && wanted >= explicit - 1 && wanted > 0)))
+    return { verdict: "Craft base", headline: `CRAFT BASE: ${j.base}`, reasons: [`${j.base} is the jewel colour with the most mods for your build`, ...hits] };
+  if (item.rarity === "Rare" && explicit >= 3)
+    return { verdict: "Sell", headline: "SELL: price-check it", reasons: [`Rare jewel with ${explicit} mods, ${hits.length ? "not better than yours" : "none for your build"}: it may sell on trade`, ...hits] };
+  return {
+    verdict: "Salvage",
+    headline: "SALVAGE",
+    reasons: [hits.length ? "Not better than the jewels you have" : "None of its mods help your build", `Your build wants ${j.base === "Emerald" ? "an" : "a"} ${j.base} with ${j.wants.slice(0, 2).map((w) => w.text).join(" or ")}`],
+  };
 }

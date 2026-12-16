@@ -179,3 +179,21 @@ describe("alloys", () => {
     expect(p.steps.find((s) => s.currency === "Mystic Alloy")!.text).toContain("Only this alloy gives that mod");
   });
 });
+
+describe("jewels", () => {
+  const emerald = { type: "Jewel", tags: (crafting.baseTags as Record<string, string[]>)["Emerald"] };
+  const white = parseItemText("Item Class: Jewels\nRarity: Normal\nEmerald\n--------\nItem Level: 60\n", { resolveBase: (n) => n });
+  const wants = [
+    { template: "#% increased Damage with Bows", required: false },
+    { template: "#% increased Projectile Damage", required: false },
+    { template: "#% increased Attack Speed", required: false },
+  ];
+  it("2 + 2 room, the wanted jewel mods planned, no essence or quality step", () => {
+    const p = craftPlan(white, emerald, wants, data, "safe");
+    expect([p.maxPrefix, p.maxSuffix]).toEqual([2, 2]);
+    expect(p.prefixes.filter((s) => s.state === "planned").map((s) => s.text)).toEqual(["9–12% increased Damage with Bows", "8–12% increased Projectile Damage"]);
+    expect(p.suffixes.map((s) => s.state)).toEqual(["planned", "open"]);
+    expect(p.steps.map((s) => s.currency)).toEqual(["Orb of Transmutation", "Orb of Augmentation", "Regal Orb", "Exalted Orb", "Exalted Orb", "Preserved Cranium"]);
+    expect(p.notes.join(" ")).toContain("No essence works on jewels");
+  });
+});

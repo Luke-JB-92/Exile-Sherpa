@@ -122,3 +122,21 @@ describe("resistances in the campaign (PoB's penalty setting)", () => {
     expect(resGaps(fresh).length).toBeGreaterThan(0);
   });
 });
+
+describe("jewels", () => {
+  const stage = guide.stages[1];
+  const stageBuild = parsePobCode(stage.code);
+  const target = (sockets: number, socketed = 0, uniques: string[] = []) => ({
+    base: "Emerald" as const, wants: [{ template: "a", text: "9–12% increased Damage with Bows", affix: "prefix" as const, weight: 3 }, { template: "b", text: "2–4% increased Attack Speed", affix: "suffix" as const, weight: 3 }],
+    weights: {}, keywords: [], sockets, guideSockets: sockets, uniques,
+    socketed: Array.from({ length: socketed }, (_, i) => ({ node: i, item: character.items["Ring 1"], score: 1 })),
+  });
+  const reasons = (jewel: ReturnType<typeof target>) => detectGaps({ character, stage, stageBuild, tree, jewel }).filter((g) => /jewel/.test(g.kind)).map((g) => g.reason);
+  it("an empty jewel socket becomes an activity with the jewel to look for", () => {
+    expect(reasons(target(2, 1))).toEqual(["Fill 1 empty jewel socket: an Emerald with 9–12% increased Damage with Bows or 2–4% increased Attack Speed"]);
+    expect(reasons(target(1, 1))).toEqual([]);
+  });
+  it("a unique jewel the guide sockets and the character lacks", () => {
+    expect(reasons(target(0, 0, ["Grand Spectrum"]))).toEqual(["Get Grand Spectrum: your guide sockets this unique jewel"]);
+  });
+});

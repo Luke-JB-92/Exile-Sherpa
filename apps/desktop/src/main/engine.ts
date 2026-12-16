@@ -47,8 +47,10 @@ import {
   type InvFrame,
   campaignResShift,
   passiveTrail,
+  jewelTarget,
+  type JewelTarget,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
 export const APP_VERSION = "0.11.1";
@@ -463,6 +465,7 @@ export class Engine {
         league: s.league,
         campaign,
         maxPerPanel: 50,
+        jewel: this.jewel(stageBuild),
       };
       const r = rank(ctx);
       ranking = { activities: r.activities, gear: r.gear };
@@ -502,7 +505,7 @@ export class Engine {
       ranking,
       doll,
       vendor,
-      craft: this.craftView(doll),
+      craft: this.craftView(doll, stageBuild),
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
       gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
       frames: {
@@ -540,6 +543,15 @@ export class Engine {
   }
 
   private lastDoll?: ViewState["doll"];
+  /** The jewel the build wants (guide stage first) and the character's jewel sockets. */
+  private jewel(stageBuild: Build | undefined): JewelTarget | undefined {
+    return jewelTarget(this.character, stageBuild, craftData, { skillTags, skillWeapons, defenceBase, nodeKind: (n) => treeNode(n)?.kind });
+  }
+  /** Mods the crafting plan aims for: the guide slot's wants, or the jewel target's for jewels. */
+  private wantsFor(item: Item, slot: string | undefined, stageBuild?: Build): NonNullable<ViewState["doll"]>[number]["wants"] & object {
+    if (/Jewel/i.test(item.itemClass ?? baseClass(item.baseType) ?? "")) return (this.jewel(stageBuild)?.wants ?? []).map((w) => ({ template: w.template, required: false }));
+    return this.lastDoll?.find((d) => d.slot === slot)?.wants ?? [];
+  }
   /** Crafting plan as "Currency ×n: what it does" lines, for the verdict card and slot details. */
   private planLines(item: Item, wants: NonNullable<ViewState["doll"]>[number]["wants"] & object): string[] {
     const p = craftPlan(item, craftBase(item.baseType), wants, craftData, this.p.craft?.budget ?? "safe");
@@ -561,11 +573,11 @@ export class Engine {
   /** A later trail step picked in the Tree tab: the map is framed on it (not saved). */
   private trailFocus?: number;
 
-  private craftView(doll: ViewState["doll"]): ViewState["craft"] {
+  private craftView(doll: ViewState["doll"], stageBuild?: Build): ViewState["craft"] {
     const c = this.p.craft;
     const item: Item | undefined = c?.text ? parseItemText(c.text, { resolveBase: (n) => resolveBase(n) }) : c?.slot ? this.character?.items[c.slot] : undefined;
     if (!c || !item) return undefined;
-    const wants = doll?.find((d) => d.slot === c.slot)?.wants ?? [];
+    const wants = /Jewel/i.test(item.itemClass ?? baseClass(item.baseType) ?? "") ? this.wantsFor(item, c.slot, stageBuild) : (doll?.find((d) => d.slot === c.slot)?.wants ?? []);
     const plan = craftPlan(item, craftBase(item.baseType), wants, craftData, c.budget ?? "safe");
     this.craftFirst = plan.steps[0]?.currency;
     const offline = this.p.settings.offline;
@@ -651,9 +663,11 @@ export class Engine {
       const item = parseItemText(text, { resolveBase: (n) => resolveBase(n) });
       const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
       const stage = pickStage(this.p.guide, level, this.p.settings.stageOverride);
+      const sb = stage ? this.stageBuild(stage, level) : undefined;
       const v = itemVerdict(item, {
         character: this.character,
-        stageBuild: stage ? this.stageBuild(stage, level) : undefined,
+        stageBuild: sb,
+        jewel: this.jewel(sb),
         stageLabel: stage?.label,
         prices: this.prices,
         thresholds: this.p.settings.thresholds,
@@ -666,11 +680,12 @@ export class Engine {
         resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,
       });
       if (v.verdict === "Equip" || v.verdict === "Craft base") {
-        const steps = this.planLines(item, this.lastDoll?.find((d) => d.slot === v.slot)?.wants ?? []);
+        const steps = this.planLines(item, this.wantsFor(item, v.slot, sb));
         if (steps.length) v.craft = steps;
       }
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
-      this.craftCopied(item, text, v.slot ?? slotsForItem(item, baseClass(item.baseType))[0]);
+      const jewel = /Jewel/i.test(item.itemClass ?? baseClass(item.baseType) ?? "");
+      this.craftCopied(item, text, v.slot ?? slotsForItem(item, baseClass(item.baseType))[0] ?? (jewel ? "Jewel" : undefined));
       const grid = this.p.settings.inventory;
       const size = itemSize(item.name, item.baseType, item.itemClass);
       const key = textKey(text);

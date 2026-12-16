@@ -69,6 +69,24 @@ Corrupted`);
     expect(it.mods.map((m) => m.text)).toEqual(["+25 to Strength", "+70 to maximum Life", "+15% to Cold Resistance", "Allocates Cooked"]);
     expect(it.mods.map((m) => m.kind)).toEqual(["implicit", "unique", "crafted", "enchant"]);
   });
+  it("reads jewels from the tree's sockets, not as gear", () => {
+    const b = parsePobXml(`<PathOfBuilding2><Build level="60" className="Ranger"/>
+<Tree activeSpec="1"><Spec nodes="1,2"><Sockets><Socket nodeId="26725" itemId="2"/><Socket nodeId="61419" itemId="9"/></Sockets></Spec></Tree>
+<Items activeItemSet="1"><Item id="1">Rarity: RARE
+Doom Fang
+Crude Bow
+</Item><Item id="2">Rarity: RARE
+Gloom Eye
+Emerald
+Item Level: 70
+(9-12)% increased Damage with Bows
+(2-4)% increased Attack Speed
+</Item><ItemSet id="1"><Slot name="Weapon 1" itemId="1"/></ItemSet></Items></PathOfBuilding2>`);
+    expect(b.jewels).toHaveLength(1);
+    expect(b.jewels![0].node).toBe(26725);
+    expect(b.jewels![0].item.baseType).toBe("Emerald");
+    expect(Object.keys(b.items)).toEqual(["Weapon 1"]);
+  });
   it("tolerates a minimal or older document", () => {
     const b2 = parsePobXml(`<?xml version="1.0"?><PathOfBuilding><Build level="12" className="Monk" ascendClassName="None"/></PathOfBuilding>`);
     expect(b2).toMatchObject({ className: "Monk", ascendancy: undefined, level: 12, passives: [], skills: [], items: {}, statsFromPob: false });

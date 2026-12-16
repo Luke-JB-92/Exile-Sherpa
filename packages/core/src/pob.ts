@@ -59,7 +59,7 @@ const parser = new XMLParser({
   trimValues: true,
   textNodeName: "#text",
   isArray: (name) =>
-    ["PlayerStat", "Spec", "SkillSet", "Skill", "Gem", "Item", "ItemSet", "Slot", "ModRange", "ConfigSet", "Input"].includes(name),
+    ["PlayerStat", "Spec", "SkillSet", "Skill", "Gem", "Item", "ItemSet", "Slot", "ModRange", "ConfigSet", "Input", "Socket"].includes(name),
 });
 
 const RARITY: Record<string, Rarity> = {
@@ -230,9 +230,9 @@ export function parsePobXml(xml: string): Build {
 
   // Tree
   const tree = root.Tree ?? {};
-  const specs = arr<Record<string, string>>(tree.Spec);
+  const specs = arr<Record<string, any>>(tree.Spec);
   const activeSpec = specs[(parseInt(tree.activeSpec ?? "1", 10) || 1) - 1] ?? specs[0];
-  const passives = (activeSpec?.nodes ?? "")
+  const passives = String(activeSpec?.nodes ?? "")
     .split(",")
     .map((s) => parseInt(s, 10))
     .filter((n) => !Number.isNaN(n));
@@ -286,6 +286,10 @@ export function parsePobXml(xml: string): Build {
     const it = byId.get(sl.itemId);
     if (it) items[sl.name] = it;
   }
+  // Jewels sit in passive tree sockets: Tree > Spec > Sockets > Socket nodeId / itemId.
+  const jewels = arr<Record<string, string>>(activeSpec?.Sockets?.Socket)
+    .map((s) => ({ node: parseInt(s.nodeId, 10), item: byId.get(s.itemId)! }))
+    .filter((j) => j.item && !Number.isNaN(j.node));
 
   return {
     className: b.className ?? "Unknown",
@@ -294,6 +298,7 @@ export function parsePobXml(xml: string): Build {
     passives,
     skills,
     items,
+    ...(jewels.length ? { jewels } : {}),
     stats,
     mainSkill,
     statsFromPob,

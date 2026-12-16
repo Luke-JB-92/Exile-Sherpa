@@ -671,7 +671,7 @@ function loadDemo() {
   engine.useCode(demoStage2, "stage", "Campaign end / early maps");
   engine.useCode(demoStage3, "stage", "Endgame");
   engine.useCode(demoChar, "character");
-  engine.checkItem(demoItem);
+  engine.checkItem(process.env.SHERPA_DEMO_ITEM ? readFileSync(process.env.SHERPA_DEMO_ITEM, "utf8") : demoItem);
   // overlay screenshot: also show the town reminder
   if (process.env.SHERPA_TAB === "overlay") engine.onLogEvents([{ type: "zone", zoneId: "G1_town", areaLevel: 15, isTown: true, isHideout: false }], true);
 }

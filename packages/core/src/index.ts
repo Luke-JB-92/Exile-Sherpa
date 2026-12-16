@@ -15,3 +15,4 @@ export * from "./vendor.js";
 export * from "./craft.js";
 export * from "./craftPlan.js";
 export * from "./trail.js";
+export * from "./jewel.js";

@@ -283,6 +283,8 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   if (flask) plan.notes.push("Flasks and charms stay magic: Transmutation and Augmentation only.");
   const ilvl = item.itemLevel ?? 1;
   const g = group(base.type);
+  // Rares have room for 3 + 3 mods, rare jewels for 2 + 2; flasks and charms stay magic with 1 + 1.
+  const cap = flask ? 1 : g === "jewel" ? 2 : 3;
   const step = (currency: string, text: string, risk: CraftStep["risk"], count = 1) => {
     plan.steps.push({ currency, count, text, risk });
     return plan.steps.length;
@@ -324,7 +326,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
     }
     if (!r || planned.some((p) => p.row.group === r.group) || unplaced.some((u) => u.group === r.group)) continue;
     const side = r.affix === "prefix" ? plan.prefixes : plan.suffixes;
-    if (side.length >= 3) {
+    if (side.length >= cap) {
       unplaced.push(r);
       continue;
     }
@@ -423,7 +425,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
         catalysed = true;
       }
       // Best: an omen makes the Exalted Orb add only the side the wanted mod is on (pointless when the other side is full).
-      if (budget === "best" && count(other) < 3)
+      if (budget === "best" && count(other) < cap)
         step(
           p.row.affix === "prefix" ? "Omen of Sinistral Exaltation" : "Omen of Dextral Exaltation",
           `Right-click it in your inventory first: the next Exalted Orb adds only a ${p.row.affix}.`,
@@ -432,7 +434,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       p.slot.step = step(ex.name, `Adds 1 random mod, aiming for ${p.row.name} (${p.slot.text}). If it misses, re-copy the item: the plan adapts.${ex.note}`, "gamble");
     }
 
-    let open = 6 - count("prefix") - count("suffix");
+    let open = 2 * cap - count("prefix") - count("suffix");
     // One open slot can take a desecrated mod instead: you pick 1 of 3 at the Well of Souls.
     const b = bone(g, ilvl, budget);
     if (open > 0 && budget !== "cheap" && !desecrated && b) {
@@ -493,11 +495,12 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   const cat = /^(Ring|Amulet)$/.test(base.type ?? "") && budget !== "cheap" && qNow < 20 ? wants.map(catalyst).find(Boolean) : undefined;
   if (cat) step(cat, `Quality to 20% (now ${qNow}%${catalysed ? " after the omen" : ""}): your guide's ${cat.split(" ")[0]} mods get up to 20% stronger. Another catalyst would replace this quality.`, "safe", Math.ceil((20 - qNow) / 5));
 
-  // Rares have 3 + 3 room (the plan ends rare); flasks and charms stay magic with 1 + 1.
-  const max = flask ? 1 : 3;
-  plan.maxPrefix = plan.maxSuffix = max;
+  plan.maxPrefix = plan.maxSuffix = cap;
   for (const side of [plan.prefixes, plan.suffixes] as const)
-    while (side.length < max) side.push({ affix: side === plan.prefixes ? "prefix" : "suffix", state: "open", text: "open" });
+    while (side.length < cap) side.push({ affix: side === plan.prefixes ? "prefix" : "suffix", state: "open", text: "open" });
+  if (g === "jewel" && base.subType !== "Radius") plan.notes.push("No essence works on jewels: orbs, omens and bones only.");
+  if (g === "jewel" && budget === "best")
+    plan.notes.push("Endgame: Delirium liquids can trade a random mod for \"+1 Prefix (or Suffix) Modifier allowed\", room for a 5th mod. Check the liquid's text first: which one does it is unconfirmed here.");
   if (crafted) plan.notes.push("It already has a crafted mod: no essence can be used on it.");
   if (desecrated) plan.notes.push("It has a desecrated mod: no bone can be used on it. If it's still hidden, reveal it at the Well of Souls.");
   if (fractured) plan.notes.push("It has a fractured mod: that one can't be changed, and no Forgemark works on it.");

@@ -189,6 +189,12 @@ export function skillWeapons(skill: string): readonly string[] | undefined {
   return skillWeaponTypes[skill];
 }
 
+const gemTags: Record<string, string[]> = (gemsJson as { tags: Record<string, string[]> }).tags;
+/** Tags of an active skill ("Ice Shot" -> ["attack", "cold", "projectile"]), from PoB. */
+export function skillTags(skill: string): readonly string[] | undefined {
+  return gemTags[skill];
+}
+
 /** Gem name for a metadata id ("Metadata/Items/Gem/SupportGemRageThree" -> "Rage III"). */
 export function gemName(id: string): string | undefined {
   const seg = id.split("/").pop() ?? id;
