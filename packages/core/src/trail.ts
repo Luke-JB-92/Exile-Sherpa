@@ -60,10 +60,13 @@ export function passiveTrail(
 
   const focusId = f >= 0 ? steps[f].node : undefined;
   if (focusId === undefined || !node(focusId)) return trail;
-  // Frame the focused node, the few after it and the step before it.
+  // Frame the focused node, the few after it and the step before it, but only those close by:
+  // when the guide jumps across the tree, a far step would zoom the map out until nothing is readable.
+  const fn = node(focusId)!;
+  const near = (n: TreeNode) => Math.abs(n.x - fn.x) <= MIN_W / 2 && Math.abs(n.y - fn.y) <= MIN_H / 2;
   const focus = [steps[f - 1]?.node, ...steps.slice(f, f + 1 + AHEAD).map((s) => s.node)]
     .map((id) => (id === undefined ? undefined : node(id)))
-    .filter((n): n is TreeNode => !!n);
+    .filter((n): n is TreeNode => !!n && (n === fn || near(n)));
   let x0 = Math.min(...focus.map((n) => n.x)) - PAD;
   let x1 = Math.max(...focus.map((n) => n.x)) + PAD;
   let y0 = Math.min(...focus.map((n) => n.y)) - PAD;

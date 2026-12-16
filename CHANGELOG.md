@@ -4,6 +4,7 @@ All notable changes. Design decisions behind each one are numbered in [docs/BUIL
 
 ## Unreleased
 
+- Passive map (Tree tab and overlay): when the guide jumps to another part of the tree, the map stays zoomed in on the next node instead of zooming out to fit the far step before or after it.
 - Crafting tab: rune advice. For an item with rune sockets, a step names the rune that helps most: each Lesser/normal/Greater rune your level allows is put in the item and scored like an item verdict (weapon DPS, defences, resistances up to the cap, stats your guide's item has). Soul cores and named runes only when you counted one with Ctrl+C. It also names the best of the runes you counted. Guides don't name runes (Maxroll .build files have no gear), so this is rule-based. Rune data from Path of Building (MIT).
 
 ## 0.12.2 (2026-12-16)

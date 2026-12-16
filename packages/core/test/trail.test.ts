@@ -41,6 +41,14 @@ describe("passiveTrail", () => {
     // a picked step that is already taken (or before the next one) falls back to the next step
     expect(passiveTrail(steps, [1, 2], (id) => N[id], E, 0).focus).toBe(1);
   });
+  it("keeps the zoom when the step before or after is far away across the tree", () => {
+    const far = [{ name: "far before", node: 9 }, { name: "step 3", node: 3 }, { name: "far after", node: 9 }];
+    const m = passiveTrail(far, [1, 2, 9], (id) => N[id], E).map!;
+    expect(m.focus).toBe(3);
+    expect(m.box[2]).toBeLessThanOrEqual(2400 + 1400); // the minimum width plus padding, not 20000 wide
+    expect(m.box[3]).toBeLessThanOrEqual(1500 + 1400);
+  });
+
   it("has no next step or map when the whole path is taken", () => {
     const t = passiveTrail(steps, [1, 2, 3, 4, 5], (id) => N[id], E);
     expect(t.next).toBe(-1);
