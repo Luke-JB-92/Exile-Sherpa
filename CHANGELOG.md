@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.12.0 (2026-12-16)
 
 - Jewels: Sherpa works out the jewel your build wants (colour and 2 + 2 mods from your main skill, weapon and armour) and judges copied jewels against it and your socketed jewels: EQUIP for a free socket or a better jewel, CRAFT BASE, SELL or SALVAGE. Socketed jewels and the guide's unique jewels are read from Path of Building. Empty jewel sockets show up as a "Before the next stage" step.
 - Crafting tab: jewel plans with 2 + 2 mod slots.
