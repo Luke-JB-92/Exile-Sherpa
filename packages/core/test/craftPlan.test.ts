@@ -139,7 +139,9 @@ describe("map and endgame routes", () => {
   it("campaign: an Upgrading Forgemark raises a wanted mod one tier (item level 35 and below)", () => {
     const p = craftPlan(hood, hoodBase, [{ stat: "life", required: true }], data, "safe");
     const up = p.steps.find((s) => s.currency === "Crimson Leather");
-    expect(up?.text).toContain("Hale (T10)");
+    // Named by mod text (plain Ctrl+C shows no affix names), and the mod row carries the step number.
+    expect(up?.text).toContain("mark +17 to maximum Life (T10)");
+    expect(p.prefixes.find((s) => s.name === "Hale")?.step).toBe(p.steps.indexOf(up!) + 1);
   });
 });
 
@@ -217,5 +219,14 @@ describe("hybrid mods, every one in the data, on a base it rolls on", () => {
     });
   it(`has hybrids to check (${cases.length})`, () => expect(cases.length).toBeGreaterThan(50));
   it("Ctrl+Alt+C: one slot with every line and the right mod family", () => expect(fails(true).map((c) => `${c.name}: ${c.lines.join(" / ")}`)).toEqual([]));
+  it("plain Ctrl+C: a second line with the same stat stays its own mod", () => {
+    const bow = parseItemText("Rarity: Rare\nBlood Mark\nDualstring Bow\n--------\nItem Level: 31\n--------\n20% increased Physical Damage\n+34 to Accuracy Rating\n69% increased Physical Damage\nAdds 7 to 12 Physical Damage\n", { resolveBase: () => "Dualstring Bow" });
+    const p = craftPlan(bow, { tags: tags["Dualstring Bow"] }, [], data, "safe");
+    expect(p.prefixes.filter((s) => s.state === "have").map((s) => `${s.name}: ${s.text}`)).toEqual([
+      "Journeyman's: 20% increased Physical Damage, +34 to Accuracy Rating",
+      expect.stringMatching(/: 69% increased Physical Damage$/),
+      expect.stringMatching(/: Adds 7 to 12 Physical Damage$/),
+    ]);
+  });
   it("plain Ctrl+C: the same", () => expect(fails(false).map((c) => `${c.name}: ${c.lines.join(" / ")}`)).toEqual([]));
 });

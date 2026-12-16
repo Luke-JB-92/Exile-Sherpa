@@ -35,7 +35,7 @@ export interface CraftSlot {
   tier?: number;
   tiers?: number;
   best?: number;
-  /** Step that fills a planned slot. */
+  /** Step that fills a planned slot, or that changes this mod (marks, removes or upgrades it). */
   step?: number;
   /** Where the value sits in its tier's range: 0 = lowest roll, 1 = highest. */
   roll?: number;
@@ -304,13 +304,20 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   // Slots the item has now. Hybrid lines (same header, or two lines of one family) take one slot.
   const wantedMod = (m: Mod) => wants.some((w) => (w.template ? m.template === w.template : w.stat ? (modContributions(m)[w.stat] ?? 0) > 0 : false));
   const seen = new Map<string, CraftSlot>();
+  const used = new Map<string, Set<string>>(); // stat lines already in each slot
   const affixMods = item.mods.filter((m) => AFFIX_KINDS.has(m.kind));
   for (const m of affixMods) {
     // Lines of one Ctrl+Alt+C header belong together; with plain Ctrl+C any line on the item may be its hybrid partner.
     const sib = new Set(affixMods.filter((o) => o !== m && (m.header ? o.header === m.header : !o.header)).map((o) => o.template));
-    const id = identifyMod(data, base, m, ilvl, sib);
-    const key = m.header ? `h${m.header}` : id?.row ? `r${id.row}` : m.text;
+    let id = identifyMod(data, base, m, ilvl, sib);
+    let key = m.header ? `h${m.header}` : id?.row ? `r${id.row}` : m.text;
+    // A hybrid slot that already has this stat line: it's a separate mod (e.g. a second "increased Physical Damage"), so match it alone.
+    if (!m.header && used.get(key)?.has(m.template)) {
+      id = identifyMod(data, base, m, ilvl);
+      key = id?.row && !used.has(`r${id.row}`) ? `r${id.row}` : m.text;
+    }
     const prev = seen.get(key);
+    used.set(key, (used.get(key) ?? new Set()).add(m.template));
     if (prev) {
       prev.text += `, ${m.text}`; // second line of a hybrid mod: same slot
       prev.wanted ||= wantedMod(m);
@@ -472,16 +479,18 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       const sideOmen = u.affix === "prefix" ? "Sinistral" : "Dextral";
       const desJunk = junk.find((h) => h.kind === "desecrated");
       const fm = forgemark(g, ilvl, budget);
-      const names = (hs: CraftSlot[]) => hs.map((h) => h.name ?? h.text).join(", ");
+      // Mod text, not the affix name: plain Ctrl+C in game doesn't show names.
+      const names = (hs: CraftSlot[]) => hs.map((h) => h.text).join(", ");
       if (budget === "cheap") plan.notes.push(`It still misses ${u.name} (${u.text}), but its ${u.affix}es are full. Swapping one out takes Chaos Orbs or better, which are rare in the campaign.`);
       else if (budget === "best" && desJunk) {
         step("Omen of Light", "Right-click it first: the next Orb of Annulment removes only the desecrated mod.", "safe");
-        step("Orb of Annulment", `Removes ${desJunk.name ?? desJunk.text} (desecrated), freeing a ${u.affix}.`, "safe");
+        desJunk.step = step("Orb of Annulment", `Removes ${desJunk.text} (desecrated), freeing a ${u.affix}.`, "safe");
         step(`Omen of ${sideOmen} Exaltation`, `The next Exalted Orb adds only a ${u.affix}.`, "safe");
         step(ex.name, `Adds a ${u.affix}, aiming for ${u.name} (${u.text}).${ex.note}`, "gamble");
-      } else if (fm && junk.length && !fractured)
-        step(fm, `1.0 league: mark ${names(junk)} with it, then reforge at Varric's Reforging Bench. Each marked mod becomes a new random mod and is locked (fractured) for good. You pick what goes, not what comes.`, "gamble", junk.length);
-      else if (budget === "best" && allJunk) {
+      } else if (fm && junk.length && !fractured) {
+        const n = step(fm, `1.0 league: mark ${names(junk)} with it, then reforge at Varric's Reforging Bench. Each marked mod becomes a new random mod and is locked (fractured) for good. You pick what goes, not what comes.`, "gamble", junk.length);
+        for (const h of junk) h.step = n;
+      } else if (budget === "best" && allJunk) {
         step(`Omen of ${sideOmen} Erasure`, `Right-click it first: the next Chaos Orb removes only a ${u.affix} and adds a ${u.affix} back.`, "safe");
         step(orb("Chaos Orb", ilvl, budget).name, `Swaps a ${u.affix}, aiming for ${u.name} (${u.text}).`, "gamble");
       } else {
@@ -494,7 +503,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
     const up = UPGRADING[g ?? "jewel"];
     const low = haves.filter((h) => h.wanted && h.tier && h.tier > 1 && h.kind !== "fractured").sort((a, b) => (b.tier ?? 0) - (a.tier ?? 0))[0];
     if (up && low && ilvl <= 35 && !fractured && !plan.steps.some((s) => s.text.startsWith("1.0 league")))
-      step(up, `1.0 league: mark ${low.name ?? low.text} (T${low.tier}) with it and reforge at Varric's Reforging Bench: it goes up one tier.`, "safe");
+      low.step = step(up, `1.0 league: mark ${low.text} (T${low.tier}) with it and reforge at Varric's Reforging Bench: it goes up one tier.`, "safe");
 
     // Endgame, last: a Divine Orb rerolls every value within its tier, worth it when a wanted mod rolled low.
     const lowRoll = haves.filter((h) => h.wanted && h.roll !== undefined && h.roll < 0.5);
@@ -522,4 +531,4 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   return plan;
 }
 
-const names2 = (hs: CraftSlot[]) => hs.map((h) => h.name ?? h.text).join(", ");
+const names2 = (hs: CraftSlot[]) => hs.map((h) => h.text).join(", ");
