@@ -134,6 +134,12 @@ button.eslot:hover { background: #15161a; }
 .eslot.st-mods { border-color: var(--orange); }
 .eslot.st-ok { border-color: #4e7a50; }
 .eslot.on { outline: 2px solid var(--text); outline-offset: 2px; z-index: 2; }
+.equip.mini { border-width: 1px; }
+.equip.mini .eslot.on { outline-color: var(--gold); outline-offset: 1px; }
+.equip.mini .eslot-icon { opacity: 0.55; }
+.equip.mini .eslot:disabled { opacity: 0.35; cursor: default; }
+.mini-cap { position: absolute; left: 0; right: 0; bottom: 1px; font-size: 11px; white-space: nowrap; line-height: 1.2; text-align: center; color: var(--text); text-shadow: 0 1px 2px #000; pointer-events: none; }
+.equip.mini .eslot.on .mini-cap { color: var(--gold); }
 .eslot-icon { max-width: 86%; max-height: 86%; object-fit: contain; }
 .eslot-icon.target { opacity: 0.3; filter: grayscale(1); }
 .eslot-empty { font-size: 11px; color: var(--muted); }

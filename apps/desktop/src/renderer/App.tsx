@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 import logoUrl from "../../branding/logo.svg";
 import { CraftingTab } from "./crafting";
+import { PANEL, box } from "./panel";
 
 type Tab = "coach" | "craft" | "guide" | "settings";
 const TABS: Tab[] = ["coach", "craft", "guide", "settings"];
@@ -225,24 +226,6 @@ function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goC
  * Where each slot sits in the game's equipment panel, in % of the panel (measured on a 1263 x 967
  * screenshot of it). Drawn with CSS only, no game art.
  */
-const PANEL: Record<string, [number, number, number, number]> = {
-  "Weapon 1": [100, 42, 225, 436],
-  Helmet: [515, 18, 222, 222],
-  "Weapon 2": [928, 42, 222, 436],
-  Amulet: [773, 228, 119, 117],
-  "Ring 1": [360, 357, 118, 120],
-  "Body Armour": [515, 253, 222, 327],
-  "Ring 2": [773, 357, 119, 120],
-  Gloves: [255, 490, 223, 223],
-  Belt: [515, 597, 222, 116],
-  Boots: [773, 490, 222, 223],
-  "Flask 1": [312, 727, 112, 213],
-  "Charm 1": [463, 778, 108, 110],
-  "Charm 2": [571, 778, 109, 110],
-  "Charm 3": [680, 778, 108, 110],
-  "Flask 2": [830, 727, 113, 213],
-};
-const box = ([x, y, w, h]: number[]) => ({ left: `${(x / 1263) * 100}%`, top: `${(y / 967) * 100}%`, width: `${(w / 1263) * 100}%`, height: `${(h / 967) * 100}%` });
 
 /** "2 missing" for slots too small for the mod names. */
 function missingCount(d: NonNullable<ViewState["doll"]>[number]) {

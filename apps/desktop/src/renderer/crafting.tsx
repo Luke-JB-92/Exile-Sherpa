@@ -1,9 +1,12 @@
 import { Fragment, useState } from "react";
 import type { CraftSlot } from "@exile-sherpa/core";
 import type { CraftView, SherpaCommand, ViewState } from "../shared/types";
+import { PANEL, box } from "./panel";
 
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
 const RARITY: Record<string, string> = { Normal: "r-normal", Magic: "r-magic", Rare: "r-rare", Unique: "r-unique" };
+/** Labels for the mini doll's small slots (full name on hover). */
+const SHORT: Record<string, string> = { "Weapon 1": "Main", "Weapon 2": "Off", "Flask 1": "F1", "Flask 2": "F2", Amulet: "Amu", "Ring 1": "R1", "Ring 2": "R2", "Charm 1": "C1", "Charm 2": "C2", "Charm 3": "C3", "Body Armour": "Body" };
 const RISK = { safe: "no risk", gamble: "random", risky: "can remove a good mod" } as const;
 
 export function CraftingTab({ s }: { s: ViewState }) {
@@ -28,13 +31,28 @@ export function CraftingTab({ s }: { s: ViewState }) {
           {equipped.length > 0 && (
             <div className="card craft-pick">
               <span className="small muted">Or plan an item you wear</span>
-              <div className="craft-pick-row">
-                {equipped.map((d) => (
-                  <button key={d.slot} className={c?.source === "equipped" && c.slot === d.slot ? "chip on" : "chip"} onClick={() => void send({ type: "craft:pick", slot: d.slot })}>
-                    {d.slot}
-                  </button>
-                ))}
+              <div className="equip mini">
+                {(s.doll ?? []).map((d) => {
+                  const at = PANEL[d.slot];
+                  if (!at) return null;
+                  const on = c?.source === "equipped" && c.slot === d.slot;
+                  return (
+                    <button
+                      key={d.slot}
+                      className={`eslot st-${d.state}${on ? " on" : ""}`}
+                      style={box(at)}
+                      title={d.slot}
+                      aria-pressed={on}
+                      disabled={!d.item}
+                      onClick={() => void send({ type: "craft:pick", slot: d.slot })}
+                    >
+                      {d.icon && <img className="eslot-icon" src={d.icon.url} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />}
+                      <span className="mini-cap">{SHORT[d.slot] ?? d.slot}</span>
+                    </button>
+                  );
+                })}
               </div>
+              {c?.source === "equipped" && c.slot && <span className="small muted">Planning: {c.slot}</span>}
             </div>
           )}
           <div className="card craft-pick">
