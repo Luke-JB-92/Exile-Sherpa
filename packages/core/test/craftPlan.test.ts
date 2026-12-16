@@ -110,6 +110,25 @@ describe("map and endgame routes", () => {
     expect(cur(craftPlan(four, vestBase, lifeFire, data, "safe"))).not.toContain("Fracturing Orb");
   });
 
+  it("a useless resistance of another element becomes the wanted one with a Flux", () => {
+    const rare = vest("Rare", 70, ["+30 to maximum Mana"], ["+20% to Cold Resistance"]);
+    const p = craftPlan(rare, vestBase, [{ stat: "fireRes", required: true }], data, "safe");
+    expect(cur(p)[0]).toBe("Blazing Flux");
+    expect(p.suffixes[0]).toMatchObject({ state: "planned", step: 1, text: "+20% to Cold Resistance → fire resistance" });
+    expect(p.steps.some((s) => s.text.includes("aiming for"))).toBe(false); // no Exalted Orb for fire res any more
+    // cold res wanted too: no flux, it would destroy a wanted mod
+    const both = craftPlan(rare, vestBase, [{ stat: "fireRes", required: true }, { stat: "coldRes", required: true }], data, "safe");
+    expect(cur(both)).not.toContain("Blazing Flux");
+  });
+
+  it("rings and amulets take quality from the catalyst that boosts the guide's mods", () => {
+    const ringBase = { type: "Ring", tags: (crafting.baseTags as Record<string, string[]>)["Iron Ring"] };
+    const ring = parseItemText("Item Class: Rings\nRarity: Rare\nDoom Loop\nIron Ring\n--------\nItem Level: 40\n--------\n+30 to maximum Mana\n", { resolveBase: () => "Iron Ring" });
+    const p = craftPlan(ring, ringBase, [{ stat: "life", required: true }], data, "safe");
+    expect(p.steps.at(-1)).toMatchObject({ currency: "Flesh Catalyst", count: 4 });
+    expect(cur(craftPlan(ring, ringBase, [{ stat: "life", required: true }], data, "cheap"))).not.toContain("Flesh Catalyst");
+  });
+
   it("campaign: an Upgrading Forgemark raises a wanted mod one tier (item level 35 and below)", () => {
     const p = craftPlan(hood, hoodBase, [{ stat: "life", required: true }], data, "safe");
     const up = p.steps.find((s) => s.currency === "Crimson Leather");

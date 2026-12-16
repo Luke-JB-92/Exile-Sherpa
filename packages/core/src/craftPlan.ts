@@ -212,6 +212,32 @@ function forgemark(g: Group | undefined, ilvl: number, budget: CraftBudget): str
   const n = g && names[g];
   return n && n[budget === "best" && ilvl >= 78 ? 2 : ilvl >= 65 ? 1 : 0];
 }
+/** Flux that turns another elemental resistance mod into this one (1.0: one random matching mod, never a duplicate). */
+const FLUX: [StatKey, string, StatKey[]][] = [
+  ["fireRes", "Blazing Flux", ["coldRes", "lightningRes"]],
+  ["coldRes", "Chilling Flux", ["fireRes", "lightningRes"]],
+  ["lightningRes", "Crackling Flux", ["fireRes", "coldRes"]],
+  ["chaosRes", "Void Flux", ["fireRes", "coldRes", "lightningRes"]],
+];
+const RES_NAME: Partial<Record<StatKey, string>> = { fireRes: "fire", coldRes: "cold", lightningRes: "lightning", chaosRes: "chaos" };
+/** Catalyst for ring/amulet quality: boosts mods with its tag. First wanted stat that has one wins. */
+function catalyst(w: CraftWant): string | undefined {
+  const byStat: Partial<Record<StatKey, string>> = {
+    life: "Flesh", lifePct: "Flesh", mana: "Neural", energyShield: "Carapace", esPct: "Carapace",
+    fireRes: "Xoph's", coldRes: "Tul's", lightningRes: "Esh's", chaosRes: "Chayula's",
+    strength: "Adaptive", dexterity: "Adaptive", intelligence: "Adaptive", movementSpeed: "Skittering",
+  };
+  if (w.stat && byStat[w.stat]) return `${byStat[w.stat]} Catalyst`;
+  const t = w.template ?? "";
+  const hit = (
+    [
+      [/Minion/, "Necrotic"], [/Spell|Cast/, "Sibilant"], [/Attack Speed/, "Skittering"], [/Physical/, "Uul-Netol's"], [/Fire/, "Xoph's"],
+      [/Cold/, "Tul's"], [/Lightning/, "Esh's"], [/Chaos/, "Chayula's"], [/Attack/, "Reaver"], [/Armour|Evasion|Energy Shield/, "Carapace"],
+      [/Life/, "Flesh"], [/Mana/, "Neural"], [/Strength|Dexterity|Intelligence|Attributes/, "Adaptive"],
+    ] as [RegExp, string][]
+  ).find(([re]) => re.test(t));
+  return hit && `${hit[1]} Catalyst`;
+}
 const UPGRADING: Partial<Record<Group, string>> = { weapon: "Crimson Copper", armour: "Crimson Leather", belt: "Crimson Leather", jewellery: "Crimson Silver" };
 const QUALITY = { weapon: "Blacksmith's Whetstone", caster: "Arcanist's Etcher", armour: "Armourer's Scrap" } as const;
 
@@ -309,6 +335,28 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   }
   if (rarity === "Rare") {
     const ex = orb("Exalted Orb", ilvl, budget);
+    // A useless resistance mod of another element can be turned into the wanted one with a Flux: cheaper and surer than an Exalted Orb.
+    if (budget !== "cheap") {
+      const resOf = (h: CraftSlot) => Object.keys(modContributions(makeMod(h.text, "explicit"))) as StatKey[];
+      for (const [target, flux, from] of FLUX) {
+        const pending = [...queue.map((p) => ({ row: p.row, p })), ...unplaced.map((row) => ({ row, p: undefined }))].find(
+          (x) => x.row.lines.length === 1 && x.row.stats.has(target) && x.row.stats.size === 1,
+        );
+        if (!pending) continue;
+        const matching = haves.filter((h) => h.state === "have" && resOf(h).length === 1 && from.includes(resOf(h)[0]));
+        const src = matching[0];
+        if (!src || matching.some((h) => h.wanted || h.kind === "fractured")) continue;
+        const n = step(flux, `Turns ${src.text} (not needed) into ${RES_NAME[target]} resistance of the same tier.`, "safe");
+        src.state = "planned";
+        src.text = `${src.text} → ${RES_NAME[target]} resistance`;
+        src.step = n;
+        if (pending.p) {
+          queue = queue.filter((q) => q !== pending.p);
+          const side = pending.p.slot.affix === "prefix" ? plan.prefixes : plan.suffixes;
+          side.splice(side.indexOf(pending.p.slot), 1);
+        } else unplaced.splice(unplaced.indexOf(pending.row), 1);
+      }
+    }
     // Endgame: with exactly 4 mods and at least 2 wanted, a Fracturing Orb locks one for good (1.0: desecrated mods don't count).
     const fracturable = haves.filter((h) => h.kind !== "desecrated");
     const keep = fracturable.filter((h) => h.wanted).length;
@@ -394,7 +442,11 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       step("Divine Orb", `Last, once the mods are final: rerolls every value within its tier. ${names2(lowRoll)} rolled low.`, "gamble");
   }
   const q = craftKind(item.itemClass ?? base.type, item.baseType);
-  if (q && q !== "jewellery" && (item.quality ?? 0) < 20) step(QUALITY[q], `Quality to 20% (now ${item.quality ?? 0}%): more of the base's stats.`, "safe", Math.ceil((20 - (item.quality ?? 0)) / 5));
+  const qn = Math.ceil((20 - (item.quality ?? 0)) / 5); // shortcut: 5% per use is the campaign amount; higher item levels add less (unconfirmed for 1.0)
+  if (q && q !== "jewellery" && (item.quality ?? 0) < 20) step(QUALITY[q], `Quality to 20% (now ${item.quality ?? 0}%): more of the base's stats.`, "safe", qn);
+  // Rings and amulets take quality from a Catalyst, which boosts mods with its tag.
+  const cat = /^(Ring|Amulet)$/.test(base.type ?? "") && budget !== "cheap" && (item.quality ?? 0) < 20 ? wants.map(catalyst).find(Boolean) : undefined;
+  if (cat) step(cat, `Quality to 20% (now ${item.quality ?? 0}%): your guide's ${cat.split(" ")[0]} mods get up to 20% stronger. Another catalyst would replace this quality.`, "safe", qn);
 
   // Rares have 3 + 3 room (the plan ends rare); flasks and charms stay magic with 1 + 1.
   const max = flask ? 1 : 3;

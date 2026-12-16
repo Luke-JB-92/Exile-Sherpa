@@ -230,11 +230,16 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 94. **Unattended run, 16 Dec 2026** (Lukas: "automatically proceed with the next workpackages"). The Future work packages list was empty, so I took the open items from this session's proposals and "not covered" lists, in this order: (1) finish the item-priority proposal (guide stats weigh more, resistance-drop warning), (2) crafting: catalysts for rings and amulets, resistance fluxes, crafted/fractured/desecrated labels in the item view. Each is its own version and commit; nothing is pushed (push only with Lukas's OK).
 95. **Item priority, last steps** (v0.10.9). A stat that the guide's item for that slot also has counts 1.5x in the verdict (so 50 more mana wins a close call when the guide's rings carry mana). An upgrade that takes a resistance from at/above its target (cap, or the guide stage's own value when lower) to below it keeps EQUIP but says so first: "- takes fire res under the cap (75% → 55%): make it up on another item". The survival floor is a warning, not a block: the score already counts the lost resistance, and blocking would hide real upgrades.
 
+96. **Crafting: fluxes, catalysts, mod labels** (v0.10.10). Fluxes (research 2.4, 1.0 behaviour: one random matching mod, no duplicates): when a wanted fire/cold/lightning/chaos resistance is still missing and every resistance mod the flux could hit is one the guide doesn't want, the plan uses Blazing/Chilling/Crackling/Void Flux on it instead of an Exalted Orb (safe, cheap and sure); not on cheap, never when a matching mod is wanted or fractured. Catalysts (research 3.1–3.2): rings and amulets get catalyst quality to 20% for the first guide stat that has a catalyst (life → Flesh, fire res → Xoph's, ...); not on cheap. The Omen of Catalysing Exaltation combo is not planned (note in the tutorial only). Quality uses 5% per use for every quality currency; the real amount falls with item level and is unconfirmed for 1.0. The item view tags crafted, fractured and desecrated mods next to their text (plain label, no game colours: those are unconfirmed for 1.0).
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Future work packages
 
 - ~~Weapon verdicts, next steps~~: done in v0.7.0 (75).
+- ~~Item priority (weapon/off-hand gates, guide bases, attributes, guide stats, resistance drops)~~: done in v0.10.3–v0.10.9 (88–90, 95).
+- ~~Crafting map/endgame routes, fluxes, catalysts~~: done in v0.10.7 and v0.10.10 (92, 96).
+- Still open, from the "not covered" lists: weapon gate for every attack skill (not only the main one); two-handed weapons with a shield (Giant's Blood style); alloys and the Omen of Catalysing Exaltation in the plan; uniques in the Crafting tab (quality, Divine Orb); odds per mod (needs real roll weights, which PoB lacks); skill gems and other non-gear items still use the old sell logic.
 
 ## Untested
 

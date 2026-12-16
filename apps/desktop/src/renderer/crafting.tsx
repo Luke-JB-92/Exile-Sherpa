@@ -108,7 +108,10 @@ function ItemTooltip({ c }: { c: CraftView }) {
   const row = (label: string, s: CraftSlot, i: number) => (
     <div key={label + i} className={`tt-row ${s.state}`}>
       <span className="tt-label">{i === 0 ? label : ""}</span>
-      <span className="tt-text">{s.state === "open" ? `open ${label.toLowerCase()}` : s.state === "planned" ? `${s.text}` : s.text}</span>
+      <span className="tt-text">
+        {s.state === "open" ? `open ${label.toLowerCase()}` : s.text}
+        {s.kind && <span className="tt-kind">{s.kind}</span>}
+      </span>
       <span className="tt-tier" title={s.best && s.tier && s.best < s.tier ? `Item level ${it.itemLevel} allows up to T${s.best}` : s.name}>
         {s.state === "planned" ? `step ${s.step ?? "?"}` : s.tier ? `T${s.tier}` : ""}
       </span>

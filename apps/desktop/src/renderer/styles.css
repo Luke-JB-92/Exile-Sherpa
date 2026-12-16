@@ -299,6 +299,7 @@ button.eslot:hover { background: #15161a; }
 .tt-row.planned .tt-text { color: var(--gold); outline: 1px dashed rgba(224,184,102,.7); outline-offset: -1px; margin: 2px 0; }
 .tt-row.planned .tt-tier { color: #0b0d10; background: var(--gold); border-color: var(--gold); }
 .tt-row.open .tt-text { color: #5f5d58; }
+.tt-kind { margin-left: 8px; font-size: 12px; color: var(--muted); text-transform: lowercase; letter-spacing: .02em; }
 .tt-corrupted { color: #d20000; padding-top: 6px; font-size: 16px; }
 .tt-legend { margin-top: 10px; font-size: 13px; color: #7f7f7f; }
 .tt-key-planned { color: var(--gold); }
