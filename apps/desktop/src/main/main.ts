@@ -448,7 +448,7 @@ function startKeyListener() {
     else if (m.type === "first-key") diag("key listener: first key press received");
     else if (m.type === "error") {
       diag(`key listener failed: ${m.message}`);
-      engine.keyListenError = `Ctrl+C detection is not available (${m.message}). Use Guide → Check an item.`;
+      engine.keyListenError = `Ctrl+C detection is not available (${m.message}). Copy the item in game, then use Guide → Paste from clipboard.`;
       engine.emit();
     } else if (m.type === "click" && typeof m.x === "number" && typeof m.y === "number") {
       if (gameInFront()) engine.onInventoryClick(screen.screenToDipPoint({ x: m.x, y: m.y }), !!m.ctrl);
@@ -477,7 +477,7 @@ function startKeyListener() {
     diag(`key listener stopped (code ${code})`);
     if (++keyRestarts <= 3) setTimeout(startKeyListener, 2000);
     else {
-      engine.keyListenError = "Ctrl+C detection stopped. Restart Exile Sherpa, or use Guide → Check an item.";
+      engine.keyListenError = "Ctrl+C detection stopped. Restart Exile Sherpa, or copy the item and use Guide → Paste from clipboard.";
       engine.emit();
     }
   });

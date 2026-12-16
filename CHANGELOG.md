@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.10.23 (2026-12-17)
+
+- Guide page: the "Check an item" box is gone. Ctrl+C on an item in game does the same.
+
 ## 0.10.22 (2026-12-16)
 
 - Updates show as a banner under the header (Restart now, or Download for the portable zip) instead of a small footer link.

@@ -104,7 +104,6 @@ export type SherpaCommand =
   | { type: "guide:import"; files: { name: string; text: string }[] }
   | { type: "character:clear" }
   | { type: "settings:update"; settings: Partial<Settings> }
-  | { type: "item:check"; text: string }
   | { type: "verdict:dismiss" }
   | { type: "hint:dismiss" }
   | { type: "prices:refresh" }

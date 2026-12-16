@@ -264,6 +264,7 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 - ~~Crafting map/endgame routes, fluxes, catalysts~~: done in v0.10.7 and v0.10.10 (92, 96).
 - ~~Other attack skills, Giant's Blood, Catalysing Exaltation, uniques in Crafting, skill gems~~: done in v0.10.11 (97).
 - ~~Alloys, Vaal Orb on uniques~~: done in v0.10.12 (98).
+- ~~Remove "Check an item" from the Guide page~~: done in v0.10.23 (Lukas: redundant with Ctrl+C in game). The `item:check` command went with it; `checkItem` stays for the clipboard path.
 - Still open: odds per mod (needs 1.0 spawn weights, which PoB lacks). Everything else here needs Lukas's in-game feedback (see Untested).
 
 ## Untested

@@ -692,7 +692,6 @@ function priceLabel(s: ViewState): string {
 function GuideTab({ s }: { s: ViewState }) {
   const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
-  const [itemText, setItemText] = useState("");
   return (
     <>
       <section className="panel">
@@ -777,13 +776,6 @@ function GuideTab({ s }: { s: ViewState }) {
             </button>
           </div>
         )}
-      </section>
-      <section className="panel">
-        <h2>Check an item</h2>
-        <textarea rows={3} value={itemText} onChange={(e) => setItemText(e.target.value)} placeholder="Item text (Ctrl+C in game) — copying in game works too" />
-        <button onClick={() => send({ type: "item:check", text: itemText })} disabled={!itemText.trim()}>
-          Get verdict
-        </button>
       </section>
     </>
   );
