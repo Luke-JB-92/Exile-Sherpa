@@ -12,9 +12,16 @@ The only official download is this repo's [Releases](https://github.com/Luke-JB-
 
 ## Showcase
 
-![The in-game overlay: a town reminder, a fresh item verdict and the next two steps](docs/img/overlay.png)
+![Main window: stage path, gear doll with each slot coloured against the guide, and the ranked to-do list](docs/img/sherpa.png)
 
-*The optional in-game overlay, with demo data.*
+*The main window: where you are in the guide, your gear against it, and what to do before the next stage.*
+
+| Crafting tab | In-game overlay |
+| --- | --- |
+| ![Crafting tab: a ring drawn with its prefix and suffix tiers, and the next currency steps](docs/img/crafting.png) | ![Overlay: a town reminder, a fresh EQUIP verdict and the next two steps](docs/img/overlay.png) |
+| The item you're crafting, with its tiers and the next currency steps | Your last Ctrl+C verdict and next steps on top of the game |
+
+*All screenshots use demo data, in offline mode (item pictures off).*
 
 ## Features
 
