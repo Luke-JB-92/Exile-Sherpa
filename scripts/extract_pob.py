@@ -72,6 +72,11 @@ for f in sorted(os.listdir(bd)):
             g=lambda k: float((re.search(r'\b'+k+r' = ([\d.]+)',ar.group(1)) or [0,0])[1])
             dv=[g('Armour'),g('Evasion'),g('EnergyShield')]
             if any(dv): e['d']=dv
+        fl=re.search(r'\n\t(flask|charm) = \{([^}]*)\}',b)
+        if fl:
+            # flasks: [life or mana recovered, seconds, charges per use, max charges]; charms: [0, seconds, charges per use, max charges]
+            g=lambda k: float((re.search(r'\b'+k+r' = ([\d.]+)',fl.group(2)) or [0,0])[1])
+            e['f']=[g('life') or g('mana'),g('duration'),g('chargesUsed'),g('chargesMax')]
         bases.setdefault(name.group(1),e)
 json.dump({'source':'Path of Building Community (PoE2), MIT licence; tree 1_0; item data (c) Grinding Gear Games','ascendancies':asc,'classes':classes,'notables':named,'classStarts':starts,'ids':strids},open(os.path.join(out,'tree.json'),'w'),separators=(',',':'))
 json.dump({'source':'Path of Building Community (PoE2), MIT licence; item data (c) Grinding Gear Games','bases':bases},open(os.path.join(out,'bases.json'),'w'),separators=(',',':'))

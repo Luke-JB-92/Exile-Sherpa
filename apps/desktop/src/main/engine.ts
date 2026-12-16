@@ -47,10 +47,10 @@ import {
   type InvFrame,
   campaignResShift,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.12";
+export const APP_VERSION = "0.10.13";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -632,6 +632,7 @@ export class Engine {
         baseClass: baseClass(item.baseType),
         weaponBase,
         defenceBase,
+        flaskBase,
         skillWeapons,
         classOf: baseClass,
         resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,

@@ -1,4 +1,5 @@
 import type { Build, Item, PriceIndex, Thresholds } from "./types.js";
+import { judgeCharm, judgeFlask, type FlaskBase } from "./flask.js";
 import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, itemContributions, modContributions, sameStat, type StatKey } from "./mods.js";
 import { modWeight, formatEx } from "./rank.js";
@@ -37,6 +38,8 @@ export interface VerdictContext {
   classOf?: (baseType: string) => string | undefined;
   /** Add to PoB's resistances for the real values (campaign act penalty); null when unknown. See campaignResShift. */
   resShift?: number | null;
+  /** Flask and charm bases: subType and [recovered, seconds, charges per use, max charges]. */
+  flaskBase?: (baseType: string) => FlaskBase | undefined;
 }
 
 const TWO_HAND = new Set(["Bow", "Crossbow", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword"]);
@@ -494,6 +497,10 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     const gain = newV - oldV + baseScore(item, old, ctx, ctx.baseClass, slot);
     if (!best || gain > best.gain) best = { slot, gain, newV, oldV };
   }
+  // Flasks and charms have their own numbers (recovery, uses, which ailment): judged apart from gear stats.
+  const kind = ctx.baseClass ?? item.itemClass ?? "";
+  const fk = !ctx.flaskBase || item.unidentified ? undefined : /Flask/.test(kind) ? judgeFlask(item, ch, gd, ctx.flaskBase) : /Charm/.test(kind) ? judgeCharm(item, ch, gd, ctx.flaskBase) : undefined;
+  if (fk) best = { slot: fk.slot, gain: fk.gain, newV: 0, oldV: 0 };
 
   const guideBaseSlot = gd ? Object.entries(gd.items).find(([, it]) => it.rarity !== "Unique" && it.baseType === item.baseType)?.[0] : undefined;
 
@@ -506,7 +513,8 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   }
 
   const wrong = wrongWeapon(item, ctx);
-  if (best && ch && !wrong && best.gain > Math.max(2, best.oldV * 0.05)) {
+  if (fk && ch && fk.gain > 2) return { verdict: "Equip", slot: fk.slot, headline: `UPGRADE: ${fk.slot}`, reasons: reqNote ? [...fk.reasons, reqNote] : fk.reasons, priceEx: totalPrice };
+  if (best && ch && !wrong && !fk && best.gain > Math.max(2, best.oldV * 0.05)) {
     const old = ch.items[best.slot];
     const target = gd?.items[best.slot];
     const reasons = diffReasons(item, old, ch, target, t.resCap, ctx, ctx.baseClass);
@@ -528,6 +536,9 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const reasons: string[] = wrong ? [wrong] : [];
   if (wrong) {
     // A weapon your skill can't use is never an upgrade, whatever its DPS.
+  } else if (fk && ch) {
+    const old = ch.items[fk.slot];
+    reasons.push(`Not an upgrade over your ${fk.slot}${old ? ` (${old.name ?? old.baseType})` : ""}`, ...fk.reasons.filter((l) => l.startsWith("-")).slice(0, 2));
   } else if (best && ch) {
     const old = ch.items[best.slot];
     const diff = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx, ctx.baseClass).filter((l) => l.startsWith("-")).slice(0, 2);

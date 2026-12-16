@@ -77,6 +77,8 @@ export interface BaseInfo {
   w?: [number, number, number, number, number, number];
   /** Armour pieces: base [armour, evasion, energy shield]. */
   d?: [number, number, number];
+  /** Flasks and charms: [life or mana recovered (0 for charms), seconds, charges per use, max charges]. */
+  f?: [number, number, number, number];
 }
 export const bases: Record<string, BaseInfo> = (basesJson as unknown as { bases: Record<string, BaseInfo> }).bases;
 export const tradeStats: TradeStatMap = tradeStatsJson as TradeStatMap;
@@ -103,6 +105,12 @@ export function weaponBase(baseType: string): BaseInfo["w"] {
 /** Base defences of an armour piece, or undefined. */
 export function defenceBase(baseType: string): BaseInfo["d"] {
   return bases[baseType]?.d ?? bases[resolveBase(baseType) ?? ""]?.d;
+}
+
+/** Flask or charm base: its subType (Life / Mana) and PoB's numbers, or undefined. */
+export function flaskBase(baseType: string): { subType?: string; f: number[] } | undefined {
+  const b = bases[baseType] ?? bases[resolveBase(baseType) ?? ""];
+  return b?.f && { subType: b.subType, f: b.f };
 }
 
 /** Mods with prefix/suffix and tiers, and the essences, for the crafting tab (PoB data). */
