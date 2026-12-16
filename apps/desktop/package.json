@@ -1,7 +1,7 @@
 {
   "name": "@exile-sherpa/desktop",
   "productName": "Exile Sherpa",
-  "version": "0.10.17",
+  "version": "0.10.18",
   "private": true,
   "description": "Read-only Path of Exile 2 guide coach. Not affiliated with Grinding Gear Games.",
   "author": "Exile Sherpa contributors",
@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "electron .",
-    "dist:win": "node build.mjs && electron-builder --win zip --x64 --publish never"
+    "dist:win": "node build.mjs && electron-builder --win --x64 --publish never"
   },
   "devDependencies": {
     "@exile-sherpa/core": "workspace:*",
@@ -73,10 +73,27 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "signAndEditExecutable": true,
       "icon": "build-resources/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Exile-Sherpa-Setup-${version}.${ext}",
+      "installerIcon": "build-resources/icon.ico",
+      "uninstallerIcon": "build-resources/icon.ico"
     }
   }
 }

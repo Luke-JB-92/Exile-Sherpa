@@ -39,7 +39,9 @@ Sherpa follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 
 ## Getting started
 
-1. Download `Exile-Sherpa-<version>-win-x64.zip` from [Releases](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest), unzip it anywhere and run `Exile Sherpa.exe`.
+1. From [Releases](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest), download one of these:
+   - **Installer:** `Exile-Sherpa-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall.
+   - **Portable:** `Exile-Sherpa-<version>-win-x64.zip`. Unzip it anywhere and run `Exile Sherpa.exe`.
 2. In **Guide**, import your guide's `.build` files or PoB codes.
 3. In **Settings**, paste your character's PoB code, or point Sherpa at your saved PoB build so it updates whenever you save there.
 4. Play in **windowed fullscreen** if you want the overlay.

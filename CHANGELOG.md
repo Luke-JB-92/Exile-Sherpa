@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.10.18 (2026-12-16)
+
+- Windows installer next to the portable zip: per-user (no admin rights), choice of folder, Start menu and desktop shortcuts, settings kept on uninstall.
+
 ## 0.10.17 (2026-12-16)
 
 - Overlay background opacity setting (30–100%). Text and borders stay solid; a soft shadow keeps text readable when see-through.

@@ -10,7 +10,7 @@ pnpm test        # all Vitest suites: core logic, data, app engine, end-to-end
 pnpm typecheck   # tsc for core, data and desktop
 pnpm build       # apps/desktop/dist
 pnpm --filter @exile-sherpa/desktop start
-pnpm dist:win    # Windows zip in apps/desktop/release
+pnpm dist:win    # installer (Setup .exe) and portable zip in apps/desktop/release
 ```
 
 Run one test file with `pnpm vitest run packages/core/test/rank.test.ts`, or one test by name with `pnpm vitest run -t "picks the stage"`.

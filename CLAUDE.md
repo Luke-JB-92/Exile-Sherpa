@@ -26,7 +26,7 @@ pnpm vitest run -t "picks the stage"                 # one test by name
 pnpm typecheck                              # tsc for core, data and desktop (no lint step exists)
 pnpm build                                  # apps/desktop/dist (esbuild main+preload, Vite renderer)
 pnpm --filter @exile-sherpa/desktop start   # run Electron from dist (build first)
-pnpm dist:win                               # apps/desktop/release/Exile-Sherpa-<ver>-win-x64.zip
+pnpm dist:win                               # apps/desktop/release: Exile-Sherpa-Setup-<ver>.exe and Exile-Sherpa-<ver>-win-x64.zip
 ```
 
 Desktop env vars: `SHERPA_DEMO=1` (load demo data), `SHERPA_USER_DATA=<dir>` (separate state folder), `SHERPA_SCREENSHOT=<file.png>` (capture window and exit; exit code 2 if the renderer logged errors), `SHERPA_TAB=guide|settings`, `SHERPA_SELFTEST_CLIPBOARD=1`. Use `SHERPA_DEMO=1 SHERPA_SCREENSHOT=...` to verify UI changes with no console errors.
