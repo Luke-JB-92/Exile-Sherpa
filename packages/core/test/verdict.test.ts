@@ -95,6 +95,26 @@ describe("item verdicts", () => {
       const fast = q("Swift Rod", "Adds 4 to 8 Cold Damage to Attacks\nAdds 2 to 4 Physical Damage to Attacks\nAdds 6 to 11 Fire Damage to Attacks\n20% increased Attack Speed");
       expect(itemVerdict(fast, c).verdict).toBe("Equip");
     });
+    it("gloves and amulets: attack speed and crit count too, not only on quivers", () => {
+      const gear = (cls: string, base: string, mods: string) => parseItemText(`Item Class: ${cls}\nRarity: Magic\n${base}\n--------\nItem Level: 20\n--------\n${mods}\n`, { resolveBase: (n) => n });
+      const worn = { ...withBow(0).character.items, Gloves: gear("Gloves", "Suede Bracers", "+10 to maximum Life"), Amulet: gear("Amulets", "Crimson Amulet", "+10 to maximum Life") };
+      const c = { ...withBow(0), character: { ...withBow(0).character, items: worn } };
+      const g = itemVerdict(gear("Gloves", "Suede Bracers", "+10 to maximum Life\n12% increased Attack Speed"), { ...c, baseClass: "Gloves" });
+      expect(g.verdict).toBe("Equip");
+      expect(g.reasons.join("\n")).toMatch(/more attack damage: attack speed 12% vs 0%/);
+      // +30% crit on a 5% base-crit bow is only ~2% more damage: counted, too small for an upgrade, so check the loss side
+      const critWorn = { ...c, baseClass: "Amulet", character: { ...c.character, items: { ...worn, Amulet: gear("Amulets", "Crimson Amulet", "+10 to maximum Life\n30% increased Critical Hit Chance") } } };
+      const a = itemVerdict(gear("Amulets", "Crimson Amulet", "+12 to maximum Life"), critWorn);
+      expect(a.reasons.join("\n")).toMatch(/less attack damage: crit chance \+0% vs \+30%/);
+    });
+    it("weapons: a better base a few levels under yours is a craft base in the campaign", () => {
+      const wb = (b: string) => (b === "Crude Bow" ? [6, 9, 0, 0, 1.2] : b === "Recurve Bow" ? [9, 15, 0, 0, 1.2] : undefined);
+      const strong = parseItemText("Item Class: Bows\nRarity: Magic\nCrude Bow\n--------\nItem Level: 20\n--------\nAdds 12 to 20 Physical Damage\n", { resolveBase: (n) => n });
+      const c = { ...ctx, stageBuild: undefined, weaponBase: wb, classOf: () => "Bow", baseClass: "Bow", character: { ...character, level: 25, items: { ...character.items, "Weapon 1": strong } } };
+      const recurve = (ilvl: number) => parseItemText(`Item Class: Bows\nRarity: Normal\nRecurve Bow\n--------\nItem Level: ${ilvl}\n`, { resolveBase: (n) => n });
+      expect(itemVerdict(recurve(21), c).verdict).toBe("Craft base");
+      expect(itemVerdict(recurve(19), c).verdict).not.toBe("Craft base");
+    });
     it("Giant's Blood lets a two-handed mace take a shield; other attack skills that can't use a weapon are named", () => {
       const skillWeapons = (s: string) => (s === "Boneshatter" ? ["Two Hand Mace"] : s === "Lightning Arrow" ? ["Bow"] : s === "Ice Shot" ? ["Bow"] : s === "Shield Charge" ? ["Shield"] : undefined);
       const shield = parseItemText("Item Class: Shields\nRarity: Normal\nSplintered Tower Shield\n--------\nItem Level: 6\n", { resolveBase: (n) => n });

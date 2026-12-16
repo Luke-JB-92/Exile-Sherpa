@@ -197,3 +197,25 @@ describe("jewels", () => {
     expect(p.notes.join(" ")).toContain("No essence works on jewels");
   });
 });
+
+describe("hybrid mods, every one in the data, on a base it rolls on", () => {
+  const tags = crafting.baseTags as Record<string, string[]>;
+  const mid = (t: string) => t.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)));
+  const hybrids = (crafting.mods as unknown as [string, string, number, string, string[], string[]][]).filter((r) => r[4].length >= 2);
+  const cases = hybrids.flatMap(([a, name, level, group, texts, rtags]) => {
+    const baseName = Object.keys(tags).find((b) => tags[b].some((t) => rtags.includes(t)));
+    return baseName ? [{ a, name, level, group, lines: texts.map(mid), base: { tags: tags[baseName] }, baseName }] : [];
+  });
+  const groupOf = new Map(hybrids.map((r) => [`${r[1]}|${r[3]}`, r[3]]));
+  const fails = (header: boolean) =>
+    cases.filter((c) => {
+      const head = header ? `{ ${c.a === "P" ? "Prefix" : "Suffix"} Modifier "${c.name}" }\n` : "";
+      const item = parseItemText(`Rarity: Rare\nTest Name\n${c.baseName}\n--------\nItem Level: ${Math.max(c.level, 1)}\n--------\n${head}${c.lines.join("\n")}\n`, { resolveBase: () => c.baseName });
+      const p = craftPlan(item, c.base, [], data, "safe");
+      const slots = [...p.prefixes, ...p.suffixes].filter((s) => s.state === "have");
+      return slots.length !== 1 || !c.lines.every((l) => slots[0].text.includes(l)) || !groupOf.has(`${slots[0].name}|${c.group}`);
+    });
+  it(`has hybrids to check (${cases.length})`, () => expect(cases.length).toBeGreaterThan(50));
+  it("Ctrl+Alt+C: one slot with every line and the right mod family", () => expect(fails(true).map((c) => `${c.name}: ${c.lines.join(" / ")}`)).toEqual([]));
+  it("plain Ctrl+C: the same", () => expect(fails(false).map((c) => `${c.name}: ${c.lines.join(" / ")}`)).toEqual([]));
+});

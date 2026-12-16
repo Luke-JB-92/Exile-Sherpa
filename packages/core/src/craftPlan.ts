@@ -112,10 +112,17 @@ function tierInfo(lad: Row[], hit: Row, ilvl: number) {
   return { tiers: lad.length, tier: lad.length - lad.indexOf(hit), best: allowed ? lad.length - allowed + 1 : undefined };
 }
 
-/** Finds the mod family and tier of an item mod (one line of it is enough). */
-export function identifyMod(data: CraftData, base: CraftBase, mod: Mod, ilvl: number): (CraftSlot & { row?: string }) | undefined {
+/**
+ * Finds the mod family and tier of an item mod (one line of it is enough). siblings: templates of the other lines
+ * that may belong to the same mod (its Ctrl+Alt+C header, or the whole item): a hybrid row whose other lines are
+ * all there wins over a one-line row, so "+10 to maximum Life" next to "7% increased Evasion Rating" is Flea's.
+ */
+export function identifyMod(data: CraftData, base: CraftBase, mod: Mod, ilvl: number, siblings: ReadonlySet<string> = new Set()): (CraftSlot & { row?: string }) | undefined {
   const v = mod.values[0];
-  const cands = rows(data).filter((r) => fits(r, base) && r.lines.some((l) => l.template === mod.template));
+  const whole = (r: Row) => (r.lines.every((l) => l.template === mod.template || siblings.has(l.template)) ? r.lines.length : 0);
+  const cands = rows(data)
+    .filter((r) => fits(r, base) && r.lines.some((l) => l.template === mod.template))
+    .sort((a, b) => whole(b) - whole(a));
   if (!cands.length) return undefined;
   const hit =
     cands.find((r) => !mod.affix || r.affix === mod.affix ? r.lines.some((l) => l.template === mod.template && v !== undefined && l.lo !== undefined && v >= Math.min(l.lo, l.hi!) && v <= Math.max(l.lo, l.hi!)) : false) ??
@@ -296,15 +303,23 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
 
   // Slots the item has now. Hybrid lines (same header, or two lines of one family) take one slot.
   const wantedMod = (m: Mod) => wants.some((w) => (w.template ? m.template === w.template : w.stat ? (modContributions(m)[w.stat] ?? 0) > 0 : false));
-  const seen = new Set<string>();
-  for (const m of item.mods.filter((m) => AFFIX_KINDS.has(m.kind))) {
-    const id = identifyMod(data, base, m, ilvl);
+  const seen = new Map<string, CraftSlot>();
+  const affixMods = item.mods.filter((m) => AFFIX_KINDS.has(m.kind));
+  for (const m of affixMods) {
+    // Lines of one Ctrl+Alt+C header belong together; with plain Ctrl+C any line on the item may be its hybrid partner.
+    const sib = new Set(affixMods.filter((o) => o !== m && (m.header ? o.header === m.header : !o.header)).map((o) => o.template));
+    const id = identifyMod(data, base, m, ilvl, sib);
     const key = m.header ? `h${m.header}` : id?.row ? `r${id.row}` : m.text;
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const prev = seen.get(key);
+    if (prev) {
+      prev.text += `, ${m.text}`; // second line of a hybrid mod: same slot
+      prev.wanted ||= wantedMod(m);
+      continue;
+    }
     const s: CraftSlot = { ...(id ?? { affix: m.affix ?? "prefix", state: "have", text: m.text }), wanted: wantedMod(m) };
     if (m.kind !== "explicit") s.kind = m.kind as CraftSlot["kind"];
     delete (s as { row?: string }).row;
+    seen.set(key, s);
     (s.affix === "prefix" ? plan.prefixes : plan.suffixes).push(s);
   }
   const haves = [...plan.prefixes, ...plan.suffixes];
