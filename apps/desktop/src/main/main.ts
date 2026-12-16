@@ -372,7 +372,7 @@ async function refreshPrices() {
   ninja = new NinjaClient({
     fetch: (url, init) => fetch(url, init) as any,
     cache: ninjaCache,
-    userAgent: `ExileSherpa/${APP_VERSION} (personal desktop tool)`,
+    userAgent: `ExileSherpa/${APP_VERSION} (+https://github.com/Luke-JB-92/Exile-Sherpa)`,
     offline: engine.p.settings.offline,
   });
   const p = await ninja.prices(engine.p.settings.league);

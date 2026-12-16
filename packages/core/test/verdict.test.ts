@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { parsePobCode, parseItemText, itemVerdict, itemDefences, makeMod, weaponDps } from "../src/index.js";
 import { fixture } from "./helpers.js";
+import basesJson from "../../data/generated/bases.json";
 
 const character = parsePobCode(fixture("pob/character.txt"));
 const stageBuild = parsePobCode(fixture("pob/guide-stage-2.txt"));
@@ -208,5 +209,24 @@ describe("skill gems", () => {
   });
   it("other gems keep the old sell logic", () => {
     expect(itemVerdict(gem("Fireball", 3), { character: me }).verdict).not.toBe("Keep");
+  });
+});
+
+describe("craft bases: good starting points, not only the guide's exact base", () => {
+  const bases = (basesJson as { bases: Record<string, { d?: number[] }> }).bases;
+  const defenceBase = (b: string) => bases[b]?.d;
+  const hood = (base: string, ilvl: number, rarity = "Normal") =>
+    parseItemText(`Item Class: Helmets\nRarity: ${rarity}\n${base}\n--------\nItem Level: ${ilvl}\n--------\n`, { resolveBase: (n) => n });
+  const me = (lv: number, helmet: string) => ({ ...character, level: lv, items: { ...character.items, Helmet: hood(helmet, 10, "Magic") } });
+  const ask = (it: ReturnType<typeof hood>, lv: number, worn: string) => itemVerdict(it, { character: me(lv, worn), defenceBase, baseClass: "Helmet" });
+  it("same defence type, stronger base, item level above yours: CRAFT BASE with why", () => {
+    const v = ask(hood("Felt Cap", 20), 15, "Shabby Hood");
+    expect(v.verdict).toBe("Craft base");
+    expect(v.reasons[0]).toMatch(/^Good base to craft your Helmet on: evasion like yours, \d+ base vs your \d+$/);
+  });
+  it("not when the defence type differs, the base is weaker or the item level is too low", () => {
+    expect(ask(hood("Rusted Greathelm", 20), 15, "Shabby Hood").verdict).not.toBe("Craft base");
+    expect(ask(hood("Shabby Hood", 20), 15, "Felt Cap").verdict).not.toBe("Craft base");
+    expect(ask(hood("Felt Cap", 12), 15, "Shabby Hood").verdict).not.toBe("Craft base");
   });
 });

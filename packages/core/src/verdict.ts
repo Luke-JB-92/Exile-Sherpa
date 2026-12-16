@@ -180,6 +180,42 @@ function guideDefTypes(slot: string | undefined, ctx: VerdictContext): Set<keyof
   const all = ARMOUR_SLOTS.flatMap((s) => (gd.items[s] && defTypes(gd.items[s].baseType, ctx)) || []);
   return all.length ? new Set(all) : undefined;
 }
+/**
+ * A good starting point to craft on, even if it isn't the guide's exact base: normal or magic (open slots), item level
+ * high enough for good tiers (your level + 3 in the campaign, else the craft-base threshold), the defence type your guide
+ * (else your item) uses, and a base at least as strong as yours. Weapons: the class your main skill uses.
+ */
+function craftStart(item: Item, slot: string | undefined, ctx: VerdictContext, t: Thresholds): { slot: string; reasons: string[] } | undefined {
+  const ch = ctx.character;
+  if (!slot || !ch || item.corrupted || item.unidentified || (item.rarity !== "Normal" && item.rarity !== "Magic")) return undefined;
+  if (/^(Flask|Charm)/.test(slot) || wrongWeapon(item, ctx)) return undefined;
+  const ilvl = item.itemLevel ?? 0;
+  const need = ch.level < 65 ? ch.level + 3 : t.craftBaseMinItemLevel;
+  if (ilvl < need) return undefined;
+  const old = ch.items[slot];
+  const why: string[] = [];
+  const mine = defTypes(item.baseType, ctx);
+  if (mine?.length) {
+    const want = guideDefTypes(slot, ctx) ?? (old ? new Set(defTypes(old.baseType, ctx)) : undefined);
+    if (!want?.size || !mine.every((k) => want.has(k))) return undefined;
+    const total = (b: string) => (ctx.defenceBase?.(b) ?? []).reduce((s, v) => s + v, 0);
+    if (old && total(item.baseType) < total(old.baseType)) return undefined;
+    const label = mine.map((k) => DEF_LABEL[k]).join("/");
+    why.push(`Good base to craft your ${slot} on: ${label}${ctx.stageBuild ? " like your guide" : " like yours"}${old ? `, ${Math.round(total(item.baseType))} base vs your ${Math.round(total(old.baseType))}` : ""}`);
+  } else if (ctx.weaponBase?.(item.baseType)) {
+    const w = (b: string) => {
+      const x = ctx.weaponBase?.(b);
+      return x ? ((x[0] + x[1] + x[2] + x[3]) / 2) * x[4] : 0;
+    };
+    const held = old && ctx.classOf?.(old.baseType);
+    if (held && held !== ctx.baseClass) return undefined;
+    if (old && w(item.baseType) < w(old.baseType)) return undefined;
+    why.push(`Good base to craft your ${slot} on: ${item.baseType}${old ? `, ${w(item.baseType).toFixed(1)} base damage per second vs your ${w(old.baseType).toFixed(1)}` : ""}`);
+  } else return undefined; // jewellery and belts: only the guide's exact base (see guideBaseSlot)
+  why.push(`Item level ${ilvl}: ${item.rarity === "Normal" ? "all 6 slots open" : "magic, a Regal or Essence makes it rare"}. The Crafting tab has the steps.`);
+  return { slot, reasons: why };
+}
+
 function guideBaseBonus(item: Item | undefined, slot: string | undefined, ctx: VerdictContext): number {
   const target = slot ? ctx.stageBuild?.items[slot] : undefined;
   if (!item) return 0;
@@ -561,6 +597,9 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     if (!item.corrupted)
       return { verdict: "Craft base", slot: guideBaseSlot, headline: `CRAFT BASE: ${guideBaseSlot}`, reasons: [`${item.baseType} is the guide's base for ${guideBaseSlot}`, `Item level ${item.itemLevel} (min ${t.craftBaseMinItemLevel})`, ...reasons.slice(0, 1)] };
   }
+
+  const start = craftStart(item, best?.slot, ctx, t);
+  if (start) return { verdict: "Craft base", slot: start.slot, headline: `CRAFT BASE: ${start.slot}`, reasons: [...start.reasons, ...reasons.slice(0, 1)] };
 
   const salvageNote = (item.quality ?? 0) > 0 || item.sockets ? `Salvage for its ${[(item.quality ?? 0) > 0 ? "quality" : "", item.sockets ? "sockets" : ""].filter(Boolean).join(" and ")}` : "No use for your build and no known value";
   if (totalPrice !== undefined) reasons.push(`Worth about ${formatEx(totalPrice)} (under your sell threshold)`);

@@ -1,5 +1,7 @@
 # Exile Sherpa: handover to the local build thread
 
+> Historical handover note from December 2026 (project start). File paths in it refer to the original project folder, not this repo; the current notes are in `docs/BUILD_NOTES.md`.
+
 Date: 14 Dec 2026. Owner: Lukas. This file covers the cloud thread's work so far (v0.2.0, the logo and the layout redesign) and what the local thread should do next on Lukas's Windows PC.
 
 ## 1. What Exile Sherpa is

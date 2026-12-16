@@ -1,6 +1,7 @@
-// Maxroll .build importer against Lukas's real guide export (Minion Army Spirit Walker, 5 stages).
+// Maxroll .build importer against a real guide export (5 stages). The files are a Maxroll guide author's work, so they
+// are not in the public repo: put your own exports in packages/core/test/fixtures/maxroll/ to run this (skipped otherwise).
 import { describe, it, expect } from "vitest";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   gearDoll, vendorSearch,
@@ -19,7 +20,7 @@ import { ascendancyById, gemName, passiveNode, resolveBase, tradeStats, treeInfo
 import { Engine, emptyPersisted } from "../apps/desktop/src/main/engine";
 
 const dir = join(__dirname, "../packages/core/test/fixtures/maxroll");
-const names = readdirSync(dir).filter((f) => f.endsWith(".build")).sort();
+const names = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".build")).sort() : [];
 const texts = names.map((f) => readFileSync(join(dir, f), "utf8"));
 const files = texts.map(parseMaxrollBuild);
 const ctx = { gemName, resolveBase, ascendancy: ascendancyById };
@@ -32,7 +33,7 @@ const at = (level: number) => {
   return { st, b: maxrollStageBuild(files[Number(st.id.slice(1)) - 1], level, ctx) };
 };
 
-describe("Maxroll .build importer", () => {
+describe.skipIf(names.length < 5)("Maxroll .build importer", () => {
   it("parses all five stages with their start levels and ascendancy", () => {
     expect(files.map(maxrollStageLevel)).toEqual([1, 20, 55, 90, 95]);
     expect(files.every((f) => f.ascendancy === "Huntress2" && f.link?.includes("planner"))).toBe(true);

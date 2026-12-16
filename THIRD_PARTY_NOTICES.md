@@ -116,4 +116,4 @@ Compiled in our own words from public community guides: poe-vault.com (PoE2 0.4/
 - fast-xml-parser — MIT, (c) Amit Kumar Gupta
 - fflate — MIT, (c) Arjun Barrett
 - Electron — MIT, (c) Electron contributors; Chromium licences are in LICENSES.chromium.html next to the executable
-- Inter (Rasmus Andersson) and Marcellus (Astigmatic) fonts — SIL Open Font License 1.1, bundled via @fontsource
+- Inter (The Inter Project Authors) and Marcellus (Astigmatic) fonts — SIL Open Font License 1.1, bundled via @fontsource; licence texts in `licenses/OFL-1.1-*.txt`

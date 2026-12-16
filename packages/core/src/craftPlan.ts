@@ -1,5 +1,5 @@
 // Crafting tab: the item's prefix/suffix slots with tiers, the mods the guide still wants placed in open slots,
-// and the currency steps that get there. Rules from builds/research/crafting-1.0.md (PoE2 1.0), mod data from
+// and the currency steps that get there. Rules from docs/research/crafting-1.0.md (PoE2 1.0), mod data from
 // Path of Building (packages/data/generated/crafting.json). Pure: the app passes the data in.
 import type { Item, Mod } from "./types.js";
 import { makeMod, modContributions, type StatKey } from "./mods.js";
