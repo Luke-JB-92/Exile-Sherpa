@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.11.1 (2026-12-16)
+
+- Passive map: labels no longer cover the ringed next node (most visible on the small overlay map).
+
 ## 0.11.0 (2026-12-16)
 
 - New Tree tab: the guide's passive path in allocation order. Nodes tick off as you allocate them in game (read from Client.txt), and a map shows the area around your next node.
