@@ -5,6 +5,7 @@ All notable changes. Design decisions behind each one are numbered in [docs/BUIL
 ## Unreleased
 
 - Crafting tab: a step that marks, removes or upgrades a mod frames that mod on the item card with its step number, and names it by its text instead of the affix name (plain Ctrl+C in game shows no names).
+- Crafting tab: bows get the right tiers again (the two-hander ladders were counted too, so "Adds 7 to 12 Physical Damage" showed T14 instead of T7). Mods follow the game rule that the first matching base tag decides, including tags with weight 0.
 - Crafting tab: with plain Ctrl+C, a second line with the same stat (like "69% increased Physical Damage" next to a hybrid "increased Physical Damage + Accuracy") stays its own mod instead of joining the hybrid.
 
 ## 0.12.1 (2026-12-16)

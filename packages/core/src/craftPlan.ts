@@ -100,7 +100,12 @@ function rows(data: CraftData): Row[] {
   }
   return r;
 }
-const fits = (r: Row, base: CraftBase) => base.tags.some((t) => r.tags.has(t));
+/** Like the game: the row's first tag the base has decides; "!bow" = weight 0 (two-hander mods that bows can't roll). */
+export const rowFits = (rowTags: Iterable<string>, baseTags: readonly string[]) => {
+  for (const k of rowTags) if (baseTags.includes(k.replace(/^!/, ""))) return k[0] !== "!";
+  return false;
+};
+const fits = (r: Row, base: CraftBase) => rowFits(r.tags, base.tags);
 /** All tiers of one mod family on this base, weakest first. */
 function ladder(data: CraftData, base: CraftBase, r: Row): Row[] {
   return rows(data)

@@ -22,12 +22,12 @@ def parse(f):
         keys=re.findall(r'"([^"]+)"',(re.search(r'weightKey = \{([^}]*)\}',body) or ['',''])[1])
         vals=[int(v) for v in re.findall(r'\d+',(re.search(r'weightVal = \{([^}]*)\}',body) or ['',''])[1])]
         mods[mid]={'t':t.group(1) if t else None,'a':a.group(1) if a else '','l':int(lv.group(1)) if lv else 1,
-                   'g':g.group(1) if g else mid,'x':strings(body),'k':[k for k,v in zip(keys,vals) if v>0 and k!='default']}
+                   'g':g.group(1) if g else mid,'x':strings(body),'k':[k if v>0 else '!'+k for k,v in zip(keys,vals) if k!='default']}
     return mods
 items=parse('ModItem.lua'); excl=parse('ModItemExclusive.lua')
 # jewel mods roll on base tags strjewel / dexjewel / intjewel (Ruby, Emerald, Sapphire) and *_radius_jewel (Time-Lost)
 jewels=parse('ModJewel.lua')
-mods=[[('P' if m['t']=='Prefix' else 'S'),m['a'],m['l'],m['g'],m['x'],m['k']] for m in [*items.values(),*jewels.values()] if m['t'] in('Prefix','Suffix') and m['k']]
+mods=[[('P' if m['t']=='Prefix' else 'S'),m['a'],m['l'],m['g'],m['x'],m['k']] for m in [*items.values(),*jewels.values()] if m['t'] in('Prefix','Suffix') and any(k[0]!='!' for k in m['k'])]
 ess=[]
 for l in open(os.path.join(data,'Essence.lua'),encoding='utf-8'):
     m=re.search(r'name = "([^"]+)", type = "([^"]+)", tierLevel = (\d+), mods = \{(.*)\}, \},',l)

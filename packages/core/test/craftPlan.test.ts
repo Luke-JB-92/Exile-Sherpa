@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { craftPlan, parseItemText, type CraftData } from "../src/index.js";
+import { craftPlan, parseItemText, rowFits, type CraftData } from "../src/index.js";
 import crafting from "../../data/generated/crafting.json";
 
 const data = crafting as unknown as CraftData;
@@ -205,7 +205,7 @@ describe("hybrid mods, every one in the data, on a base it rolls on", () => {
   const mid = (t: string) => t.replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)));
   const hybrids = (crafting.mods as unknown as [string, string, number, string, string[], string[]][]).filter((r) => r[4].length >= 2);
   const cases = hybrids.flatMap(([a, name, level, group, texts, rtags]) => {
-    const baseName = Object.keys(tags).find((b) => tags[b].some((t) => rtags.includes(t)));
+    const baseName = Object.keys(tags).find((b) => rowFits(rtags, tags[b]));
     return baseName ? [{ a, name, level, group, lines: texts.map(mid), base: { tags: tags[baseName] }, baseName }] : [];
   });
   const groupOf = new Map(hybrids.map((r) => [`${r[1]}|${r[3]}`, r[3]]));
@@ -227,6 +227,8 @@ describe("hybrid mods, every one in the data, on a base it rolls on", () => {
       expect.stringMatching(/: 69% increased Physical Damage$/),
       expect.stringMatching(/: Adds 7 to 12 Physical Damage$/),
     ]);
+    // Bows roll the bow ladder only (PoB gives the two-hander ladder bow weight 0): 7–12 is T7 of 9, like the game says.
+    expect(p.prefixes.find((s) => /Adds 7 to 12/.test(s.text))).toMatchObject({ tier: 7, tiers: 9 });
   });
   it("plain Ctrl+C: the same", () => expect(fails(false).map((c) => `${c.name}: ${c.lines.join(" / ")}`)).toEqual([]));
 });
