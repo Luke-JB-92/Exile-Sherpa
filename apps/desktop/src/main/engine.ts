@@ -53,7 +53,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.12.1";
+export const APP_VERSION = "0.12.2";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
