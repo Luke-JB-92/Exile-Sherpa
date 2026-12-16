@@ -3,9 +3,13 @@
 html, body, #root { margin: 0; height: 100%; background: transparent; overflow: hidden; }
 body { font: 13px/18px Inter, "Segoe UI", system-ui, sans-serif; color: #ece7da; user-select: none; }
 
+/* --bg-a: the background opacity setting; text, borders and chips stay solid. */
 .panel { position: relative; box-sizing: border-box; height: 100%; display: flex; flex-direction: column; border-radius: 4px;
-  background: #12100c; border: 1px solid #6a5634; box-shadow: inset 0 0 0 1px #0b0a08; }
+  background: color-mix(in srgb, #12100c var(--bg-a, 100%), transparent); border: 1px solid #6a5634; box-shadow: inset 0 0 0 1px #0b0a08; }
 .panel.busy { border-color: #c9a45c; }
+/* see-through: a soft shadow keeps text readable over the game */
+.panel.see { text-shadow: 0 1px 2px #000; }
+.panel.see .chip, .panel.see kbd { text-shadow: none; }
 .panel img { flex: none; display: block; }
 
 /* gold diamonds: top corners, the gaps marker, gear check */
@@ -31,7 +35,7 @@ kbd { font: 11px/16px Inter, "Segoe UI", sans-serif; color: #9a9ca3; padding: 0 
 
 .body { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 /* town reminder and gear check: a gold strip on top */
-.town { flex: none; padding: 6px 12px; background: #2a2213; color: #e0b866; font-size: 11px; line-height: 16px; border-bottom: 1px solid #3a3122; }
+.town { flex: none; padding: 6px 12px; background: color-mix(in srgb, #2a2213 var(--bg-a, 100%), transparent); color: #e0b866; font-size: 11px; line-height: 16px; border-bottom: 1px solid #3a3122; }
 .town .more { color: #b39a66; }
 /* a fresh Ctrl+C leads the card: tinted band, coloured edge, verdict chip */
 .band { flex: none; padding: 8px 12px; border-left: 3px solid; border-bottom: 1px solid #3a3122; }
@@ -39,10 +43,10 @@ kbd { font: 11px/16px Inter, "Segoe UI", sans-serif; color: #9a9ca3; padding: 0 
 .band .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ece7da; }
 .band .sub { padding-left: 0; }
 .chip { flex: none; font-size: 11px; line-height: 16px; font-weight: 600; padding: 0 6px; border-radius: 3px; color: #12100c; }
-.band.green { border-color: #7ccf80; background: #18221a; }
-.band.yellow { border-color: #e2be55; background: #221e12; }
-.band.blue { border-color: #6fb3dc; background: #141d24; }
-.band.salvage { border-color: #a7a9ae; background: #1a1a1b; }
+.band.green { border-color: #7ccf80; background: color-mix(in srgb, #18221a var(--bg-a, 100%), transparent); }
+.band.yellow { border-color: #e2be55; background: color-mix(in srgb, #221e12 var(--bg-a, 100%), transparent); }
+.band.blue { border-color: #6fb3dc; background: color-mix(in srgb, #141d24 var(--bg-a, 100%), transparent); }
+.band.salvage { border-color: #a7a9ae; background: color-mix(in srgb, #1a1a1b var(--bg-a, 100%), transparent); }
 .band.green .chip { background: #7ccf80; }
 .band.yellow .chip { background: #e2be55; }
 .band.blue .chip { background: #6fb3dc; }

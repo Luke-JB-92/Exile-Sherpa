@@ -1,34 +1,45 @@
-# Exile Sherpa
+# <img src="apps/desktop/build-resources/icon-64.png" width="32" alt=""> Exile Sherpa
+
+[![Latest release](https://img.shields.io/github/v/release/Luke-JB-92/Exile-Sherpa?style=flat-square)](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
+![Windows](https://img.shields.io/badge/platform-Windows-lightgrey?style=flat-square)
 
 A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Sherpa compares your character with it. It tells you what to do next, which gear slot to fix first and what to do with any item you copy in game.
 
+**➡ [Download for Windows](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest) ⬅**
+
+The only official download is this repo's [Releases](https://github.com/Luke-JB-92/Exile-Sherpa/releases) page. Copies from anywhere else aren't official and may be malicious.
+
+## Showcase
+
 ![The in-game overlay: a town reminder, a fresh item verdict and the next two steps](docs/img/overlay.png)
 
-*The optional overlay, with demo data.*
+*The optional in-game overlay, with demo data.*
 
-> This product isn't affiliated with or endorsed by Grinding Gear Games in any way. Path of Exile is a trademark of Grinding Gear Games.
-
-## What it does
+## Features
 
 - **Follows your guide.** Import a guide as Maxroll planner `.build` exports (one file per stage) or Path of Building codes. Sherpa picks the stage that fits your level and shows the path from one stage to the next.
-- **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (ascendancy trials, side quests), missing skill and support gems, gem levels and passives. The most urgent comes first, with a short line on how to fix it.
-- **Shows your gear against the guide.** A gear doll marks each slot as a survival gap, missing guide mods, or on target. For each slot you get a poe.ninja price or a prepared trade search.
-- **Checks items you copy.** Hover an item in game and press Ctrl+C. Sherpa answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE** or **KEEP**, with the reasons. It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills. It also recognises good bases to craft on. Flasks and charms are judged on their own numbers (recovery, uses, charm type).
+- **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (named by quest), ascendancy trials, missing skill and support gems, gem levels and passives. The most urgent comes first, with a short line on how to fix it.
+- **Shows your gear against the guide.** A gear doll, flasks and charms included, marks each slot as a survival gap, missing guide mods, or on target. For each slot you get a poe.ninja price or a prepared trade search.
+- **Checks items you copy.** Hover an item in game and press Ctrl+C. Sherpa answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE** or **KEEP**, with the reasons:
+  - It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills.
+  - It also recognises good bases to craft on.
+  - Flasks and charms are judged on their own numbers.
 - **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques.
-- **Overlay (optional).** A small, click-through card on top of the game. It shows your last item verdict, your next step and your best upgrade. When you reach town, it reminds you to update your Path of Building.
+- **Overlay (optional).** A small, click-through card on top of the game. It shows your last item verdict, your next step and your best upgrade. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
 
 ## Fair play: what Sherpa reads and what it doesn't
 
 Sherpa follows [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs#policies):
 
-- It reads **the clipboard**, once per Ctrl+C you press, and **the game's `Client.txt` log** (level, zone, town).
+- It reads **the clipboard**, once per Ctrl+C you press, and **the game's `Client.txt` log** (level, zone, town, quest rewards).
 - If you point it at your **Path of Building** save, it reads that too.
 - It **never** sends keys or mouse input to the game, reads game memory or game files, or uses the GGG API.
 - Online, it fetches prices from [poe.ninja](https://poe.ninja) and item pictures from GGG's public image server. Offline mode in Settings turns both off.
 
-## Install (Windows)
+## Getting started
 
-1. Download `Exile-Sherpa-<version>-win-x64.zip` from [Releases](../../releases), unzip it anywhere and run `Exile Sherpa.exe`. It isn't code-signed, so Windows SmartScreen may ask once.
+1. Download `Exile-Sherpa-<version>-win-x64.zip` from [Releases](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest), unzip it anywhere and run `Exile Sherpa.exe`.
 2. In **Guide**, import your guide's `.build` files or PoB codes.
 3. In **Settings**, paste your character's PoB code, or point Sherpa at your saved PoB build so it updates whenever you save there.
 4. Play in **windowed fullscreen** if you want the overlay.
@@ -39,34 +50,46 @@ Sherpa follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 | Ctrl+Shift+S | Overlay on/off |
 | Ctrl+Shift+D | Open or close the overlay card |
 | Ctrl+Shift+G | Gear check: then Ctrl+C each equipped item to update the gear doll without PoB |
+| Ctrl+1 to Ctrl+4 | Switch tabs in the main window |
 
-Settings and state live in `%APPDATA%\Exile Sherpa`.
+## FAQ
 
-## Build from source
+**Windows SmartScreen warns about the app.**
+The app isn't code-signed. Click "More info", then "Run anyway". The source is all here, and you can build it yourself (see [DEVELOPING.md](DEVELOPING.md)).
 
-Needs Node 22+ and pnpm 10.
+**Can I get banned for using it?**
+Sherpa does only what GGG's tool rules allow: it reads the clipboard once per key press and reads the game's log file. It never touches the game itself. No third-party tool can promise anything on GGG's behalf, though.
 
-```sh
-pnpm install
-pnpm test        # Vitest: core logic, data, app engine, end-to-end
-pnpm typecheck
-pnpm build       # apps/desktop/dist
-pnpm --filter @exile-sherpa/desktop start
-pnpm dist:win    # zip in apps/desktop/release
-```
+**Ctrl+C does nothing.**
+If Path of Exile 2 runs as administrator, Windows hides its key presses from other programs. Run the game normally, or run Sherpa as administrator too. Sherpa shows a warning when it detects this.
 
-`SHERPA_DEMO=1` starts with demo data. `SHERPA_USER_DATA=<dir>` uses a separate settings folder.
+**The overlay doesn't show over the game.**
+Use windowed fullscreen. Exclusive fullscreen draws over every other window.
 
-| Path | Contents |
-| --- | --- |
-| `packages/core` | Pure logic, no I/O: PoB and Maxroll decoding, Ctrl+C item parser, Client.txt parser, gap ranking, item verdicts, crafting planner, trade links |
-| `packages/data` | Game data generated from Path of Building and Exiled Exchange 2 (scripts in `scripts/`), plus the poe.ninja client |
-| `apps/desktop` | Electron app: the state engine (unit-tested), clipboard and log watching, main window and overlay (React) |
-| `docs` | Build notes with every design decision, research and the UI spec |
+**Where are my settings?**
+In `%APPDATA%\Exile Sherpa`. `diagnostics.log` in the same folder helps with bug reports.
 
-## Credits
+## Changelog
 
-Item, tree and gem data come from [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2). Trade stat ids and item picture links come from [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2). Both are MIT. Prices come from [poe.ninja](https://poe.ninja). Game data and item pictures are © Grinding Gear Games. Full list: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [CHANGELOG.md](CHANGELOG.md).
+
+## Contributing
+
+Bug reports and ideas are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To build from source and learn the code layout, see [DEVELOPING.md](DEVELOPING.md).
+
+## Notice
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way. Path of Exile is a trademark of Grinding Gear Games. Game data and item pictures are © Grinding Gear Games.
+
+## Acknowledgments
+
+- [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2): item, tree and gem data (MIT)
+- [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2): trade stat ids and item picture links (MIT)
+- [poe.ninja](https://poe.ninja): prices
+- [libuiohook](https://github.com/kwhat/libuiohook) via [uiohook-napi](https://github.com/SnosMe/uiohook-napi): noticing Ctrl+C
+- [Path of Levelling 2](https://github.com/Kami-Guru/path-of-levelling-2): Client.txt format reference
+
+Full list and licence texts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Licence
 

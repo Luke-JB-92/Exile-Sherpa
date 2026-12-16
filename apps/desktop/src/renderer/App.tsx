@@ -871,6 +871,17 @@ function SettingsTab({ s }: { s: ViewState }) {
             onChange={(e) => set({ overlay: { ...st.overlay, scale: Number(e.target.value) } })}
           />
         </label>
+        <label className="field inline">
+          <span className="grow">Overlay background: {st.overlay.opacity === 100 ? "solid" : `${st.overlay.opacity}% (see-through)`}</span>
+          <input
+            type="range"
+            min={30}
+            max={100}
+            step={5}
+            defaultValue={st.overlay.opacity}
+            onChange={(e) => set({ overlay: { ...st.overlay, opacity: Number(e.target.value) } })}
+          />
+        </label>
         <h3>Inventory frames</h3>
         <label className="check">
           <input type="checkbox" checked={st.framesEnabled} onChange={(e) => set({ framesEnabled: e.target.checked })} /> Inventory frames

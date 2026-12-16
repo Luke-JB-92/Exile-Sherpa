@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
@@ -95,7 +95,7 @@ function Overlay() {
   );
 
   return (
-    <div className={`panel${busy ? " busy" : ""}${o.card ? " open" : ""}`}>
+    <div className={`panel${busy ? " busy" : ""}${o.card ? " open" : ""}${(o.opacity ?? 100) < 100 ? " see" : ""}`} style={{ "--bg-a": `${o.opacity ?? 100}%` } as CSSProperties}>
       <i className="dia cap l" />
       <i className="dia cap r" />
       <div className="bar">

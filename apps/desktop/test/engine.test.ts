@@ -78,6 +78,14 @@ describe("desktop engine", () => {
     e.command({ type: "settings:update", settings: { clipboardWatch: false } });
     expect(e.onClipboard(demo("character.txt"))).toBe("ignored");
   });
+  it("overlay background opacity: 30-100%, solid when missing (older saves)", () => {
+    const { e } = makeEngine();
+    expect(e.p.settings.overlay.opacity).toBe(100);
+    e.command({ type: "settings:update", settings: { overlay: { ...e.p.settings.overlay, opacity: 5 } } });
+    expect(e.p.settings.overlay.opacity).toBe(30);
+    const old = sanitizePersisted({ settings: { overlay: { enabled: true, card: true, positions: {}, scale: 100 } } });
+    expect(old.settings.overlay.opacity).toBe(100);
+  });
   it("stage override and stage edits", () => {
     const { e } = makeEngine();
     e.useCode(demo("guide-stage-1.txt"), "stage");

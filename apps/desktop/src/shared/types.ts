@@ -41,6 +41,8 @@ export interface OverlaySettings {
   display?: string;
   /** Size in percent (75-200). */
   scale: number;
+  /** Background opacity in percent (30-100, 100 = solid); text and borders stay solid. */
+  opacity: number;
 }
 
 export interface StageView {

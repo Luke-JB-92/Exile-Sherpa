@@ -1,0 +1,17 @@
+name: Idea
+description: Suggest something Sherpa could do
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help you, and when in the game?
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Fair play
+      options:
+        - label: The idea needs no input to the game, no screen reading without a key press, and no game memory or files.
+          required: true

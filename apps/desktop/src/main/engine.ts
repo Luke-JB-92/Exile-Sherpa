@@ -50,7 +50,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.16";
+export const APP_VERSION = "0.10.17";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -78,7 +78,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clipboardWatch: true,
   stageOverride: null,
   thresholds: { ...DEFAULT_THRESHOLDS },
-  overlay: { enabled: true, card: true, positions: {}, scale: 100 },
+  overlay: { enabled: true, card: true, positions: {}, scale: 100, opacity: 100 },
 };
 
 export interface Persisted {
@@ -140,9 +140,14 @@ export function sanitizePersisted(raw: unknown): Persisted {
     };
   }
   p.settings.overlay.scale = clampScale(p.settings.overlay.scale);
+  p.settings.overlay.opacity = clampOpacity(p.settings.overlay.opacity);
   return p;
 }
 
+function clampOpacity(v: unknown): number {
+  const n = Number(v);
+  return v !== undefined && Number.isFinite(n) ? Math.min(100, Math.max(30, Math.round(n))) : 100;
+}
 function clampScale(v: unknown): number {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(200, Math.max(75, Math.round(n))) : 100;
@@ -852,6 +857,7 @@ export class Engine {
           overlay: { ...this.p.settings.overlay, ...(cmd.settings.overlay ?? {}) },
         };
         this.p.settings.overlay.scale = clampScale(this.p.settings.overlay.scale);
+        this.p.settings.overlay.opacity = clampOpacity(this.p.settings.overlay.opacity);
         this.persist();
         break;
       case "item:check":

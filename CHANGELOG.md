@@ -1,0 +1,61 @@
+# Changelog
+
+All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
+
+## 0.10.17 (2026-12-16)
+
+- Overlay background opacity setting (30–100%). Text and borders stay solid; a soft shadow keeps text readable when see-through.
+- README, DEVELOPING, CONTRIBUTING and issue templates for the public repo.
+
+## 0.10.16 (2026-12-16)
+
+- Permanent bonuses are read from the 1.0 log wording ("You have received …"), and each skill book counts once. The card names the quests whose reward is missing.
+- Flasks and charms are gear doll slots: coloured border, tooltip and slot details against the guide.
+
+## 0.10.15 (2026-12-16)
+
+- CRAFT BASE for good starting items, not only the guide's exact base: same defence type or weapon class, a base at least as strong as yours, and a high enough item level.
+- Repo prepared for public release: README, `docs/` folder, font licences.
+
+## 0.10.14 (2026-12-16)
+
+- Overlay redesign, "item first": a fresh Ctrl+C shows as a coloured verdict band, guide steps are one short line each, one text size and a solid background.
+- Town reminder to refresh your PoB.
+
+## 0.10.8 – 0.10.13 (2026-12-16)
+
+- Flasks and charms judged on their own numbers: recovery, uses per fill, guide charm types or a general order.
+- Crafting: Greater and Perfect orbs, bones, Perfect Essences, Omen of Light, Forgemarks, alloys, fluxes, catalysts, Catalysing Exaltation, and Vaal Orbs on uniques.
+- Verdicts: guide stats weigh more, a warning when a swap drops a capped resistance, Giant's Blood and weapons your other skills can't use, KEEP for currency and guide skill gems.
+
+## 0.10.0 – 0.10.7 (2026-12-15)
+
+- Crafting tab: the item drawn like in game with prefix and suffix tiers, planned mods and a counted currency path.
+- Crafting steps on slot details and copied items.
+- Verdicts understand weapon types the main skill needs, quivers and shields, guide bases, attack damage, and the campaign resistance penalty.
+- The .exe has the Sherpa logo.
+
+## 0.6.0 – 0.9.0 (2026-12-14 – 2026-12-15)
+
+- Equipment panel laid out like the game's, with missing mods per slot and a vendor search string.
+- Free-moving, resizable overlay panel.
+- Live passive tree from Client.txt; Maxroll guide passives mapped to PoB nodes.
+- Campaign bonus list for all six acts of 1.0.
+- Inventory frames (experimental, off by default).
+
+## 0.4.0 – 0.5.3 (2026-12-14)
+
+- Path of Building watcher: save in PoB and the character updates.
+- Gear check with Ctrl+C; overlay shortcuts.
+- Clipboard read once per Ctrl+C, as GGG's overlay rule asks.
+- Warning when the game runs as administrator, which hides Ctrl+C from Sherpa.
+
+## 0.3.0 (2026-12-14)
+
+- Maxroll `.build` guide import.
+- New main window: stage path, gear doll, slot details, item strip.
+- In-game overlay.
+
+## 0.1.0 – 0.2.0 (2026-12-14)
+
+- First version: PoB code import, gap ranking, item verdicts, poe.ninja prices, Client.txt reading.
