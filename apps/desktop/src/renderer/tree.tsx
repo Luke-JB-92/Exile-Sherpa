@@ -122,7 +122,12 @@ export function TreeTab({ s }: { s: ViewState }) {
             </li>
           ))}
         </ol>
-        {t.offPath > 0 && <div className="off-path">{t.offPath} taken node{t.offPath === 1 ? "" : "s"} not on the guide's path. Refund them later with gold.</div>}
+        {t.offPath > 0 && (
+          <div className="off-path">
+            Refund {t.offPath} taken node{t.offPath === 1 ? "" : "s"} not on the guide's path (red on the map), with gold at any time: {t.refund.slice(0, 8).join(", ")}
+            {t.refund.length > 8 ? ` and ${t.refund.length - 8} more` : ""}.
+          </div>
+        )}
       </section>
       <section className="panel tree-side">
         <h2>
@@ -137,7 +142,7 @@ export function TreeTab({ s }: { s: ViewState }) {
           <>
             <TreeMap map={t.map} />
             <div className="muted">
-              White: taken · bright gold: to take{ahead > 0 ? " up to the ringed node" : " next (ringed)"} · dim gold: the guide's path later. In game, type <b>{nextStep?.name}</b> into the passive tree's search
+              White: taken · bright gold: to take{ahead > 0 ? " up to the ringed node" : " next (ringed)"} · dim gold: the guide's path later{t.offPath ? " · red: taken, not on the guide's path (refund)" : ""}. In game, type <b>{nextStep?.name}</b> into the passive tree's search
               box to light it up.
             </div>
           </>

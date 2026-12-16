@@ -8,8 +8,8 @@ export interface TreeNode {
   name: string;
 }
 
-/** 0 other, 1 taken, 2 on the guide path later, 3 to take: from the next step up to the focused one. */
-export type TrailState = 0 | 1 | 2 | 3;
+/** 0 other, 1 taken, 2 on the guide path later, 3 to take: from the next step up to the focused one, 4 taken but not on the guide's path (refund). */
+export type TrailState = 0 | 1 | 2 | 3 | 4;
 
 export interface Trail {
   /** The guide's tree steps in allocation order. */
@@ -20,6 +20,8 @@ export interface Trail {
   focus: number;
   /** Taken tree nodes the guide doesn't use. */
   offPath: number;
+  /** Their names, notables first, repeats as "Attribute ×4": what to refund. */
+  refund: string[];
   /**
    * The tree around the focused step (tree units; y grows downward). `box` must be in view; nodes reach
    * a box-size further on each side, so a wide or tall frame can fill itself.
@@ -53,10 +55,15 @@ export function passiveTrail(
   });
   const next = list.findIndex((s) => !s.done);
   // Ascendancy nodes and class starts are not in the map: node() is undefined or kind 4.
-  const offPath = [...have].filter((id) => !guide.has(id) && (node(id)?.kind ?? 4) !== 4).length;
+  const off = [...have].filter((id) => !guide.has(id) && (node(id)?.kind ?? 4) !== 4);
+  const counts = new Map<string, number>();
+  for (const n of off.map((id) => node(id)!).sort((a, b) => b.kind - a.kind)) counts.set(n.name, (counts.get(n.name) ?? 0) + 1);
+  const refund = [...counts].map(([name, k]) => (k > 1 ? `${name} ×${k}` : name));
+  const offPath = off.length;
   // A picked step counts while it is still ahead; once taken, the map follows the next step again.
   const f = next >= 0 && focusStep !== undefined && focusStep > next && focusStep < steps.length ? focusStep : next;
-  const trail: Trail = { steps: list, next, focus: f, offPath };
+  const trail: Trail = { steps: list, next, focus: f, offPath, refund };
+  const offSet = new Set(off);
 
   const focusId = f >= 0 ? steps[f].node : undefined;
   if (focusId === undefined || !node(focusId)) return trail;
@@ -75,7 +82,7 @@ export function passiveTrail(
   if (y1 - y0 < MIN_H) [y0, y1] = [(y0 + y1 - MIN_H) / 2, (y0 + y1 + MIN_H) / 2];
 
   const todo = new Set(steps.slice(next, f + 1).map((s) => s.node));
-  const state = (id: number): TrailState => (have.has(id) ? 1 : todo.has(id) ? 3 : guide.has(id) ? 2 : 0);
+  const state = (id: number): TrailState => (offSet.has(id) ? 4 : have.has(id) ? 1 : todo.has(id) ? 3 : guide.has(id) ? 2 : 0);
   const [cw, ch] = [x1 - x0, y1 - y0];
   const inBox = (n: TreeNode) => n.x >= x0 - cw && n.x <= x1 + cw && n.y >= y0 - ch && n.y <= y1 + ch;
   const nodes: NonNullable<Trail["map"]>["nodes"] = [];
@@ -88,8 +95,9 @@ export function passiveTrail(
     if (!na || !nb || (!inBox(na) && !inBox(nb))) continue;
     const sa = state(a);
     const sb = state(b);
-    // A link is taken when both ends are, to take when it leads to a step up to the focus, else on the path when both ends are.
-    const s: TrailState = sa === 1 && sb === 1 ? 1 : sa && sb ? (sa === 3 || sb === 3 ? 3 : 2) : 0;
+    // A link is taken when both ends are (refund when one of them is), to take when it leads to a step up to the focus, else on the path when both ends are.
+    const [a1, b1] = [sa === 4 ? 1 : sa, sb === 4 ? 1 : sb];
+    const s: TrailState = a1 === 1 && b1 === 1 ? (sa === 4 || sb === 4 ? 4 : 1) : a1 && b1 ? (a1 === 3 || b1 === 3 ? 3 : 2) : 0;
     mapEdges.push([a, b, s]);
     ids.add(a).add(b);
   }
