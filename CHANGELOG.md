@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.13.0 (2026-12-17)
 
 - Tree tab and overlay map: passives you took that the guide's current stage doesn't use show red, and the Tree tab names them ("Attribute ×4") so you know what to refund, for example when the endgame stage respecs the campaign tree.
 - Passive map (Tree tab and overlay): when the guide jumps to another part of the tree, the map stays zoomed in on the next node instead of zooming out to fit the far step before or after it.
