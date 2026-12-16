@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.12.1 (2026-12-16)
 
 - Crafting tab: hybrid mods (two lines, one prefix or suffix, like "Flea's": evasion and life) show both lines in one slot with the right name and tier, on every item type, whether copied with Ctrl+C or Ctrl+Alt+C. Plain Ctrl+C used to count them as two mods.
 
