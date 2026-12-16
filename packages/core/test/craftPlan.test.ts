@@ -49,9 +49,8 @@ Item Level: 14
     const p = craftPlan(adv, hoodBase, [], data);
     expect(p.steps[0].currency).toBe("Orb of Augmentation");
   });
-  it("blocks corrupted and unique items, identifies first", () => {
+  it("blocks corrupted items, identifies first", () => {
     expect(craftPlan({ ...hood, corrupted: true }, hoodBase, [], data).blocked).toMatch(/^Corrupted/);
-    expect(craftPlan({ ...hood, rarity: "Unique" }, hoodBase, [], data).blocked).toMatch(/^Unique/);
     expect(craftPlan({ ...hood, unidentified: true }, hoodBase, [], data).steps[0].currency).toBe("Scroll of Wisdom");
   });
 });
@@ -127,11 +126,38 @@ describe("map and endgame routes", () => {
     const p = craftPlan(ring, ringBase, [{ stat: "life", required: true }], data, "safe");
     expect(p.steps.at(-1)).toMatchObject({ currency: "Flesh Catalyst", count: 4 });
     expect(cur(craftPlan(ring, ringBase, [{ stat: "life", required: true }], data, "cheap"))).not.toContain("Flesh Catalyst");
+    // best: catalyst quality first, the omen uses it up on the Exalted Orb for life, then quality again
+    const best = cur(craftPlan(ring, ringBase, [{ stat: "life", required: true }], data, "best"));
+    const i = best.indexOf("Omen of Catalysing Exaltation");
+    expect(best.slice(i - 1, i + 1)).toEqual(["Flesh Catalyst", "Omen of Catalysing Exaltation"]);
+    expect(best.slice(i + 1).some((c) => c.includes("Exalted Orb"))).toBe(true);
+    expect(best.at(-1)).toBe("Flesh Catalyst");
+    const two = cur(craftPlan(ring, ringBase, [{ stat: "life", required: true }, { stat: "fireRes", required: true }], data, "best"));
+    expect(two.filter((c) => c === "Omen of Catalysing Exaltation")).toHaveLength(1);
   });
 
   it("campaign: an Upgrading Forgemark raises a wanted mod one tier (item level 35 and below)", () => {
     const p = craftPlan(hood, hoodBase, [{ stat: "life", required: true }], data, "safe");
     const up = p.steps.find((s) => s.currency === "Crimson Leather");
     expect(up?.text).toContain("Hale (T10)");
+  });
+});
+
+describe("uniques", () => {
+  const belt = (mods: string) =>
+    parseItemText(`Item Class: Body Armours\nRarity: Unique\nBramblejack\nLeather Vest\n--------\nQuality: +10% (augmented)\nEvasion Rating: 30\n--------\nItem Level: 60\n--------\n${mods}\n`, { resolveBase: () => "Leather Vest" });
+  const base = { type: "Body Armour", subType: "Evasion", tags: (crafting.baseTags as Record<string, string[]>)["Leather Vest"] };
+  it("quality, then a Divine Orb when Ctrl+Alt+C shows low rolls", () => {
+    const p = craftPlan(belt("+42(40-80) to maximum Life\n+30(25-30)% to Fire Resistance"), base, [], data, "safe");
+    expect(p.blocked).toBeUndefined();
+    expect(p.steps.map((s) => s.currency)).toEqual(["Armourer's Scrap", "Divine Orb"]);
+    expect(p.steps[0].count).toBe(2);
+    expect(p.steps[1].text).toContain("1 of 2 rolled in the lower half (+42 to maximum Life)");
+    expect(craftPlan(belt("+42(40-80) to maximum Life"), base, [], data, "cheap").steps.map((s) => s.currency)).toEqual(["Armourer's Scrap"]);
+  });
+  it("no rolls known (plain Ctrl+C): a note instead of a Divine Orb", () => {
+    const p = craftPlan(belt("+60 to maximum Life"), base, [], data, "best");
+    expect(p.steps.map((s) => s.currency)).not.toContain("Divine Orb");
+    expect(p.notes[0]).toContain("Ctrl+Alt+C");
   });
 });

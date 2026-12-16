@@ -83,6 +83,20 @@ describe("item verdicts", () => {
       expect(as("Lightning Arrow", quiver, "Quiver").reasons[0]).not.toMatch(/only works with a bow/);
       expect(as("Mace Strike", shield, "Shield").reasons[0]).not.toMatch(/free hand/);
     });
+    it("Giant's Blood lets a two-handed mace take a shield; other attack skills that can't use a weapon are named", () => {
+      const skillWeapons = (s: string) => (s === "Boneshatter" ? ["Two Hand Mace"] : s === "Lightning Arrow" ? ["Bow"] : s === "Ice Shot" ? ["Bow"] : s === "Shield Charge" ? ["Shield"] : undefined);
+      const shield = parseItemText("Item Class: Shields\nRarity: Normal\nSplintered Tower Shield\n--------\nItem Level: 6\n", { resolveBase: (n) => n });
+      const warrior = (passives: number[]) => ({ ...withBow(0), skillWeapons, baseClass: "Shield", character: { ...withBow(0).character, mainSkill: "Boneshatter", passives } });
+      expect(itemVerdict(shield, warrior([])).reasons[0]).toMatch(/free hand/);
+      expect(itemVerdict(shield, warrior([32349])).reasons[0] ?? "").not.toMatch(/free hand/);
+      // main skill Lightning Arrow can use the bow; a crossbow-less Ice Shot is fine, Boneshatter is named
+      const skills = [{ enabled: true, gems: [{ name: "Lightning Arrow", level: 1, quality: 0, support: false, enabled: true }, { name: "Boneshatter", level: 1, quality: 0, support: false, enabled: true }, { name: "Ice Shot", level: 1, quality: 0, support: false, enabled: true }] }];
+      const la = { ...withBow(0), skillWeapons, baseClass: "Bow", character: { ...withBow(0).character, mainSkill: "Lightning Arrow", skills } };
+      const v = itemVerdict(bow(9), la);
+      expect(v.verdict).toBe("Equip");
+      expect(v.reasons[0]).toBe("- Boneshatter (also in your build) can't use a bow");
+      expect(v.reasons.join("\n")).not.toContain("Ice Shot");
+    });
     it("not an upgrade: less damage, and says so", () => {
       const v = itemVerdict(bow(0), withBow(9));
       expect(v.verdict).not.toBe("Equip");
@@ -178,5 +192,21 @@ describe("item priority: guide stats weigh more, resistance drops are flagged", 
     // 50 more mana scores 1.5 on its own (under the 2 an upgrade needs); the guide's rings have mana, so it scores 2.25
     expect(itemVerdict(mana, { character: me }).verdict).not.toBe("Equip");
     expect(itemVerdict(mana, { character: me, stageBuild: guide }).verdict).toBe("Equip");
+  });
+});
+
+describe("skill gems", () => {
+  const gem = (name: string, lv: number) => parseItemText(`Item Class: Skill Gems\nRarity: Gem\n${name}\n--------\nLevel: ${lv}\n--------\n`, { resolveBase: (n) => n });
+  const skills = [{ enabled: true, gems: [{ name: "Lightning Arrow", level: 5, quality: 0, support: false, enabled: true }] }];
+  const me = { ...character, skills };
+  it("a gem your build or guide uses is KEEP, and says if it beats yours", () => {
+    const v = itemVerdict(gem("Lightning Arrow", 8), { character: me });
+    expect(v.verdict).toBe("Keep");
+    expect(v.headline).toBe("KEEP: higher level");
+    expect(v.reasons[1]).toBe("+ higher than yours (level 5): swap it in");
+    expect(itemVerdict(gem("Lightning Arrow", 3), { character: me }).reasons[1]).toContain("spare");
+  });
+  it("other gems keep the old sell logic", () => {
+    expect(itemVerdict(gem("Fireball", 3), { character: me }).verdict).not.toBe("Keep");
   });
 });

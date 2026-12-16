@@ -139,6 +139,13 @@ function ItemTooltip({ c }: { c: CraftView }) {
           <span className="tt-tier" />
         </div>
       ))}
+      {it.uniqueMods?.map((m, i) => (
+            <div key={m.text + i} className="tt-row have unique">
+              <span className="tt-label" />
+              <span className="tt-text">{m.text}</span>
+              <span className="tt-tier" title="Where it rolled in its range (Ctrl+Alt+C)">{m.roll !== undefined ? `${Math.round(m.roll * 100)}%` : ""}</span>
+            </div>
+          ))}
       {c.plan.prefixes.map((s, i) => row("Prefix", s, i))}
       {c.plan.suffixes.map((s, i) => row("Suffix", s, i))}
       {it.corrupted && <div className="tt-corrupted">Corrupted</div>}

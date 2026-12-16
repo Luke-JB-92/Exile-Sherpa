@@ -40,6 +40,25 @@ export interface VerdictContext {
 }
 
 const TWO_HAND = new Set(["Bow", "Crossbow", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword"]);
+const GIANTS_BLOOD_WEAPONS = new Set(["Two Hand Axe", "Two Hand Mace", "Two Hand Sword"]);
+/** Giant's Blood keystone node in PoB's 1.0 tree. */
+const GIANTS_BLOOD_NODE = 32349;
+function giantsBlood(b: Build | undefined): boolean {
+  if (!b) return false;
+  return b.passives.includes(GIANTS_BLOOD_NODE) || !!b.passiveSteps?.some((p) => p.name === "Giant's Blood") || Object.values(b.items).some((i) => i.mods.some((m) => m.text === "Giant's Blood"));
+}
+
+/** Other active skills of the build (guide stage, else character) that can't use this weapon. Warning only: the main skill decides. */
+export function otherSkillsCant(item: Item, ctx: VerdictContext): string[] {
+  const type = ctx.baseClass;
+  const b = ctx.stageBuild ?? ctx.character;
+  if (!type || !WEAPON_TYPES.has(type) || !b || !ctx.skillWeapons) return [];
+  const main = b.mainSkill;
+  const names = new Set(b.skills.filter((g) => g.enabled).flatMap((g) => g.gems.filter((x) => x.enabled && !x.support).map((x) => x.name)));
+  return [...names]
+    .filter((n) => n !== main && ctx.skillWeapons!(n)?.length && !ctx.skillWeapons!(n)!.includes("None") && !ctx.skillWeapons!(n)!.includes(type))
+    .map((n) => `- ${n} (also in your build) can't use a ${type.toLowerCase()}`);
+}
 const WEAPON_TYPES = new Set(["Bow", "Claw", "Crossbow", "Dagger", "Flail", "One Hand Axe", "One Hand Mace", "One Hand Sword", "Spear", "Staff", "Talisman", "Two Hand Axe", "Two Hand Mace", "Two Hand Sword", "Wand", "Sceptre"]);
 
 /**
@@ -55,11 +74,12 @@ export function wrongWeapon(item: Item, ctx: VerdictContext): string | undefined
   if (WEAPON_TYPES.has(type)) return skill && needs && !needs.includes(type) ? `${skill} needs a ${needs.map((n) => n.toLowerCase()).join(" or ")}: it can't use this ${type.toLowerCase()}` : undefined;
   if (type !== "Quiver" && type !== "Shield" && type !== "Focus") return undefined;
   // Off-hand: what the main hand holds is what the main skill needs, else the equipped (or guide's) main-hand weapon.
-  // shortcut: ignores Giant's Blood style exceptions (two-hand weapon with a shield); add them if a guide uses one.
   const held = ctx.character?.items["Weapon 1"] ?? ctx.stageBuild?.items["Weapon 1"];
   const main = needs ?? (held && ctx.classOf?.(held.baseType) ? [ctx.classOf(held.baseType)!] : undefined);
   if (!main) return undefined;
   const what = needs && skill ? skill : `your ${main[0].toLowerCase()}`;
+  // Giant's Blood (keystone or unique mod): two-handed axes, maces and swords go in one hand, so a shield fits.
+  if (type !== "Quiver" && main.every((t) => GIANTS_BLOOD_WEAPONS.has(t)) && [ctx.character, ctx.stageBuild].some(giantsBlood)) return undefined;
   if (type === "Quiver") return main.includes("Bow") ? undefined : `A quiver only works with a bow; ${what} ${needs ? "uses" : "is"} ${needs ? `a ${main.map((n) => n.toLowerCase()).join(" or ")}` : "not one"}`;
   return main.some((t) => !TWO_HAND.has(t)) ? undefined : `A ${type.toLowerCase()} needs a free hand; ${what} ${needs ? `uses a two-handed ${main.map((n) => n.toLowerCase()).join(" or ")}` : "is two-handed"}`;
 }
@@ -436,6 +456,20 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
       priceEx: totalPrice,
     };
   }
+  // A skill gem the guide (or your build) uses is worth keeping: as a spare, or to level up while the other is in use.
+  if (item.rarity === "Gem") {
+    const name = item.name ?? item.baseType;
+    const level = (b: Build | undefined) => Math.max(0, ...(b?.skills.flatMap((g) => g.gems.filter((x) => x.name === name).map((x) => x.level)) ?? []));
+    const inGuide = level(gd) > 0;
+    const yours = level(ch);
+    if (inGuide || yours) {
+      const lv = Number(item.properties.Level?.match(/\d+/)?.[0]) || undefined;
+      const reasons = [`${inGuide ? "Your guide uses" : "Your build uses"} ${name}${lv ? ` (this one is level ${lv})` : ""}`];
+      if (lv && yours) reasons.push(lv > yours ? `+ higher than yours (level ${yours}): swap it in` : `Yours is level ${yours}: keep it as a spare or for a second setup`);
+      else if (!yours) reasons.push("+ you don't have it yet: socket it when the guide stage adds it");
+      return { verdict: "Keep", headline: lv && yours && lv > yours ? "KEEP: higher level" : "KEEP: guide skill", reasons, priceEx: totalPrice };
+    }
+  }
   if (item.rarity === "Currency" || item.rarity === "Gem" || item.rarity === "Other") {
     const slots0 = slotsForItem(item, ctx.baseClass);
     if (!slots0.length) {
@@ -485,6 +519,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     if (g && types?.length && !types.some((k) => g.has(k))) reasons.unshift(`Not the guide's base (${names(types)} instead of ${names(g)}), but its mods outweigh that`);
     else if (target && target.rarity !== "Unique" && target.baseType === item.baseType) reasons.unshift(`+ guide base (${item.baseType})`);
     if (reqNote) reasons.push(reqNote);
+    reasons.unshift(...otherSkillsCant(item, ctx));
     const short = attrShort(item, old, ch);
     if (short) return { verdict: "Equip", slot: best.slot, headline: `UPGRADE LATER: ${best.slot}`, reasons: [short, ...reasons], priceEx: totalPrice };
     return { verdict: "Equip", slot: best.slot, headline: `UPGRADE: ${best.slot}`, reasons: reasons.length ? reasons : ["+ better for your build overall"], priceEx: totalPrice };

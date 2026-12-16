@@ -21,6 +21,9 @@ export function resolvePobRanges(text: string, range = 0.5): string {
 }
 
 export function makeMod(rawText: string, kind: ModKind): Mod {
+  const hint = rawText.match(/(-?[\d.]+)\((-?[\d.]+)-(-?[\d.]+)\)/);
+  const [v, lo, hi] = hint ? hint.slice(1).map(Number) : [];
+  const roll = hint && hi !== lo ? Math.max(0, Math.min(1, (v - lo) / (hi - lo))) : undefined;
   const text = stripRangeHints(rawText.trim());
   let template = text.replace(NUM, "#").replace(/^\+#/, "#").replace(/\s+/g, " ").trim();
   let values = (text.match(NUM) ?? []).map(Number);
@@ -31,7 +34,7 @@ export function makeMod(rawText: string, kind: ModKind): Mod {
     template = template.replace(/\bless\b/, "more");
     values = values.map((v) => -v);
   }
-  return { text, kind, template, values };
+  return roll === undefined ? { text, kind, template, values } : { text, kind, template, values, roll };
 }
 
 export type StatKey =

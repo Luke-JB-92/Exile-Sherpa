@@ -24,6 +24,8 @@ export interface Mod {
   affix?: "prefix" | "suffix";
   tier?: number;
   header?: number;
+  /** From Ctrl+Alt+C range hints "+25(20-30)": where the first value sits in its range, 0 = lowest, 1 = highest. */
+  roll?: number;
 }
 
 export interface Item {

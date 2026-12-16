@@ -241,11 +241,27 @@ function catalyst(w: CraftWant): string | undefined {
 const UPGRADING: Partial<Record<Group, string>> = { weapon: "Crimson Copper", armour: "Crimson Leather", belt: "Crimson Leather", jewellery: "Crimson Silver" };
 const QUALITY = { weapon: "Blacksmith's Whetstone", caster: "Arcanist's Etcher", armour: "Armourer's Scrap" } as const;
 
+/** Uniques: no mod can be added or removed. Quality, then a Divine Orb when Ctrl+Alt+C shows low rolls. */
+function uniquePlan(item: Item, base: CraftBase, plan: CraftPlan, budget: CraftBudget): CraftPlan {
+  plan.maxPrefix = plan.maxSuffix = 0;
+  const q = craftKind(item.itemClass ?? base.type, item.baseType);
+  if (q && q !== "jewellery" && (item.quality ?? 0) < 20)
+    plan.steps.push({ currency: QUALITY[q], count: Math.ceil((20 - (item.quality ?? 0)) / 5), text: `Quality to 20% (now ${item.quality ?? 0}%): more of the base's stats.`, risk: "safe" });
+  const rolled = item.mods.filter((m) => m.kind === "unique" && m.roll !== undefined);
+  const low = rolled.filter((m) => m.roll! < 0.5);
+  if (!rolled.length) plan.notes.push("Copy it with Ctrl+Alt+C to see its rolls: a Divine Orb rerolls every number on it.");
+  else if (low.length && budget !== "cheap")
+    plan.steps.push({ currency: "Divine Orb", count: 1, text: `Rerolls every number on it. ${low.length} of ${rolled.length} rolled in the lower half (${low.map((m) => m.text).slice(0, 2).join(", ")}${low.length > 2 ? ", ..." : ""}); the good ones can drop too.`, risk: "gamble" });
+  else if (!low.length) plan.notes.push("Every number rolled in the upper half: a Divine Orb is more likely to make it worse.");
+  plan.notes.push("Its mods can't be changed. A Vaal Orb corrupts it (can add or reroll an implicit, or brick it): only as the very last step.");
+  return plan;
+}
+
 export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data: CraftData, budget: CraftBudget = "safe"): CraftPlan {
   const plan: CraftPlan = { maxPrefix: 3, maxSuffix: 3, prefixes: [], suffixes: [], steps: [], notes: [] };
   if (item.corrupted) return { ...plan, blocked: "Corrupted: no orb can change its mods any more. Only empty sockets can still take runes." };
   if (item.mirrored) return { ...plan, blocked: "Mirrored: it can't be changed." };
-  if (item.rarity === "Unique") return { ...plan, blocked: "Unique: only quality, sockets and a Divine Orb (rerolls the values) work on it." };
+  if (item.rarity === "Unique") return uniquePlan(item, base, plan, budget);
   const flask = /Flask|Charm/.test(item.itemClass ?? base.type ?? "");
   if (flask) plan.notes.push("Flasks and charms stay magic: Transmutation and Augmentation only.");
   const ilvl = item.itemLevel ?? 1;
@@ -280,7 +296,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   const fractured = haves.some((h) => h.kind === "fractured");
 
   // Wanted mods the item misses, as planned slots; the ones with no room on their side are "unplaced".
-  const planned: { row: Row; slot: CraftSlot }[] = [];
+  const planned: { row: Row; slot: CraftSlot; want: CraftWant }[] = [];
   const unplaced: Row[] = [];
   let perfectWant: { name: string; lines: string[] } | undefined;
   for (const w of wants.filter((w) => !has(w))) {
@@ -298,7 +314,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
     const t = tierInfo(ladder(data, base, r), r, ilvl);
     const slot: CraftSlot = { affix: r.affix, state: "planned", text: r.text, name: r.name, tiers: t.tiers, tier: t.tier, best: t.tier };
     side.push(slot);
-    planned.push({ row: r, slot });
+    planned.push({ row: r, slot, want: w });
   }
 
   // Currency steps, from the rarity it has now.
@@ -377,8 +393,18 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
         step(perfectWant.name, `Removes a random mod${keep.length ? ` (it may hit ${names2(keep)})` : ""}, then adds ${lines} for sure. Only this essence gives that mod.`, keep.length ? "risky" : "safe");
       }
     }
+    const jewel = /^(Ring|Amulet)$/.test(base.type ?? "");
+    const qualityNow = item.quality ?? 0;
+    let catalysed = false;
     for (const p of queue) {
       const other = p.row.affix === "prefix" ? "suffix" : "prefix";
+      // Best, rings and amulets: catalyst quality + Omen of Catalysing Exaltation steer the first Exalted Orb towards the wanted mod's tag.
+      const cat = jewel && budget === "best" && !catalysed ? catalyst(p.want) : undefined;
+      if (cat) {
+        if (qualityNow < 20) step(cat, `Quality to 20% (now ${qualityNow}%) first: the omen turns it into better odds.`, "safe", Math.ceil((20 - qualityNow) / 5));
+        step("Omen of Catalysing Exaltation", `Right-click it: the next Exalted Orb uses up all ${cat.split(" ")[0]} quality to favour mods with that tag, like ${p.row.name}.`, "safe");
+        catalysed = true;
+      }
       // Best: an omen makes the Exalted Orb add only the side the wanted mod is on (pointless when the other side is full).
       if (budget === "best" && count(other) < 3)
         step(
@@ -445,8 +471,10 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   const qn = Math.ceil((20 - (item.quality ?? 0)) / 5); // shortcut: 5% per use is the campaign amount; higher item levels add less (unconfirmed for 1.0)
   if (q && q !== "jewellery" && (item.quality ?? 0) < 20) step(QUALITY[q], `Quality to 20% (now ${item.quality ?? 0}%): more of the base's stats.`, "safe", qn);
   // Rings and amulets take quality from a Catalyst, which boosts mods with its tag.
-  const cat = /^(Ring|Amulet)$/.test(base.type ?? "") && budget !== "cheap" && (item.quality ?? 0) < 20 ? wants.map(catalyst).find(Boolean) : undefined;
-  if (cat) step(cat, `Quality to 20% (now ${item.quality ?? 0}%): your guide's ${cat.split(" ")[0]} mods get up to 20% stronger. Another catalyst would replace this quality.`, "safe", qn);
+  const catalysed = plan.steps.some((s) => s.currency === "Omen of Catalysing Exaltation");
+  const qNow = catalysed ? 0 : (item.quality ?? 0);
+  const cat = /^(Ring|Amulet)$/.test(base.type ?? "") && budget !== "cheap" && qNow < 20 ? wants.map(catalyst).find(Boolean) : undefined;
+  if (cat) step(cat, `Quality to 20% (now ${qNow}%${catalysed ? " after the omen" : ""}): your guide's ${cat.split(" ")[0]} mods get up to 20% stronger. Another catalyst would replace this quality.`, "safe", Math.ceil((20 - qNow) / 5));
 
   // Rares have 3 + 3 room (the plan ends rare); flasks and charms stay magic with 1 + 1.
   const max = flask ? 1 : 3;

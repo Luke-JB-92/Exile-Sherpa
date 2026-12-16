@@ -50,7 +50,7 @@ import {
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.10";
+export const APP_VERSION = "0.10.11";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -552,6 +552,7 @@ export class Engine {
         itemLevel: item.itemLevel,
         quality: item.quality,
         implicits: item.mods.filter((m) => m.kind === "implicit").map((m) => m.text),
+        uniqueMods: item.rarity === "Unique" ? item.mods.filter((m) => m.kind === "unique").map((m) => ({ text: m.text, roll: m.roll })) : undefined,
         corrupted: item.corrupted,
       },
       plan,

@@ -130,7 +130,7 @@ export type SherpaCommand =
 export interface CraftView {
   source: "copied" | "equipped";
   slot?: string;
-  item: { name?: string; baseType: string; rarity: string; itemClass?: string; itemLevel?: number; quality?: number; implicits: string[]; corrupted: boolean };
+  item: { name?: string; baseType: string; rarity: string; itemClass?: string; itemLevel?: number; quality?: number; implicits: string[]; corrupted: boolean; uniqueMods?: { text: string; roll?: number }[] };
   plan: CraftPlan;
   /** One entry per step: currency picture and how many you have (from copied stacks; undefined = not counted). */
   path: { currency: string; icon?: string; count: number; have?: number }[];
