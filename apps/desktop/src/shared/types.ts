@@ -68,7 +68,6 @@ export interface ViewState {
   /** Crafting tab: the item being crafted (last copied, or an equipped one), its slots with tiers and the steps. */
   craft?: CraftView;
   /** Pictures of equipped flasks and charms ("Flask 1", "Charm 2", ...), for the equipment panel. */
-  extras?: Record<string, string>;
   pendingPob?: { summary: string };
   /** Gear check: copied items count as equipped while active. */
   gearCheck: { active: boolean; captured: string[]; equipped: string[] };

@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
-  gearDoll, vendorSearch,
+  DOLL_SLOTS, gearDoll, vendorSearch,
   makeMod,
   maxrollStageBuild,
   maxrollStageLevel,
@@ -128,7 +128,7 @@ describe.skipIf(names.length < 5)("Maxroll .build importer", () => {
     const ctx2 = { character, stage: st, stageBuild: b, tree: treeInfo, tradeStats, league: "Standard", maxPerPanel: 20 };
     const r2 = rank(ctx2);
     const doll = gearDoll(ctx2, r2.gaps, r2.gear);
-    expect(doll.map((d) => d.slot)).toEqual(["Helmet", "Amulet", "Weapon 1", "Body Armour", "Ring 1", "Ring 2", "Gloves", "Belt", "Boots", "Weapon 2"]);
+    expect(doll.map((d) => d.slot)).toEqual(DOLL_SLOTS);
     const search = vendorSearch(doll);
     expect(search.key.length).toBeGreaterThan(2);
     expect(search.key.length).toBeLessThanOrEqual(250);

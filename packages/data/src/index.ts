@@ -133,14 +133,41 @@ export interface CampaignAct {
 }
 export const campaignActs: CampaignAct[] = (campaignJson as { acts: CampaignAct[] }).acts;
 
+/** Tattoos are items, not logged as "received": they can't be checked, so they aren't counted. */
+const logged = (b: string) => !/^Tattoo/.test(b);
+/** Kind of reward, to match a log line ("+10% to Cold Resistance") to the quest list ("+10% Cold Resistance (Beira…)"). */
+function bonusKind(text: string): string {
+  if (/weapon set/i.test(text)) return "weapon";
+  const res = /\+10% (?:to )?(Cold|Fire|Lightning|Chaos) Resistance/i.exec(text);
+  if (res) return res[1].toLowerCase();
+  if (/charm\]? slot/i.test(text)) return "charm";
+  if (/\bSpirit\b/.test(text)) return "spirit";
+  if (/maximum Life/i.test(text)) return "life";
+  if (/maximum Mana/i.test(text)) return "mana";
+  return "choice"; // Venom Draught, Karui Lesson, flask recovery: one of several rewards
+}
+
 /**
- * Expected number of permanent bonuses for acts fully passed (act < highestAct).
- * Returns undefined when no act is complete yet.
+ * Permanent bonuses for acts fully passed (act < highestAct): how many, how many the log shows, and the
+ * quests whose reward is missing. Undefined when no act is complete yet.
  */
-export function expectedCampaignBonuses(highestAct: number): { expected: number; throughAct: string } | undefined {
+export function campaignProgress(
+  highestAct: number,
+  received: readonly string[] = [],
+): { expected: number; received: number; throughAct: string; missing: string[] } | undefined {
   const done = campaignActs.filter((a) => a.act < Math.floor(highestAct));
   if (!done.length) return undefined;
-  return { expected: done.reduce((s, a) => s + a.bonuses.length, 0), throughAct: done[done.length - 1].label };
+  const have = new Map<string, number>();
+  for (const r of received) have.set(bonusKind(r), (have.get(bonusKind(r)) ?? 0) + 1);
+  const missing: string[] = [];
+  let expected = 0;
+  for (const b of done.flatMap((a) => a.bonuses.filter(logged).map((t) => `${a.label}: ${t}`))) {
+    expected++;
+    const k = bonusKind(b);
+    if ((have.get(k) ?? 0) > 0) have.set(k, have.get(k)! - 1);
+    else missing.push(b);
+  }
+  return { expected, received: expected - missing.length, throughAct: done[done.length - 1].label, missing };
 }
 
 const gems: Record<string, string> = (gemsJson as { gems: Record<string, string> }).gems;

@@ -1,5 +1,5 @@
 // The gear "paper doll" of the main window: one entry per slot, built from the ranker's gaps.
-import type { Mod } from "./types.js";
+import type { Build, Item, Mod } from "./types.js";
 import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, modContributions, modLabel, type StatKey } from "./mods.js";
 import { craftKind, craftSteps } from "./craft.js";
@@ -7,7 +7,8 @@ import { findStatMod, formatEx, meetsTarget, type Gap, type RankContext, type Re
 import { priorityMod } from "./maxroll.js";
 
 /** Doll order, 3x3: Helmet, Amulet, Weapon / Body, Ring 1, Ring 2 / Gloves, Belt, Boots. */
-export const DOLL_SLOTS = ["Helmet", "Amulet", "Weapon 1", "Body Armour", "Ring 1", "Ring 2", "Gloves", "Belt", "Boots", "Weapon 2"];
+export const DOLL_SLOTS = ["Helmet", "Amulet", "Weapon 1", "Body Armour", "Ring 1", "Ring 2", "Gloves", "Belt", "Boots", "Weapon 2", "Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"];
+const CHARMS = ["Charm 1", "Charm 2", "Charm 3"];
 
 export interface DollSlot {
   slot: string;
@@ -34,6 +35,49 @@ export interface DollSlot {
   wants?: { template?: string; stat?: StatKey; required: boolean }[];
 }
 
+const tooltipOf = (mine: Item | undefined): DollSlot["tooltip"] =>
+  mine && { name: mine.name ? `${mine.name}\n${mine.baseType}` : mine.baseType, rarity: mine.rarity, lines: mine.mods.map((m) => ({ text: m.text, kind: m.kind })) };
+const itemOf = (mine: Item | undefined) => (mine ? (mine.name ? `${mine.name}, ${mine.baseType}` : mine.baseType) : "Empty");
+
+/**
+ * Flasks and charms against the guide's: a charm counts when you wear that charm type in any charm slot (their
+ * order doesn't matter), a flask when it has the guide flask's mods. No trade search or crafting for them; the
+ * item checker judges copied flasks and charms on their own numbers (flask.ts).
+ */
+function beltSlot(slot: string, ch: Build, gd: Build): DollSlot {
+  const mine = ch.items[slot];
+  const target = gd.items[slot];
+  const bars: DollSlot["bars"] = [];
+  const checks: DollSlot["checks"] = [];
+  let short = "on target";
+  if (target && slot.startsWith("Charm")) {
+    const has = CHARMS.some((c) => ch.items[c]?.baseType === target.baseType);
+    checks.push({ text: `Guide charm: ${target.baseType}`, met: has });
+    if (!has) short = target.baseType;
+  } else if (target) {
+    checks.push({ text: `Guide flask: ${target.name || target.baseType}`, met: mine?.baseType === target.baseType, optional: true });
+    for (const m of target.mods.filter((x: Mod) => x.kind !== "enchant" && x.kind !== "rune" && x.kind !== "implicit" && (x.values[0] ?? 0) > 0)) {
+      const have = findStatMod(mine, m)?.values[0] ?? 0;
+      if (have >= m.values[0]) continue;
+      bars.push({ label: cap(modLabel(m)), vals: `${have} / ${m.values[0]}${m.template.includes("%") ? "%" : ""}`, pct: pct(have, m.values[0]) });
+    }
+    if (!mine) short = `guide: ${target.baseType}`;
+    else if (bars.length) short = bars.map((b) => b.label.toLowerCase()).slice(0, 2).join(", ");
+  }
+  const missing = slot.startsWith("Flask") ? !mine || bars.length > 0 : checks.some((c) => !c.met);
+  const state: DollSlot["state"] = target && missing ? "mods" : "ok";
+  return {
+    slot,
+    state,
+    short,
+    item: itemOf(mine),
+    target: target ? target.name || target.baseType : undefined,
+    bars,
+    checks,
+    tooltip: tooltipOf(mine),
+  };
+}
+
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const pct = (have: number, want: number) => (want > 0 ? Math.max(0, Math.min(100, Math.round((have / want) * 100))) : 0);
 const shortPart = (t: string) => t.replace(/^(no|low) /, "").replace(/^to /, "").replace(/\s*\(.*\)$/, "");
@@ -52,6 +96,7 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
   const ch = ctx.character;
   const gd = ctx.stageBuild;
   return DOLL_SLOTS.map((slot) => {
+    if (/^(Flask|Charm)/.test(slot)) return beltSlot(slot, ch, gd);
     const mine = ch.items[slot];
     const target = gd.items[slot];
     const guide = gd.slotGuides?.[slot];

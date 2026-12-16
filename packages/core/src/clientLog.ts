@@ -18,7 +18,11 @@ const PREFIX = /^(\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2})\s+\d+\s+\S+\s+\[[^\]]+\
 const LEVEL_UP = /^: (.+) \((.+)\) is now level (\d+)$/;
 const ZONE_GEN = /^Generating level (\d+) area "([^"]+)"(?: with seed \d+)?/;
 const SCENE = /^\[SCENE\] Set Source \[(.+)\]$/;
-const BONUS = /^: (.+) has received (.+)$/;
+const BONUS = /^: (.+) has received (.+?)\.?$/;
+// 1.0 also writes rewards without the name: "You have received +30 to [Spirit|Spirit]."
+const YOU_BONUS = /^: You have received (.+?)\.?$/;
+/** "[Resistances|Cold Resistance]" -> "Cold Resistance", "[Charm]" -> "Charm". */
+const plain = (s: string) => s.replace(/\[(?:[^\]|]*\|)?([^\]]+)\]/g, "$1");
 const POINTS = /^: You have received (\d+|an?) (.*?) ?Skill Points?\.$/;
 const SLAIN = /^: (.+) has been slain\.$/;
 // "Successfully allocated passive skill id: auras1, name: Aura Effect" (1.0). The refund wording is a guess.
@@ -44,7 +48,8 @@ export function parseLogLine(line: string): LogEvent | null {
     return { type: "skill-points", ts, points: r[1].startsWith("a") ? 1 : parseInt(r[1], 10), pointType: r[2].trim() || "Passive" };
   if ((r = SLAIN.exec(msg))) return { type: "death", ts, charName: r[1] };
   if ((r = PASSIVE.exec(msg))) return { type: "passive", ts, id: r[2].trim(), name: r[3].trim(), allocated: r[1] === "allocated" };
-  if ((r = BONUS.exec(msg))) return { type: "permanent-bonus", ts, charName: r[1], bonus: r[2] };
+  if ((r = BONUS.exec(msg))) return { type: "permanent-bonus", ts, charName: r[1], bonus: plain(r[2]) };
+  if ((r = YOU_BONUS.exec(msg))) return { type: "permanent-bonus", ts, charName: "", bonus: plain(r[1]) };
   return null;
 }
 
@@ -91,10 +96,13 @@ export function summarizeLog(events: LogEvent[], prev?: LogSummary): LogSummary 
         s.highestAct = Math.max(s.highestAct, n);
       }
     } else if (e.type === "permanent-bonus") {
-      s.bonuses[e.charName] = [...(s.bonuses[e.charName] ?? []), e.bonus];
-      s.activeChar = e.charName;
-    } else if (e.type === "skill-points" && s.activeChar && !/passive/i.test(e.pointType)) {
-      // Weapon set points come from campaign quests too; count them as a bonus.
+      const who = e.charName || s.activeChar; // "You have received" has no name: the active character
+      if (!who) continue;
+      s.bonuses[who] = [...(s.bonuses[who] ?? []), e.bonus];
+      s.activeChar = who;
+    } else if (e.type === "skill-points" && s.activeChar && /weapon set/i.test(e.pointType)) {
+      // A campaign book logs "2 Passive Skill Points" and "2 Weapon Set Passive Skill Points": count the quest once.
+      // Atlas points are endgame, not campaign.
       s.bonuses[s.activeChar] = [...(s.bonuses[s.activeChar] ?? []), `${e.points} ${e.pointType} Skill Points`];
     }
   }

@@ -222,15 +222,12 @@ const PANEL: Record<string, [number, number, number, number]> = {
   Gloves: [255, 490, 223, 223],
   Belt: [515, 597, 222, 116],
   Boots: [773, 490, 222, 223],
+  "Flask 1": [312, 727, 112, 213],
+  "Charm 1": [463, 778, 108, 110],
+  "Charm 2": [571, 778, 109, 110],
+  "Charm 3": [680, 778, 108, 110],
+  "Flask 2": [830, 727, 113, 213],
 };
-/** Flasks and charms: shown, not judged (the guide has no targets for them). */
-const PANEL_EXTRA: [string, number, number, number, number][] = [
-  ["Flask 1", 312, 727, 112, 213],
-  ["Charm 1", 463, 778, 108, 110],
-  ["Charm 2", 571, 778, 109, 110],
-  ["Charm 3", 680, 778, 108, 110],
-  ["Flask 2", 830, 727, 113, 213],
-];
 const box = ([x, y, w, h]: number[]) => ({ left: `${(x / 1263) * 100}%`, top: `${(y / 967) * 100}%`, width: `${(w / 1263) * 100}%`, height: `${(h / 967) * 100}%` });
 
 /** "2 missing" for slots too small for the mod names. */
@@ -267,11 +264,6 @@ function EquipPanel({ s, cur, pick }: { s: ViewState; cur: string; pick: (slot: 
           </button>
         );
       })}
-      {PANEL_EXTRA.map(([name, ...at]) => (
-        <span key={name} className="eslot extra" style={box(at)} title={name}>
-          {s.extras?.[name] && <img className="eslot-icon" src={s.extras[name]} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />}
-        </span>
-      ))}
     </div>
   );
 }

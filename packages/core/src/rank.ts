@@ -23,6 +23,8 @@ export interface Gap {
   stats?: StatKey[];
   /** Per-mod reason parts for tier 4 gaps. */
   parts?: { stats: StatKey[]; text: string }[];
+  /** What to do, when it depends on the gap (activity gaps; else the kind's default). */
+  how?: string;
 }
 
 export interface Recommendation {
@@ -69,7 +71,7 @@ export interface RankContext {
   thresholds?: Partial<Thresholds>;
   league?: string;
   /** Campaign permanent bonuses: received vs expected so far, only when the log covers the whole campaign. */
-  campaign?: { received: number; expected: number; throughAct: string };
+  campaign?: { received: number; expected: number; throughAct: string; missing?: string[] };
   maxPerPanel?: number;
 }
 
@@ -226,6 +228,7 @@ export function detectGaps(ctx: RankContext): Gap[] {
       size: missed / 2,
       cost: 3,
       reason: `Missed permanent bonuses: ${ctx.campaign.received} of ${ctx.campaign.expected} through ${ctx.campaign.throughAct}`,
+      how: ctx.campaign.missing?.length ? `Not in your log yet: ${ctx.campaign.missing.join("; ")}.` : undefined,
     });
   }
 
@@ -442,7 +445,7 @@ export function rank(ctx: RankContext): RankResult {
   // Activities.
   const activities: Recommendation[] = gaps
     .filter((g) => g.panel === "activity")
-    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason, how: ACTIVITY_HOW[g.kind] }));
+    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason, how: g.how ?? ACTIVITY_HOW[g.kind] }));
   for (const g of topGear) {
     if (g.priceEx === undefined) continue;
     const need = g.priceEx - (t.currencyOnHandEx ?? 0);

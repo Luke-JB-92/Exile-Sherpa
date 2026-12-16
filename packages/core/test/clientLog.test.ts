@@ -39,6 +39,17 @@ describe("Client.txt parser", () => {
     expect(s.bonuses.Sparky).toHaveLength(2);
     expect(s.highestAct).toBe(2);
   });
+  it("1.0 rewards: 'You have received' without a name, a book counted once, no Atlas points", () => {
+    const L = (m: string) => `2026/12/15 20:00:00 1 abc [INFO Client 1] : ${m}`;
+    const s = summarizeLog(parseLogChunk([
+      L("Icy (Ranger) is now level 2"),
+      L("You have received +30 to [Spirit|Spirit]."),
+      L("You have received 2 Passive Skill Points."),
+      L("You have received 2 Weapon Set Passive Skill Points."),
+      L("You have received 2 Atlas Skill Points."),
+    ].join("\n")));
+    expect(s.bonuses.Icy).toEqual(["+30 to Spirit", "2 Weapon Set Passive Skill Points"]);
+  });
   it("ignores unknown lines", () => {
     expect(parseLogLine("2026/12/12 19:41:00 6001 abc [INFO Client 100] : Trade accepted.")).toBeNull();
     expect(parseLogLine("")).toBeNull();

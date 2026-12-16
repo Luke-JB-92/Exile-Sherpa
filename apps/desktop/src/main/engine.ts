@@ -47,10 +47,10 @@ import {
   type InvFrame,
   campaignResShift,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, craftBase, craftData, defenceBase, expectedCampaignBonuses, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillWeapons, tradeStats, treeInfo, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
-export const APP_VERSION = "0.10.15";
+export const APP_VERSION = "0.10.16";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
@@ -426,14 +426,12 @@ export class Engine {
     let ranking: ViewState["ranking"];
     let doll: ViewState["doll"];
     let vendor: ViewState["vendor"];
-    let extras: ViewState["extras"];
     const stageBuild = stage ? this.stageBuild(stage, level) : undefined;
     if (this.character && stage && stageBuild) {
       const name = this.log.activeChar;
-      let campaign: { received: number; expected: number; throughAct: string } | undefined;
+      let campaign: ReturnType<typeof campaignProgress>;
       if (name && this.log.fullHistory[name] && this.logMatchesCharacter(this.activeClass)) {
-        const exp = expectedCampaignBonuses(this.log.highestAct);
-        if (exp) campaign = { received: this.log.bonuses[name]?.length ?? 0, ...exp };
+        campaign = campaignProgress(this.log.highestAct, this.log.bonuses[name]);
       }
       const ctx = {
         character: this.character,
@@ -468,12 +466,6 @@ export class Engine {
           const url = mine ? itemIcon(mine.name, mine.baseType) : want && itemIcon(want.name, want.baseType);
           if (url) d.icon = { url, target: !mine };
         }
-        extras = {};
-        for (const k of ["Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"]) {
-          const it = ch.items[k];
-          const url = it && itemIcon(it.name, it.baseType);
-          if (url) extras[k] = url;
-        }
       }
     }
     const nPrices = Object.keys(this.prices.uniques).length + Object.keys(this.prices.currency).length;
@@ -494,7 +486,6 @@ export class Engine {
       ranking,
       doll,
       vendor,
-      extras,
       craft: this.craftView(doll),
       pendingPob: this.pendingSummary ? { summary: this.pendingSummary } : undefined,
       gearCheck: { active: this.gearActive, captured: this.gearCaptured, equipped: Object.keys(this.equipped) },
