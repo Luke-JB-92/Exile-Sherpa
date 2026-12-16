@@ -155,9 +155,27 @@ describe("uniques", () => {
     expect(p.steps[1].text).toContain("1 of 2 rolled in the lower half (+42 to maximum Life)");
     expect(craftPlan(belt("+42(40-80) to maximum Life"), base, [], data, "cheap").steps.map((s) => s.currency)).toEqual(["Armourer's Scrap"]);
   });
+  it("best ends with a Vaal Orb; other budgets only note it", () => {
+    expect(craftPlan(belt("+42(40-80) to maximum Life"), base, [], data, "best").steps.at(-1)).toMatchObject({ currency: "Vaal Orb", risk: "risky" });
+    const safe = craftPlan(belt("+42(40-80) to maximum Life"), base, [], data, "safe");
+    expect(safe.steps.map((s) => s.currency)).not.toContain("Vaal Orb");
+    expect(safe.notes.join(" ")).toContain("Vaal Orb as the very last step");
+  });
   it("no rolls known (plain Ctrl+C): a note instead of a Divine Orb", () => {
     const p = craftPlan(belt("+60 to maximum Life"), base, [], data, "best");
     expect(p.steps.map((s) => s.currency)).not.toContain("Divine Orb");
     expect(p.notes[0]).toContain("Ctrl+Alt+C");
+  });
+});
+
+describe("alloys", () => {
+  it("a guide mod only an alloy gives: Regal first, then the alloy (Spirit on boots)", () => {
+    const bootsBase = { type: "Boots", subType: "Evasion", tags: (crafting.baseTags as Record<string, string[]>)["Laced Boots"] ?? ["boots", "dex_armour"] };
+    const boots = parseItemText("Item Class: Boots\nRarity: Magic\nRunner's Laced Boots of the Fox\n--------\nItem Level: 70\n--------\n{ Prefix Modifier \"Runner's\" }\n10% increased Movement Speed\n{ Suffix Modifier \"of the Fox\" }\n+10 to Dexterity\n", { resolveBase: () => "Laced Boots" });
+    const p = craftPlan(boots, bootsBase, [{ template: "# to Spirit", required: true }], data, "safe");
+    const c = p.steps.map((s) => s.currency);
+    expect(c[0]).toMatch(/Regal Orb$/);
+    expect(c).toContain("Mystic Alloy");
+    expect(p.steps.find((s) => s.currency === "Mystic Alloy")!.text).toContain("Only this alloy gives that mod");
   });
 });

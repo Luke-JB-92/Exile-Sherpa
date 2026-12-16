@@ -162,12 +162,27 @@ function essenceFor(data: CraftData, base: CraftBase, r: Row, ilvl: number, budg
 }
 
 /** Perfect Essence (rares, item level 72+) whose own mod is a wanted one: these mods don't roll naturally. */
+/**
+ * Alloys (research 4.4): like a Perfect Essence, they remove a random mod and add their own crafted mod (rare only).
+ * Only outcomes a guide is likely to ask for; wording follows the usual mod text (unconfirmed for 1.0).
+ */
+const ALLOYS: [string, RegExp, string][] = [
+  ["Swift Alloy", /^Ring$/, "(7-9)% increased Attack Speed"],
+  ["Swift Alloy", /^Gloves$/, "(9-12)% increased Cast Speed"],
+  ["Mystic Alloy", /^Boots$/, "+(10-15) to Spirit"],
+  ["Prismatic Alloy", /^Gloves$/, "Damage Penetrates (9-15)% Elemental Resistances"],
+  ["Celestial Alloy", /^(Bow|Crossbow|Claw|Dagger|Flail|Spear|Talisman|One Hand|Two Hand)/, "(5-8)% increased Critical Hit Chance"],
+];
 function perfectFor(data: CraftData, base: CraftBase, w: CraftWant, ilvl: number) {
   const keys = essenceKeys(base);
-  return data.essences
+  const hit = (t: string) => (w.template ? line(t).template === w.template : w.stat ? Object.keys(modContributions(makeMod(lowText(t), "explicit"))).includes(w.stat) : false);
+  const ess = data.essences
     .filter(([name, lvl]) => /^Perfect/.test(name) && lvl <= ilvl)
     .map(([name, , per]) => ({ name, lines: keys.map((k) => per[k]).find(Boolean) }))
-    .find((e) => e.lines?.some((t) => (w.template ? line(t).template === w.template : w.stat ? Object.keys(modContributions(makeMod(lowText(t), "explicit"))).includes(w.stat) : false)));
+    .find((e) => e.lines?.some(hit));
+  if (ess) return ess;
+  const a = ALLOYS.find(([, type, t]) => type.test(base.type ?? "") && hit(t));
+  return a && { name: a[0], lines: [a[2]] };
 }
 
 const AFFIX_KINDS = new Set(["explicit", "crafted", "fractured", "desecrated"]);
@@ -253,7 +268,9 @@ function uniquePlan(item: Item, base: CraftBase, plan: CraftPlan, budget: CraftB
   else if (low.length && budget !== "cheap")
     plan.steps.push({ currency: "Divine Orb", count: 1, text: `Rerolls every number on it. ${low.length} of ${rolled.length} rolled in the lower half (${low.map((m) => m.text).slice(0, 2).join(", ")}${low.length > 2 ? ", ..." : ""}); the good ones can drop too.`, risk: "gamble" });
   else if (!low.length) plan.notes.push("Every number rolled in the upper half: a Divine Orb is more likely to make it worse.");
-  plan.notes.push("Its mods can't be changed. A Vaal Orb corrupts it (can add or reroll an implicit, or brick it): only as the very last step.");
+  const vaal = "Corrupts it: no change, every number ×0.78–1.22, a Vaal enchantment, or an extra socket. Nothing can change it afterwards.";
+  if (budget === "best") plan.steps.push({ currency: "Vaal Orb", count: 1, text: `Last step, only if you accept the outcome. ${vaal}`, risk: "risky" });
+  else plan.notes.push(`Its mods can't be changed. A Vaal Orb as the very last step: ${vaal.charAt(0).toLowerCase()}${vaal.slice(1)}`);
   return plan;
 }
 
@@ -387,10 +404,10 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       const lines = show(perfectWant.lines.join(", "));
       if (budget === "best" && side && haves.some((h) => h.wanted)) {
         step(`Omen of ${side === "prefix" ? "Sinistral" : "Dextral"} Crystallisation`, `Right-click it first: the Perfect Essence then removes only a ${side}, none of which you need.`, "safe");
-        step(perfectWant.name, `Removes a ${side}, then adds ${lines} for sure. Only this essence gives that mod.`, "safe");
+        step(perfectWant.name, `Removes a ${side}, then adds ${lines} for sure. Only this ${/Alloy/.test(perfectWant.name) ? "alloy" : "essence"} gives that mod.`, "safe");
       } else {
         const keep = haves.filter((h) => h.wanted);
-        step(perfectWant.name, `Removes a random mod${keep.length ? ` (it may hit ${names2(keep)})` : ""}, then adds ${lines} for sure. Only this essence gives that mod.`, keep.length ? "risky" : "safe");
+        step(perfectWant.name, `Removes a random mod${keep.length ? ` (it may hit ${names2(keep)})` : ""}, then adds ${lines} for sure. Only this ${/Alloy/.test(perfectWant.name) ? "alloy" : "essence"} gives that mod.`, keep.length ? "risky" : "safe");
       }
     }
     const jewel = /^(Ring|Amulet)$/.test(base.type ?? "");

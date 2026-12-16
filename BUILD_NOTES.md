@@ -234,6 +234,8 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 
 97. **Next work packages** (v0.10.11, Lukas: "proceed with the next workpackages", unattended). (a) Weapon gate: Giant's Blood (keystone node 32349 in PoB's 1.0 tree, a Maxroll passive step of that name, or the unique mod) lets a two-handed axe, mace or sword take a shield or focus. Other active skills of the guide stage (else the character) that can't use a copied weapon get a warning line ("- Boneshatter (also in your build) can't use a bow"); only the main skill blocks EQUIP. (b) Uniques in the Crafting tab: no longer blocked. Quality step, then a Divine Orb (not on cheap) when Ctrl+Alt+C range hints show a unique mod in the lower half of its range; with plain Ctrl+C a note asks for Ctrl+Alt+C. The item view lists the unique's mods with where each rolled (0-100%). Mods now carry `roll` from range hints. (c) Best budget, rings and amulets: catalyst quality, then the Omen of Catalysing Exaltation before the first Exalted Orb for a guide mod with a catalyst tag; quality is redone at the end. Once per plan. (d) Skill gems: a gem the guide stage or your build uses gets KEEP ("higher than yours: swap it in", or keep as a spare); other gems keep the old sell logic. Skipped: odds per mod (PoB has no spawn weights for 1.0) and alloys (no 1.0 source on what they do yet).
 
+98. **Alloys and Vaal Orb on uniques** (v0.10.12, unattended). Alloys (research 4.4) are a fallback after Perfect Essences: a guide mod with no regular row that an alloy gives (Swift: ring attack speed, glove cast speed; Mystic: boot Spirit; Prismatic: glove elemental penetration; Celestial: martial weapon crit chance) gets the same route as a Perfect Essence: Regal first (keeps the crafted slot), then the alloy, with a Crystallisation omen on best. Only these five outcomes; the alloys' other outcomes (Runic Ward, Archon, minion limits) are too niche for guides. Mod wording is the usual game text, unconfirmed for 1.0; whether alloys still drop in 1.0 is unconfirmed too. Uniques on best budget end with a risky Vaal Orb step (×0.78–1.22, enchant or socket); other budgets keep it as a note.
+
 **v0.3.0 verified here (Windows 11, 2560x1440)**: 70/70 tests, typecheck clean, `pnpm dist:win` → `Exile-Sherpa-0.3.0-win-x64.zip` (154 MB). The unzipped exe starts with 0 console errors (demo and first run); the overlay draws transparent and on top of other windows on the real desktop. Not tested: the overlay over the game itself, dragging with a real mouse, multi-monitor.
 
 ## Future work packages
@@ -242,7 +244,8 @@ Set up on Lukas's PC: Node 24.19 (handover said 22; works), pnpm 10.28 via `pack
 - ~~Item priority (weapon/off-hand gates, guide bases, attributes, guide stats, resistance drops)~~: done in v0.10.3–v0.10.9 (88–90, 95).
 - ~~Crafting map/endgame routes, fluxes, catalysts~~: done in v0.10.7 and v0.10.10 (92, 96).
 - ~~Other attack skills, Giant's Blood, Catalysing Exaltation, uniques in Crafting, skill gems~~: done in v0.10.11 (97).
-- Still open: alloys in the plan (no 1.0 source yet); odds per mod (needs spawn weights, which PoB lacks); a Vaal Orb step for uniques (only a note now).
+- ~~Alloys, Vaal Orb on uniques~~: done in v0.10.12 (98).
+- Still open: odds per mod (needs 1.0 spawn weights, which PoB lacks). Everything else here needs Lukas's in-game feedback (see Untested).
 
 ## Untested
 
