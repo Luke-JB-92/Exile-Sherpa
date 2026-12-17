@@ -59,8 +59,13 @@ import {
   previewDropsThrough,
   ruleDrops,
   PREVIEW_STOPS,
+  composeByArea,
+  lootFilterFile,
+  ENDGAME_AREA,
+  STRICTNESS_NAME,
   type FilterBlock,
   type LootFilterStage,
+  type Strictness,
   type PreviewData,
   DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
@@ -100,7 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stageOverride: null,
   thresholds: { ...DEFAULT_THRESHOLDS },
   overlay: { enabled: true, card: true, positions: {}, scale: 100, opacity: 100 },
-  lootFilter: { enabled: false, base: "", ...DEFAULT_FILTER_RULES },
+  lootFilter: { enabled: false, base: "", mapsEarly: "strict", mapsLate: "verystrict", ...DEFAULT_FILTER_RULES },
 };
 
 export interface Persisted {
@@ -128,6 +133,12 @@ export function emptyPersisted(): Persisted {
 }
 
 /** Merges a loaded file over defaults, dropping anything malformed. */
+/** Unknown strictness values (an edited state file) fall back to the defaults. */
+function strictnessOk(lf: Settings["lootFilter"]): Settings["lootFilter"] {
+  const ok = (v: unknown, d: Strictness): Strictness => (typeof v === "string" && Object.hasOwn(STRICTNESS_NAME, v) ? (v as Strictness) : d);
+  return { ...lf, mapsEarly: ok(lf.mapsEarly, DEFAULT_SETTINGS.lootFilter.mapsEarly), mapsLate: ok(lf.mapsLate, DEFAULT_SETTINGS.lootFilter.mapsLate) };
+}
+
 export function sanitizePersisted(raw: unknown): Persisted {
   const p = emptyPersisted();
   if (!raw || typeof raw !== "object") return p;
@@ -138,7 +149,7 @@ export function sanitizePersisted(raw: unknown): Persisted {
       ...r.settings,
       thresholds: { ...p.settings.thresholds, ...(r.settings.thresholds ?? {}) },
       overlay: { ...p.settings.overlay, ...(r.settings.overlay ?? {}) },
-      lootFilter: { ...p.settings.lootFilter, ...(r.settings.lootFilter ?? {}) },
+      lootFilter: strictnessOk({ ...p.settings.lootFilter, ...(r.settings.lootFilter ?? {}) }),
     };
   }
   if (r.guide && Array.isArray(r.guide.stages)) {
@@ -377,24 +388,41 @@ export class Engine {
     base: (b) => bases[b],
     size: (b, cls) => itemSize(undefined, b, cls),
   };
-  /** Reads the base filter's text: "" = the bundled NeverSink filter, else a file name in the game's folder. Set by main. */
+  /** NeverSink's filters shipped with the app, by strictness. Set by main. */
+  bundledFilters: Partial<Record<Strictness, string>> = {};
+  /** Reads a .filter file (a name, never a path) from the game's folder. Set by main. */
   readFilterBase: (name: string) => string | undefined = () => undefined;
-  private filterBase?: { name: string; at: number; text: string; blocks: FilterBlock[] };
-  private baseBlocks(name: string): FilterBlock[] {
+  private filterBase?: { key: string; at: number; text?: string; blocks: FilterBlock[]; version: number };
+  /** The base filter for these settings: the user's own file, or NeverSink's with Regular in the campaign and the chosen
+   *  strictness in early (area 65-74) and late (75+) maps. undefined when the user's file can't be read. */
+  baseFilter(lf: Settings["lootFilter"]): { text: string; blocks: FilterBlock[]; version: number } | undefined {
+    const key = lf.base || `neversink:${lf.mapsEarly}:${lf.mapsLate}`;
     const now = Date.now();
     // a user's file can change on disk: read it again at most every 30 s, parse only when the text changed
-    if (this.filterBase?.name !== name || now - this.filterBase.at > 30_000) {
-      const text = this.readFilterBase(name) ?? "";
-      this.filterBase = this.filterBase?.name === name && this.filterBase.text === text ? { ...this.filterBase, at: now } : { name, at: now, text, blocks: parseFilter(text) };
+    if (this.filterBase?.key !== key || (lf.base && now - this.filterBase.at > 30_000)) {
+      const t = this.bundledFilters;
+      const ns = (s: Strictness) => t[s] ?? t.regular ?? "";
+      const text = lf.base
+        ? this.readFilterBase(lf.base)
+        : composeByArea([
+            { text: ns("regular"), label: "NeverSink's Regular filter", min: 1, max: ENDGAME_AREA - 1 },
+            { text: ns(lf.mapsEarly), label: `NeverSink's ${STRICTNESS_NAME[lf.mapsEarly] ?? "Regular"} filter`, min: ENDGAME_AREA, max: 74 },
+            { text: ns(lf.mapsLate), label: `NeverSink's ${STRICTNESS_NAME[lf.mapsLate] ?? "Regular"} filter`, min: 75 },
+          ]);
+      const same = this.filterBase?.key === key && this.filterBase.text === text;
+      this.filterBase = same
+        ? { ...this.filterBase!, at: now }
+        : { key, at: now, text, blocks: text ? parseFilter(text) : [], version: (this.filterBase?.version ?? 0) + 1 };
     }
-    return this.filterBase.blocks;
+    const b = this.filterBase;
+    return b.text === undefined ? undefined : { text: b.text, blocks: b.blocks, version: b.version };
   }
   /** Augury's loot filter blocks for the whole guide; undefined without a guide. */
   lootFilter(): { blocks: string; stages: number } | undefined {
     const stages = this.filterStages();
     if (!stages.length) return undefined;
     const lf = this.p.settings.lootFilter;
-    return { blocks: lootFilterBlocks(stages, lf, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel, this.baseBlocks(lf.base)), stages: stages.length };
+    return { blocks: lootFilterBlocks(stages, lf, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel, this.baseFilter(lf)?.blocks), stages: stages.length };
   }
   private previewMemo?: { key: string; value: ViewState["lootFilter"]["preview"] };
   /** Sample drops at four points of the game, run through the whole filter file (Augury's blocks + the base filter). */
@@ -403,11 +431,13 @@ export class Engine {
     const min = this.p.settings.thresholds.craftBaseMinItemLevel;
     const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
     const current = pickStage(this.p.guide, level, this.p.settings.stageOverride);
-    const base = this.baseBlocks(lf.base);
-    const key = [JSON.stringify(lf), min, current?.id, this.p.guide.stages.map((s) => `${s.id}:${s.code.length}`).join(","), this.filterBase?.text.length].join("|");
+    const bf = this.baseFilter(lf);
+    const base = bf?.blocks ?? [];
+    const key = [JSON.stringify(lf), min, current?.id, this.p.guide.stages.map((s) => `${s.id}:${s.code.length}`).join(","), bf?.version].join("|");
     if (this.previewMemo?.key === key) return this.previewMemo.value;
     const stages = this.filterStages();
-    const blocks = stages.length ? [...parseFilter(lootFilterBlocks(stages, lf, this.filterData, min, base)), ...base] : base;
+    // the file as main writes it, so line numbers in the preview are the file's own
+    const blocks = stages.length ? parseFilter(lootFilterFile(lootFilterBlocks(stages, lf, this.filterData, min, base), bf?.text ?? "", "")) : base;
     const value = PREVIEW_STOPS.map((stop) => {
       const st = stages.find((s) => stop.area >= s.min && (s.max === undefined || stop.area <= s.max));
       const named = new Set(st ? Object.values(st.build.items).map((i) => i.baseType) : []);
@@ -1038,7 +1068,7 @@ export class Engine {
           ...cmd.settings,
           thresholds: { ...this.p.settings.thresholds, ...(cmd.settings.thresholds ?? {}) },
           overlay: { ...this.p.settings.overlay, ...(cmd.settings.overlay ?? {}) },
-          lootFilter: { ...this.p.settings.lootFilter, ...(cmd.settings.lootFilter ?? {}) },
+          lootFilter: strictnessOk({ ...this.p.settings.lootFilter, ...(cmd.settings.lootFilter ?? {}) }),
         };
         this.p.settings.overlay.scale = clampScale(this.p.settings.overlay.scale);
         this.p.settings.overlay.opacity = clampOpacity(this.p.settings.overlay.opacity);

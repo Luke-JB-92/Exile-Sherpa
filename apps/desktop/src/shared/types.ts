@@ -1,5 +1,5 @@
 // Types shared by main, preload and renderer. Type-only: no runtime imports.
-import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail, LootFilterRules, PreviewStop, PreviewResult } from "@exile-sherpa/core";
+import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail, LootFilterRules, PreviewStop, PreviewResult, Strictness } from "@exile-sherpa/core";
 
 export interface Settings {
   league: string;
@@ -38,8 +38,11 @@ export interface Settings {
 export interface LootFilterSettings extends LootFilterRules {
   /** Write ExilesAugury.filter into the game's folder (off by default: the only file the app writes outside its own folder). */
   enabled: boolean;
-  /** Base filter: "" = NeverSink's Regular filter shipped with the app, else a .filter file name in the game's folder. */
+  /** Base filter: "" = NeverSink's filters shipped with the app, else a .filter file name in the game's folder. */
   base: string;
+  /** NeverSink's strictness in maps of tier 1-10 (area 65-74) and tier 11+ (75+); the campaign stays Regular. */
+  mapsEarly: Strictness;
+  mapsLate: Strictness;
 }
 
 export interface OverlaySettings {

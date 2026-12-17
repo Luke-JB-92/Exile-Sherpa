@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
-import type { LootFilterRules } from "@exile-sherpa/core";
+import type { LootFilterRules, Strictness } from "@exile-sherpa/core";
 import logoUrl from "../../branding/logo.svg";
 import { CraftingTab } from "./crafting";
 import { PANEL, box } from "./panel";
@@ -968,6 +968,9 @@ const FILTER_RULES: [keyof LootFilterRules, string][] = [
   ["runes", "Runes that suit your guide's gear"],
 ];
 
+// NeverSink's strictness levels (the renderer takes only types from core, so the names live here too).
+const STRICTNESS_NAME: Record<Strictness, string> = { regular: "Regular", semistrict: "Semi-Strict", strict: "Strict", verystrict: "Very Strict" };
+
 // The game's own label look when no filter block sets one: text colour by rarity or kind, a dark see-through background.
 const DROP_COLOUR: Record<string, string> = { Normal: "#c8c8c8", Magic: "#8888ff", Rare: "#ffff77", Unique: "#af6025", Gem: "#1ba29b", Currency: "#aa9e82" };
 const DEFAULT_BG = "rgba(0, 0, 0, 0.75)";
@@ -1155,7 +1158,7 @@ function LootFilterPanel({ s }: { s: ViewState }) {
           <label className="field">
             Base filter
             <select value={lf.base} onChange={(e) => set({ base: e.target.value })}>
-              <option value="">NeverSink's Regular filter (comes with the app)</option>
+              <option value="">NeverSink's filter (comes with the app)</option>
               {[...new Set([...f.bases, ...(lf.base ? [lf.base] : [])])].map((b) => (
                 <option key={b} value={b}>
                   {b}
@@ -1163,6 +1166,30 @@ function LootFilterPanel({ s }: { s: ViewState }) {
               ))}
             </select>
           </label>
+          {lf.base ? (
+            <p className="muted">Your own filter is used unchanged in the campaign and in maps.</p>
+          ) : (
+            <div className="row strictness">
+              {(
+                [
+                  ["mapsEarly", "Maps tier 1-10"],
+                  ["mapsLate", "Maps tier 11+"],
+                ] as const
+              ).map(([k, label]) => (
+                <label key={k}>
+                  {label}
+                  <select value={lf[k]} onChange={(e) => set({ [k]: e.target.value as Strictness })}>
+                    {Object.entries(STRICTNESS_NAME).map(([v, name]) => (
+                      <option key={v} value={v}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+              <span className="muted">The campaign stays Regular. Stricter hides more of what your guide doesn't need; Augury's highlights always show.</span>
+            </div>
+          )}
           {FILTER_RULES.map(([k, label]) => (
             <label className="check" key={k}>
               <input type="checkbox" checked={lf[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {label}

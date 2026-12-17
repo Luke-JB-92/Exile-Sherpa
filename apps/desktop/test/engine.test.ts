@@ -46,7 +46,8 @@ describe("desktop engine", () => {
   });
   it("loot filter preview: drops run through Augury's blocks and the bundled base filter", () => {
     const { e } = makeEngine();
-    e.readFilterBase = (name) => (name ? undefined : readFileSync(join(__dirname, "../src/main/neversink-regular.filter.txt"), "utf8"));
+    const ns = (f: string) => readFileSync(join(__dirname, `../src/main/neversink-${f}.filter.txt`), "utf8");
+    e.bundledFilters = { regular: ns("regular"), semistrict: ns("semistrict"), strict: ns("strict"), verystrict: ns("verystrict") };
     [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
     const p = e.view().lootFilter.preview;
     if (process.env.DUMP_PREVIEW)
@@ -61,6 +62,9 @@ describe("desktop engine", () => {
     expect(late.find((d) => d.rule === "craftBases")).toMatchObject({ shown: true, by: "augury" });
     // off-type normal armour in maps: hidden by NeverSink's hide layer
     expect(late.find((d) => !d.rule && d.kind === "Normal" && d.name !== "Waystone (Tier 15)" && !/Flask/.test(d.name))).toMatchObject({ shown: false, by: "base" });
+    // late maps use NeverSink's Very Strict by default: plain currency is hidden there, but not in the campaign
+    const transmute = (i: number) => p[i].drops.find((d) => d.name === "Orb of Transmutation")!.shown;
+    expect([transmute(1), transmute(3)]).toEqual([true, false]);
     // a tier 5 map drops item level 69: below the craft-base threshold (75), so Augury doesn't flag it
     expect(p[2].drops.find((d) => d.rule === "craftBases")?.by).toBe("base");
   });

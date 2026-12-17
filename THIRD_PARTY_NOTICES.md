@@ -40,10 +40,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 
 ### NeverSink's loot filter for PoE2
 https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2
-Used for: the base loot filter. "NeverSink's filter 2 - 1-REGULAR.filter" ships
-unchanged in apps/desktop/src/main/neversink-regular.filter.txt; Exile's Augury
-writes its own blocks above it into ExilesAugury.filter. Full licence in
-licenses/MIT-NeverSink.txt.
+Used for: the base loot filter. The 1-REGULAR, 2-SEMI-STRICT, 3-STRICT and
+4-VERY-STRICT filters (commit 8d52bb0) ship unchanged in
+apps/desktop/src/main/neversink-*.filter.txt. Exile's Augury writes its own blocks
+into ExilesAugury.filter, followed by these filters, each limited to a range of area
+levels (an AreaLevel line added per block, comments and blocks outside the range
+left out). Full licence in licenses/MIT-NeverSink.txt.
 
 MIT License
 

@@ -412,3 +412,6 @@ button.eslot:hover { background: #15161a; }
   background: linear-gradient(0deg, var(--beam), transparent); opacity: 0.55; filter: blur(1.5px); }
 .beam.temp { opacity: 0.28; }
 .drop-detail { min-height: 34px; margin: 8px 0 2px; font-size: 13px; color: var(--text); }
+.strictness { gap: 16px; align-items: flex-end; }
+.strictness label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.strictness .muted { flex: 1 1 240px; font-size: 12px; }

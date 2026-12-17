@@ -220,3 +220,57 @@ export function lootFilterFile(blocks: string, base: string, about: string): str
   const head = ["#", `# Exile's Augury loot filter: ${about}`, "# Written by Exile's Augury. Edits here are overwritten: change the base filter or the app's settings.", "#"];
   return `${head.join("\n")}\n\n${blocks}\n\n${base}`;
 }
+
+export type Strictness = "regular" | "semistrict" | "strict" | "verystrict";
+export const STRICTNESS_NAME: Record<Strictness, string> = { regular: "Regular", semistrict: "Semi-Strict", strict: "Strict", verystrict: "Very Strict" };
+
+/** Area levels a block can match, from its own AreaLevel lines. */
+function blockArea(lines: string[]): [number, number] {
+  let [lo, hi] = [1, Infinity];
+  for (const l of lines) {
+    const m = /^\s*AreaLevel\s*(==|=|>=|<=|>|<)?\s*(\d+)\s*$/.exec(l);
+    if (!m) continue;
+    const n = Number(m[2]);
+    const op = m[1] ?? "=";
+    if (op === ">=" || op === "=" || op === "==") lo = Math.max(lo, n);
+    if (op === ">") lo = Math.max(lo, n + 1);
+    if (op === "<=" || op === "=" || op === "==") hi = Math.min(hi, n);
+    if (op === "<") hi = Math.min(hi, n - 1);
+  }
+  return [lo, hi];
+}
+
+/** One base filter from several, each for a range of area levels: every block gets the range as AreaLevel lines, blocks
+ *  that can't match inside their range are dropped, comments too. Neighbouring parts with the same text merge; a single
+ *  part for every area level comes back unchanged. */
+export function composeByArea(parts: { text: string; label: string; min: number; max?: number }[]): string {
+  const merged: typeof parts = [];
+  for (const p of parts) {
+    const last = merged[merged.length - 1];
+    if (last && last.text === p.text) merged[merged.length - 1] = { ...last, max: p.max };
+    else merged.push({ ...p });
+  }
+  if (merged.length === 1 && merged[0].min <= 1 && merged[0].max === undefined) return merged[0].text;
+  const out: string[] = [];
+  for (const p of merged) {
+    out.push("#".repeat(60), `# ${p.label}, area ${p.min}${p.max !== undefined ? `-${p.max}` : "+"}`, "#".repeat(60), "");
+    const lines = p.text.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const head = lines[i];
+      if (!/^(Show|Hide|Minimal)\b/.test(head)) continue;
+      const body: string[] = [];
+      while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) body.push(lines[++i]);
+      const kept = body.filter((l) => !/^\s*#/.test(l));
+      const [lo, hi] = blockArea(kept);
+      if (Math.max(lo, p.min) > Math.min(hi, p.max ?? Infinity)) continue;
+      out.push(
+        head,
+        ...(p.min > lo ? [`\tAreaLevel >= ${p.min}`] : []),
+        ...(p.max !== undefined && p.max < hi ? [`\tAreaLevel <= ${p.max}`] : []),
+        ...kept,
+        "",
+      );
+    }
+  }
+  return out.join("\n");
+}

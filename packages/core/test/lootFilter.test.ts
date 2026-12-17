@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseFilter } from "../src/filterEval.js";
-import { DEFAULT_FILTER_RULES, filterBands, lootFilterBlocks, lootFilterFile, lootFilterRules, type Build, type Guide, type Item } from "../src/index.js";
+import { evaluateFilter, parseFilter } from "../src/filterEval.js";
+import { DEFAULT_FILTER_RULES, filterBands, lootFilterBlocks, lootFilterFile, lootFilterRules, composeByArea, type Build, type Guide, type Item } from "../src/index.js";
 
 const item = (baseType: string, rarity: Item["rarity"] = "Rare") => ({ baseType, rarity, mods: [] }) as unknown as Item;
 const build = (items: Record<string, Item>, mainSkill?: string, gemLevel = 0) =>
@@ -95,6 +95,22 @@ Show
     // the guide's own gold beam stays; only the sound comes from the base filter
     expect(blocks).toMatch(/BaseType == "Heavy Belt"[^]*PlayEffect Yellow[^]*PlayAlertSound 3 300/);
     expect(blocks).not.toContain("PlayEffect Brown");
+  });
+  it("composeByArea: ranges per part, impossible blocks and comments dropped, equal neighbours merged", () => {
+    const a = "# head\nShow # all\n\tRarity Rare\n#\tcommented\n\nShow # maps\n\tAreaLevel >= 65\n\tSetFontSize 40\n#Show # off\n#\tRarity Normal";
+    const b = "Hide # strict\n\tRarity Normal\nShow # campaign\n\tAreaLevel <= 64";
+    expect(composeByArea([{ text: a, label: "A", min: 1, max: 64 }, { text: a, label: "A", min: 65 }])).toBe(a);
+    const out = composeByArea([{ text: a, label: "Regular", min: 1, max: 64 }, { text: b, label: "Strict", min: 65 }]);
+    expect(out).toContain("Show # all\n\tAreaLevel <= 64\n\tRarity Rare\n");
+    expect(out).not.toContain("Show # maps"); // AreaLevel >= 65 can't match in 1-64
+    expect(out).not.toContain("commented");
+    expect(out).toContain("# Strict, area 65+");
+    expect(out).toContain("Hide # strict\n\tAreaLevel >= 65\n\tRarity Normal");
+    expect(out).not.toContain("Show # campaign");
+    // parses and evaluates as one filter
+    const f = parseFilter(out);
+    expect(evaluateFilter(f, { class: "Rings", baseType: "Iron Ring", rarity: "Normal", areaLevel: 70 }).shown).toBe(false);
+    expect(evaluateFilter(f, { class: "Rings", baseType: "Iron Ring", rarity: "Normal", areaLevel: 20 }).shown).toBe(true);
   });
   it("file: Augury's blocks go above the base filter", () => {
     const f = lootFilterFile("Show # x", "Show # base", "guide");

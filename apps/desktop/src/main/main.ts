@@ -8,8 +8,11 @@ import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { cellPrints, gridGeometry, lootFilterFile, validGrid } from "@exile-sherpa/core";
+import { cellPrints, gridGeometry, lootFilterFile, STRICTNESS_NAME, validGrid } from "@exile-sherpa/core";
 import neverSinkRegular from "./neversink-regular.filter.txt";
+import neverSinkSemiStrict from "./neversink-semistrict.filter.txt";
+import neverSinkStrict from "./neversink-strict.filter.txt";
+import neverSinkVeryStrict from "./neversink-verystrict.filter.txt";
 import demoStage1 from "../../demo/guide-stage-1.txt";
 import demoStage2 from "../../demo/guide-stage-2.txt";
 import demoStage3 from "../../demo/guide-stage-3.txt";
@@ -117,9 +120,8 @@ function listFilters(): string[] {
   }
 }
 
-/** The base filter's text: "" = the bundled NeverSink filter, else a .filter file name in the game's folder (never a path). */
+/** A .filter file in the game's folder by name (never a path). */
 function readFilterBase(name: string): string | undefined {
-  if (!name) return neverSinkRegular;
   if (basename(name) !== name || !name.toLowerCase().endsWith(".filter")) return undefined;
   try {
     return readFileSync(join(filterFolder(), name), "utf8");
@@ -136,12 +138,13 @@ function syncFilter(s: ViewState) {
   const set = (info: Partial<ViewState["lootFilter"]>) => setImmediate(() => (engine.setFilterInfo(info), engine.emit()));
   const out = engine.lootFilter();
   if (!out) return void (filterWritten = "");
-  const base = readFilterBase(lf.base);
+  const base = engine.baseFilter(lf)?.text;
   if (base === undefined) {
     if (s.lootFilter.error?.startsWith(lf.base)) return;
     return set({ error: `${lf.base} can't be read: pick another base filter` });
   }
-  const text = lootFilterFile(out.blocks, base, `${s.guide.name}, base ${lf.base || "NeverSink's filter 2 - 1-REGULAR (bundled)"}`);
+  const ns = `NeverSink's filter 2 (bundled): Regular in the campaign, ${STRICTNESS_NAME[lf.mapsEarly]} in maps tier 1-10, ${STRICTNESS_NAME[lf.mapsLate]} from tier 11`;
+  const text = lootFilterFile(out.blocks, base, `${s.guide.name}, base ${lf.base || ns}`);
   if (text === filterWritten) return;
   if (!existsSync(folder)) {
     if (s.lootFilter.error?.startsWith("Path of Exile 2")) return;
@@ -926,6 +929,7 @@ app.whenReady().then(() => {
   setInterval(listPobBuilds, 30_000);
   engine.setFilterInfo({ folder: filterFolder(), bases: listFilters() });
   engine.readFilterBase = readFilterBase;
+  engine.bundledFilters = { regular: neverSinkRegular, semistrict: neverSinkSemiStrict, strict: neverSinkStrict, verystrict: neverSinkVeryStrict };
   setInterval(() => engine.setFilterInfo({ bases: listFilters() }), 30_000);
   watchPob();
   startLogTail();
