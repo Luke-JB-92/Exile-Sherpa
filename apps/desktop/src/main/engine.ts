@@ -680,6 +680,7 @@ export class Engine {
       defenceBase,
       flaskBase,
       skillWeapons,
+      skillTags,
       classOf: baseClass,
       resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,
     };

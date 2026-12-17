@@ -4,7 +4,7 @@ import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, itemContributions, modContributions, sameStat, type StatKey } from "./mods.js";
 import { modWeight, formatEx } from "./rank.js";
 import { slotsForItem } from "./trade.js";
-import { jewelHits, jewelScore, type JewelTarget } from "./jewel.js";
+import { buildKeywords, jewelHits, jewelScore, type JewelTarget } from "./jewel.js";
 
 export type VerdictKind = "Equip" | "Sell" | "Craft base" | "Salvage" | "Keep";
 
@@ -35,6 +35,8 @@ export interface VerdictContext {
   defenceBase?: (baseType: string) => readonly number[] | undefined;
   /** Weapon types an attack skill needs (PoB names like "Bow"), undefined for spells. */
   skillWeapons?: (skill: string) => readonly string[] | undefined;
+  /** Tags of an active skill ("Ice Shot" -> attack, cold, projectile), for the damage mods that reach it. */
+  skillTags?: (skill: string) => readonly string[] | undefined;
   /** PoB base type of any base ("Crude Bow" -> "Bow"), to know what the main hand holds. */
   classOf?: (baseType: string) => string | undefined;
   /** Add to PoB's resistances for the real values (campaign act penalty); null when unknown. See campaignResShift. */
@@ -103,6 +105,7 @@ export function weaponDps(item: Item | undefined, base: readonly number[] | unde
   let ias = 0;
   let crit = base[5] ?? 0;
   let incCrit = 0;
+  let critBonus = 0;
   for (const m of item.mods) {
     const t = lc(m);
     if (t === "adds # to # physical damage") [pMin, pMax] = [pMin + m.values[0], pMax + m.values[1]];
@@ -111,8 +114,9 @@ export function weaponDps(item: Item | undefined, base: readonly number[] | unde
     else if (t === "#% increased attack speed") ias += m.values[0];
     else if (t === "#% to critical hit chance") crit += m.values[0];
     else if (t === "#% increased critical hit chance") incCrit += m.values[0];
+    else if (t === "#% to critical damage bonus") critBonus += m.values[0];
   }
-  const critMult = 1 + (crit * (1 + incCrit / 100)) / 100; // a crit adds +100% damage (PoE2 base bonus)
+  const critMult = 1 + ((crit * (1 + incCrit / 100)) / 100) * ((100 + critBonus) / 100); // a crit adds +100% damage (PoE2 base bonus) plus local bonus
   const q = 1 + incPhys / 100; // the tooltip rounds each scaled number: Crude Bow 6-9 at 9% quality shows 7-10
   return ((Math.round(pMin * q) + Math.round(pMax * q)) / 2 + (eMin + eMax) / 2) * aps * (1 + ias / 100) * critMult;
 }
@@ -121,12 +125,14 @@ export function weaponDps(item: Item | undefined, base: readonly number[] | unde
 export function spellPower(item: Item | undefined): number {
   let dmg = 0;
   let cast = 0;
+  let more = 1;
   for (const m of item?.mods ?? []) {
     const t = lc(m);
     if (t === "#% increased spell damage") dmg += m.values[0];
     else if (t === "#% increased cast speed") cast += m.values[0];
+    else if (t === "#% more spell damage") more *= 1 + m.values[0] / 100;
   }
-  return (1 + dmg / 100) * (1 + cast / 100);
+  return (1 + dmg / 100) * (1 + cast / 100) * more;
 }
 const CASTER = /^(Wand|Staff|Sceptre|Focus)$/;
 
@@ -235,20 +241,19 @@ function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?:
   let s = 0;
   if (wb) s += dpsScore(weaponDps(item, wb(item.baseType)), old && weaponDps(old, wb(old.baseType)));
   if (cls && CASTER.test(cls) && !wb?.(item.baseType)) s += 60 * Math.log(spellPower(item) / spellPower(old));
-  const db = ctx.defenceBase;
-  if (db) {
-    const nb = db(item.baseType);
-    const ob = old && db(old.baseType);
-    if (nb || ob) {
-      const n = nb ? itemDefences(item, nb) : NO_DEF;
-      const o = ob && old ? itemDefences(old, ob) : NO_DEF;
-      const g = guideDefTypes(slot, ctx);
-      const tot = charDefences(ctx);
-      for (const k of DEF_KEYS) s += (g && !g.has(k) ? OFF_TYPE : 1) * defScore(n[k], o[k], tot?.[k], ctx.character?.level);
-    }
+  {
+    const nb = ctx.defenceBase?.(item.baseType);
+    const ob = old && ctx.defenceBase?.(old.baseType);
+    const n = nb ? itemDefences(item, nb) : looseDefences(item);
+    const o = ob && old ? itemDefences(old, ob) : looseDefences(old);
+    const g = guideDefTypes(slot, ctx);
+    const tot = charDefences(ctx);
+    for (const k of DEF_KEYS) if (n[k] || o[k]) s += (g && !g.has(k) ? OFF_TYPE : 1) * defScore(n[k], o[k], tot?.[k], ctx.character?.level);
   }
   const atk = attackChange(item, old, ctx);
   if (atk) s += 60 * Math.log(atk.r);
+  const dmg = damageChange(item, old, ctx);
+  if (dmg) s += 60 * Math.log(dmg.r);
   return s + guideBaseBonus(item, slot, ctx) - guideBaseBonus(old, slot, ctx);
 }
 
@@ -283,6 +288,65 @@ function defScore(n: number, o: number, total: number | undefined, level = 1): n
   const t = Math.max(total ?? o, o);
   const c = 15 * Math.max(1, level);
   return 25 * Math.log((t - o + n + c) / (t + c));
+}
+
+/** Flat armour and evasion on jewellery and belts (no base defences; energy shield counts as a stat). */
+function looseDefences(item: Item | undefined): Defences {
+  const d = { ...NO_DEF };
+  for (const m of item?.mods ?? []) {
+    const f = /^# to (armour|evasion rating)$/.exec(lc(m));
+    if (f) d[f[1] === "armour" ? "armour" : "evasion"] += m.values[0];
+  }
+  return d;
+}
+
+/** "% increased <kind> Damage" mods and the build keyword (skill tag or weapon) they need to reach the main skill. */
+const ELEMENTAL = ["fire", "cold", "lightning"];
+const SKILL_DAMAGE: [RegExp, (k: Set<string>, m: RegExpExecArray) => boolean][] = [
+  [/^#% increased damage$/, () => true],
+  [/^#% increased damage with (bows|crossbows|daggers|maces|quarterstaves|spears|swords)$/, (k, m) => k.has(m[1])],
+  [/^#% increased damage with bow skills$/, (k) => k.has("bows")],
+  [/^#% increased projectile damage$/, (k) => k.has("projectile")],
+  [/^#% increased (fire|cold|lightning|chaos) damage$/, (k, m) => k.has(m[1])],
+  [/^#% increased global physical damage$/, (k) => k.has("physical")],
+  [/^#% increased elemental damage$/, (k) => ELEMENTAL.some((e) => k.has(e))],
+  [/^#% increased elemental damage with attacks$/, (k) => k.has("attack") && ELEMENTAL.some((e) => k.has(e))],
+  [/^#% increased attack damage$/, (k) => k.has("attack")],
+  [/^#% increased melee damage$/, (k) => k.has("melee")],
+];
+const EXTRA_DAMAGE = /^gain #% of damage as extra (physical|fire|cold|lightning|chaos) damage$/;
+/** shortcut: assumes the rest of the build gives about 100% increased damage; PoB's own total would make this exact. */
+const BASE_INC = 100;
+
+/**
+ * Damage of the main skill with the new item against the old, as a ratio: "% increased <its kind> Damage" mods
+ * (cold for Ice Shot, projectile, bow, attack, elemental...) and "Gain % of Damage as Extra". Not for minion skills.
+ */
+function damageChange(item: Item, old: Item | undefined, ctx: VerdictContext): { r: number; parts: string[] } | undefined {
+  const b = ctx.stageBuild?.mainSkill ? ctx.stageBuild : ctx.character;
+  if (!b?.mainSkill || !ctx.skillTags) return undefined;
+  const k = new Set(buildKeywords(b, ctx));
+  if (k.has("minion")) return undefined;
+  const sum = (x: Item | undefined) => {
+    let inc = 0;
+    let extra = 0;
+    const lines: string[] = [];
+    for (const m of x?.mods ?? []) {
+      const t = lc(m);
+      if (SKILL_DAMAGE.some(([re, ok]) => { const r = re.exec(t); return !!r && ok(k, r); })) inc += m.values[0] ?? 0;
+      else if (EXTRA_DAMAGE.test(t)) extra += m.values[0] ?? 0;
+      else continue;
+      lines.push(m.text);
+    }
+    return { inc, extra, lines };
+  };
+  const n = sum(item);
+  const o = sum(old);
+  if (!n.lines.length && !o.lines.length) return undefined;
+  const r = ((100 + BASE_INC + n.inc) / (100 + BASE_INC + o.inc)) * ((100 + n.extra) / (100 + o.extra));
+  const gone = o.lines.filter((l) => !n.lines.includes(l));
+  const parts = [...n.lines.filter((l) => !o.lines.includes(l)), ...gone.map((l) => `loses ${l}`)];
+  return { r, parts: parts.length ? [`for ${b.mainSkill}: ${parts.join(", ")}`] : [] };
 }
 
 const ADDED_ATTACK = /^adds # to # (physical|fire|cold|lightning|chaos) damage to attacks$/;
@@ -348,9 +412,9 @@ function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls
   const db = ctx.defenceBase;
   const nb = db?.(item.baseType);
   const ob = old && db?.(old.baseType);
-  if (nb || ob) {
-    const n = nb ? itemDefences(item, nb) : NO_DEF;
-    const o = ob && old ? itemDefences(old, ob) : NO_DEF;
+  {
+    const n = nb ? itemDefences(item, nb) : looseDefences(item);
+    const o = ob && old ? itemDefences(old, ob) : looseDefences(old);
     const tot = charDefences(ctx);
     for (const k of DEF_KEYS) {
       const d = n[k] - o[k];
@@ -363,6 +427,12 @@ function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls
     const pct = Math.round((atk.r - 1) * 100);
     const sum = pct ? `~${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} attack damage` : "about the same attack damage";
     out.push({ w: Math.abs(60 * Math.log(atk.r)) * 3, line: `${atk.r >= 1 ? "+" : "-"} ${sum}: ${atk.parts.join(", ")}` });
+  }
+  const dmg = damageChange(item, old, ctx);
+  if (dmg?.parts.length) {
+    const pct = Math.round((dmg.r - 1) * 100);
+    const sum = pct ? `~${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} damage` : "about the same damage";
+    out.push({ w: Math.abs(60 * Math.log(dmg.r)) * 3, line: `${dmg.r >= 1 ? "+" : "-"} ${sum} ${dmg.parts.join(", ")}` });
   }
   return out;
 }
@@ -454,7 +524,7 @@ function itemValue(item: Item | undefined, ch: Build | undefined, target: Item |
   return v;
 }
 
-function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, ctx: VerdictContext, cls?: string): string[] {
+function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined, target: Item | undefined, cap: number, ctx: VerdictContext, cls?: string, max = 4): string[] {
   const a = contributions(newItem, ctx);
   const b = contributions(old, ctx);
   const keys = new Set([...Object.keys(a), ...Object.keys(b)] as StatKey[]);
@@ -485,7 +555,7 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
   }
   out.push(...baseReasons(newItem, old, ctx, cls));
   out.sort((x, y) => y.w - x.w);
-  return out.slice(0, 4).map((o) => o.line);
+  return out.slice(0, max).map((o) => o.line);
 }
 
 const STAT_WEIGHT_REASON: Partial<Record<StatKey, number>> = {
@@ -616,7 +686,9 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     reasons.push(`Not an upgrade over your ${fk.slot}${old ? ` (${old.name ?? old.baseType})` : ""}`, ...fk.reasons.filter((l) => l.startsWith("-")).slice(0, 2));
   } else if (best && ch) {
     const old = ch.items[best.slot];
-    const diff = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx, ctx.baseClass).filter((l) => l.startsWith("-")).slice(0, 2);
+    // The two biggest losses, then the two biggest gains, so it shows what was weighed against them.
+    const all = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx, ctx.baseClass, 99);
+    const diff = [...all.filter((l) => l.startsWith("-")).slice(0, 2), ...all.filter((l) => l.startsWith("+")).slice(0, 2)];
     reasons.push(`Not an upgrade over your ${best.slot}${old ? ` (${old.name ?? old.baseType})` : ""}`);
     reasons.push(...diff);
   } else if (!ch) {

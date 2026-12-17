@@ -150,6 +150,24 @@ describe("item verdicts", () => {
       const b = item("Item Class: Bows\nRarity: Magic\nCrude Bow of Precision\n--------\nItem Level: 5\n--------\n+2% to Critical Hit Chance\n", "Crude Bow");
       expect(weaponDps(b, [6, 9, 0, 0, 1.2, 5])).toBeCloseTo(7.5 * 1.2 * 1.07, 5);
     });
+    it("weapon DPS counts a local critical damage bonus", () => {
+      const b = item("Item Class: Bows\nRarity: Magic\nCrude Bow\n--------\nItem Level: 5\n--------\n+2% to Critical Hit Chance\n+20% to Critical Damage Bonus\n", "Crude Bow");
+      expect(weaponDps(b, [6, 9, 0, 0, 1.2, 5])).toBeCloseTo(7.5 * 1.2 * (1 + 0.07 * 1.2), 5);
+    });
+    describe("jewellery: damage for the main skill and flat defences", () => {
+      const ring = (mods: string) => item(`Item Class: Rings\nRarity: Rare\nTest Loop\nIron Ring\n--------\nItem Level: 30\n--------\n+20 to maximum Life\n${mods}`, "Iron Ring");
+      const skillTags = (s: string) => (s === "Ice Shot" ? ["attack", "cold", "projectile"] : undefined);
+      const ice = (main = "Ice Shot") => ({ ...ctx, stageBuild: undefined, skillTags, character: { ...character, mainSkill: main, items: { ...character.items, "Ring 1": ring(""), "Ring 2": ring("") } } });
+      it("% increased Cold Damage counts for a cold skill (Ice Shot), not for a fire one", () => {
+        const v = itemVerdict(ring("15% increased Cold Damage\n"), ice());
+        expect(v.verdict).toBe("Equip");
+        expect(v.reasons).toContain("+ ~7% more damage for Ice Shot: 15% increased Cold Damage");
+        expect(itemVerdict(ring("15% increased Cold Damage\n"), ice("Fireball")).verdict).not.toBe("Equip");
+      });
+      it("flat evasion on a ring counts as defence", () => {
+        expect(itemVerdict(ring("+100 to Evasion Rating\n"), ice()).reasons.some((r) => r.startsWith("+ adds 100 evasion"))).toBe(true);
+      });
+    });
     it("armour: computed for PoB items (base, flat, quality, %), read from the tooltip for copied ones", () => {
       const pobHelm = { ...item("Rarity: Magic\nRusted Greathelm\n", "Rusted Greathelm"), quality: 20, mods: [makeMod("+10 to Armour", "explicit"), makeMod("20% increased Armour", "explicit")] };
       expect(itemDefences(pobHelm, [29, 0, 0])).toEqual({ armour: 55, evasion: 0, energyShield: 0 }); // (29+10) x 1.4
