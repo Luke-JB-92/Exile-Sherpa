@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parsePobCode, parseItemText, itemVerdict, itemDefences, makeMod, weaponDps } from "../src/index.js";
+import { parsePobCode, parseItemText, itemVerdict, disposal, itemDefences, makeMod, weaponDps } from "../src/index.js";
 import { fixture } from "./helpers.js";
 import basesJson from "../../data/generated/bases.json";
 
@@ -39,14 +39,25 @@ describe("item verdicts", () => {
     expect(v.verdict).toBe("Craft base");
     expect(v.slot).toBe("Body Armour");
   });
-  it("Salvage: low gloves with quality", () => {
+  it("Disenchant: unwanted rare gloves give a Regal Shard (beats their quality)", () => {
     const v = itemVerdict(parseItemText(fixture("items/junk-gloves.txt")), ctx);
-    expect(v.verdict).toBe("Salvage");
-    expect(v.reasons.join(" ")).toContain("quality");
+    expect(v.verdict).toBe("Disenchant");
+    expect(v.reasons.join(" ")).toContain("Regal Shard");
+  });
+  it("disposal: sockets salvage, magic/rare/unique disenchant, quality salvages, the rest sells for gold", () => {
+    const item = (cls: string, rarity: string, extra: string[] = [], mods: string[] = []) =>
+      parseItemText([`Item Class: ${cls}`, `Rarity: ${rarity}`, ...(rarity === "Normal" ? [] : ["Some Name"]), cls === "Rings" ? "Iron Ring" : "Stocky Mitts", "--------", ...extra, "--------", "Item Level: 20", ...(mods.length ? ["--------", ...mods] : [])].join("\n"));
+    expect(disposal(item("Gloves", "Rare", ["Sockets: S"])).verdict).toBe("Salvage");
+    expect(disposal(item("Gloves", "Normal", ["Quality: +5% (augmented)"])).verdict).toBe("Salvage");
+    expect(disposal(item("Gloves", "Normal")).verdict).toBe("Vendor");
+    expect(disposal(item("Rings", "Magic", ["Quality: +5% (augmented)"])).note).toContain("Transmutation Shard");
+    expect(disposal(item("Rings", "Normal", ["Quality: +5% (augmented)"])).verdict).toBe("Vendor");
+    const six = ["+9 to Strength", "+9 to Dexterity", "+9 to Intelligence", "+10 to maximum Life", "+10% to Fire Resistance", "+10% to Cold Resistance"];
+    expect(disposal(item("Gloves", "Rare", [], six)).note).toContain("2 Regal Shards");
   });
   it("works without a character or prices (offline, first start)", () => {
     const v = itemVerdict(parseItemText(fixture("items/ring-upgrade.txt")), {});
-    expect(["Sell", "Salvage", "Craft base"]).toContain(v.verdict);
+    expect(["Sell", "Salvage", "Disenchant", "Vendor", "Craft base"]).toContain(v.verdict);
     expect(v.reasons.length).toBeGreaterThan(0);
   });
 

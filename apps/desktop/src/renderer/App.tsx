@@ -156,7 +156,7 @@ const TIER_TAG: Record<number, [string, string]> = {
   4: ["GEAR", "green"],
   5: ["NEXT STAGE", "gold"],
 };
-const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"], Keep: ["KEEP", "blue"] };
+const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"], Disenchant: ["DISENCHANT", "salvage"], Vendor: ["VENDOR", "salvage"], Keep: ["KEEP", "blue"] };
 type V = ViewState["recentVerdicts"][number];
 
 function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goCraft: () => void }) {
@@ -677,7 +677,7 @@ function Inventory({ verdicts, picked, pick, goCraft }: { verdicts: V[]; picked:
           </div>
         </div>
       ) : (
-        <div className="verdict-card empty-card muted">Copy an item in game with Ctrl+C: its verdict (equip, sell, craft or salvage) shows here.</div>
+        <div className="verdict-card empty-card muted">Copy an item in game with Ctrl+C: its verdict (equip, sell, craft, salvage, disenchant or vendor) shows here.</div>
       )}
     </div>
   );
@@ -896,7 +896,7 @@ function SettingsTab({ s }: { s: ViewState }) {
         {st.framesEnabled && (
           <>
         <p className="muted">
-          Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
+          Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage, disenchant or vendor). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
           Frames follow the items you move with the mouse while the inventory is open (Augury only listens to your clicks).
           Frames clear when you enter a new area.
           {s.frames.calibrating

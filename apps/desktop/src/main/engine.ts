@@ -67,7 +67,7 @@ function textKey(text: string): string {
   for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
   return `${t.length}:${h >>> 0}`;
 }
-const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage", Keep: "blue" };
+const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage", Disenchant: "salvage", Vendor: "salvage", Keep: "blue" };
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {

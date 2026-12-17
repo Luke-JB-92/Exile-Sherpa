@@ -2,6 +2,11 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## Unreleased
+
+- Items you don't need get the right vendor action: SALVAGE for sockets and quality, DISENCHANT for magic, rare and unique items (with the shard you get), VENDOR for the rest. Rings, amulets, belts, flasks, charms and jewels are never sent to the salvage bench.
+- Low-value currency and gems say KEEP instead of SALVAGE.
+
 ## 0.14.1 (2026-12-17)
 
 - Mod weights in item and jewel verdicts are checked against Path of Building's own DPS and life numbers. The ones that were off are fixed: small "increased" damage mods count less, "Gain % as extra damage" and flat accuracy count more.

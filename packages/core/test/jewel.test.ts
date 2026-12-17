@@ -55,7 +55,7 @@ describe("jewel verdicts", () => {
   it("better than the weakest socketed jewel: EQUIP; worse: not", () => {
     const ch = build({ passives: [SOCKET], jewels: [{ node: SOCKET, item: bad }] });
     expect(ask(good, ch).headline).toBe("EQUIP: better jewel");
-    expect(ask(bad, build({ passives: [SOCKET], jewels: [{ node: SOCKET, item: good }] })).verdict).toBe("Salvage");
+    expect(ask(bad, build({ passives: [SOCKET], jewels: [{ node: SOCKET, item: good }] })).verdict).toBe("Disenchant");
   });
   it("no socket yet: KEEP a good one for later", () => {
     expect(ask(good, build()).headline).toBe("KEEP: for your first jewel socket");
@@ -63,7 +63,7 @@ describe("jewel verdicts", () => {
   it("a white jewel of the right colour is a craft base", () => {
     const ch = build({ passives: [SOCKET], jewels: [{ node: SOCKET, item: good }] });
     expect(ask(jewel("Sapphire", "Normal", []), ch).verdict).toBe("Craft base");
-    expect(ask(jewel("Ruby", "Normal", []), ch).verdict).toBe("Salvage");
+    expect(ask(jewel("Ruby", "Normal", []), ch).verdict).toBe("Vendor");
   });
   it("a unique the PoB guide socketed: EQUIP; Time-Lost: KEEP to compare in PoB", () => {
     const u = jewel("Sapphire", "Unique", ["+10 to Intelligence"], "Grand Spectrum");

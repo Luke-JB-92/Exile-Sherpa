@@ -8,7 +8,25 @@ import { jewelHits, jewelScore, type JewelTarget } from "./jewel.js";
 import { buildKeywords, modRuleWeight } from "./modRules.js";
 import type { Mod } from "./types.js";
 
-export type VerdictKind = "Equip" | "Sell" | "Craft base" | "Salvage" | "Keep";
+export type VerdictKind = "Equip" | "Sell" | "Craft base" | "Salvage" | "Disenchant" | "Vendor" | "Keep";
+
+/**
+ * What to do with an item nobody needs. PoE2 has three vendor actions: the salvage bench turns quality
+ * into quality currency and sockets into Artificer's Shards (gear only, not jewellery, flasks, charms or
+ * jewels); disenchanting turns a magic, rare or unique item into a shard; anything else sells for gold.
+ */
+export function disposal(item: Item): { verdict: "Salvage" | "Disenchant" | "Vendor"; note: string } {
+  const salvageable = !/Ring|Amulet|Belt|Flask|Charm|Jewel|Relic|Gem/i.test(item.itemClass ?? "");
+  const quality = (item.quality ?? 0) > 0;
+  const explicit = item.mods.filter((m) => m.kind === "explicit").length;
+  const shard =
+    item.rarity === "Magic" ? "a Transmutation Shard" : item.rarity === "Rare" ? (explicit >= 6 ? "2 Regal Shards" : "a Regal Shard") : item.rarity === "Unique" ? "a Chance Shard" : undefined;
+  // Sockets first: Artificer's Shards are worth more than a shard or quality currency.
+  if (salvageable && item.sockets) return { verdict: "Salvage", note: `Salvage it for Artificer's Shards${quality ? " and quality currency" : ""}` };
+  if (shard) return { verdict: "Disenchant", note: `Disenchant it at a vendor for ${shard}` };
+  if (salvageable && quality) return { verdict: "Salvage", note: "Salvage it for quality currency" };
+  return { verdict: "Vendor", note: "Sell it to a vendor for gold" };
+}
 
 export interface Verdict {
   verdict: VerdictKind;
@@ -611,7 +629,7 @@ const STAT_WEIGHT_REASON: Partial<Record<StatKey, number>> = {
   lifeRegen: 2, lifeOnHit: 1, lifeOnKill: 0.5, manaOnKill: 0.3, thorns: 0.2, rarityPct: 0.3,
 };
 
-/** Gives an Equip / Sell / Craft base / Salvage verdict for a copied item. */
+/** Gives an Equip / Sell / Craft base / Keep verdict, or Salvage / Disenchant / Vendor for an item nobody needs. */
 /** "Needs 40 strength, you have 22" when the character can't wear the item yet (the old item's attributes are lost on swap). */
 function attrShort(item: Item, old: Item | undefined, ch: Build | undefined): string | undefined {
   if (!ch || !item.requires) return undefined;
@@ -669,7 +687,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
       if (totalPrice !== undefined && totalPrice >= t.sellMinEx)
         return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice)}`, reasons: [`${item.baseType}${stack > 1 ? ` x${stack}` : ""} is worth about ${formatEx(totalPrice)} (poe.ninja)`], priceEx: totalPrice };
       if (totalPrice !== undefined)
-        return { verdict: "Salvage", headline: "LOW VALUE", reasons: [`Worth about ${formatEx(totalPrice)}, under your sell threshold of ${formatEx(t.sellMinEx)}`], priceEx: totalPrice };
+        return { verdict: "Keep", headline: "KEEP: low value", reasons: [`Worth about ${formatEx(totalPrice)}, under your sell threshold of ${formatEx(t.sellMinEx)}: use it or keep it`], priceEx: totalPrice };
       return { verdict: "Sell", headline: "SELL OR KEEP", reasons: [`Not gear; no price known${ctx.prices ? "" : " (offline)"}. Check its value before vendoring.`] };
     }
   }
@@ -702,7 +720,8 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
       return { verdict: "Craft base", slot: guideBaseSlot, headline: `CRAFT BASE: ${guideBaseSlot}`, reasons: [`${item.baseType} is the guide's base for ${guideBaseSlot}`, `Item level ${item.itemLevel}; identify it first, it may already be good`] };
     if (totalPrice !== undefined && totalPrice >= t.sellMinEx)
       return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice)}`, reasons: [`${item.name ?? item.baseType} sells for about ${formatEx(totalPrice)} (poe.ninja)`], priceEx: totalPrice };
-    return { verdict: "Salvage", headline: "IDENTIFY, THEN DECIDE", reasons: ["Unidentified: mods unknown. Identify it and copy it again for a real verdict.", "If you don't want to identify it: salvage"] };
+    const d = disposal(item);
+    return { verdict: d.verdict, headline: "IDENTIFY, THEN DECIDE", reasons: ["Unidentified: mods unknown. Identify it and copy it again for a real verdict.", `If you don't want to identify it: ${d.note[0].toLowerCase()}${d.note.slice(1)}`] };
   }
 
   const wrong = wrongWeapon(item, ctx);
@@ -760,9 +779,9 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const start = craftStart(item, best?.slot, ctx, t);
   if (start) return { verdict: "Craft base", slot: start.slot, headline: `CRAFT BASE: ${start.slot}`, reasons: [...start.reasons, ...reasons.slice(0, 1)] };
 
-  const salvageNote = (item.quality ?? 0) > 0 || item.sockets ? `Salvage for its ${[(item.quality ?? 0) > 0 ? "quality" : "", item.sockets ? "sockets" : ""].filter(Boolean).join(" and ")}` : "No use for your build and no known value";
   if (totalPrice !== undefined) reasons.push(`Worth about ${formatEx(totalPrice)} (under your sell threshold)`);
-  return { verdict: "Salvage", slot: best?.slot, headline: "SALVAGE", reasons: [...reasons, salvageNote] };
+  const d = disposal(item);
+  return { verdict: d.verdict, slot: best?.slot, headline: d.verdict.toUpperCase(), reasons: [...reasons, d.note] };
 }
 
 /** A copied jewel against the build's jewel target and the jewels the character has socketed. */
@@ -775,7 +794,7 @@ function jewelVerdict(item: Item, ctx: VerdictContext, t: Thresholds, price: num
     return { verdict: "Sell", headline: `SELL: ~${formatEx(price)}`, reasons: [`${name} sells for about ${formatEx(price)} (poe.ninja)`], priceEx: price };
   if (item.rarity === "Unique")
     return price !== undefined
-      ? { verdict: "Salvage", headline: "SALVAGE", reasons: [`Worth about ${formatEx(price)} (under your sell threshold) and your guide doesn't use it`], priceEx: price }
+      ? { verdict: "Disenchant", headline: "DISENCHANT", reasons: [`Worth about ${formatEx(price)} (under your sell threshold) and your guide doesn't use it`, disposal(item).note], priceEx: price }
       : { verdict: "Keep", headline: "KEEP: price-check it", reasons: ["Unique jewel with no known price: check it on trade before you vendor it"] };
   // shortcut: Time-Lost jewels add mods to the passives around their socket; judging that needs the socket's surroundings. Later: tree map radius.
   if (/^Time-Lost/.test(item.baseType))
@@ -802,9 +821,10 @@ function jewelVerdict(item: Item, ctx: VerdictContext, t: Thresholds, price: num
     return { verdict: "Craft base", headline: `CRAFT BASE: ${j.base}`, reasons: [`${j.base} is the jewel colour with the most mods for your build`, ...hits] };
   if (item.rarity === "Rare" && explicit >= 3)
     return { verdict: "Sell", headline: "SELL: price-check it", reasons: [`Rare jewel with ${explicit} mods, ${hits.length ? "not better than yours" : "none for your build"}: it may sell on trade`, ...hits] };
+  const d = disposal(item);
   return {
-    verdict: "Salvage",
-    headline: "SALVAGE",
-    reasons: [hits.length ? "Not better than the jewels you have" : "None of its mods help your build", `Your build wants ${j.base === "Emerald" ? "an" : "a"} ${j.base} with ${j.wants.slice(0, 2).map((w) => w.text).join(" or ")}`],
+    verdict: d.verdict,
+    headline: d.verdict.toUpperCase(),
+    reasons: [hits.length ? "Not better than the jewels you have" : "None of its mods help your build", `Your build wants ${j.base === "Emerald" ? "an" : "a"} ${j.base} with ${j.wants.slice(0, 2).map((w) => w.text).join(" or ")}`, d.note],
   };
 }
