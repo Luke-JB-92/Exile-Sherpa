@@ -7,7 +7,7 @@ import { TreeTab } from "./tree";
 
 type Tab = "coach" | "craft" | "tree" | "guide" | "settings";
 const TABS: Tab[] = ["coach", "craft", "tree", "guide", "settings"];
-const TAB_NAME: Record<Tab, string> = { coach: "Sherpa", craft: "Crafting", tree: "Tree", guide: "Guide", settings: "Settings" };
+const TAB_NAME: Record<Tab, string> = { coach: "Augury", craft: "Crafting", tree: "Tree", guide: "Guide", settings: "Settings" };
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
 
 /** Reads Maxroll .build files picked or dropped by the user and hands them to the engine. */
@@ -24,7 +24,7 @@ export function App() {
     void window.sherpa.getState().then(setState);
     return window.sherpa.onState(setState);
   }, []);
-  // Ctrl+1..5 switch tabs inside this window (Sherpa and Crafting get switched a lot).
+  // Ctrl+1..5 switch tabs inside this window (Augury and Crafting get switched a lot).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = TABS[Number(e.key) - 1];
@@ -49,7 +49,7 @@ export function App() {
       <header className="top">
         <span className="brand">
           <img className="logo" src={logoUrl} alt="" width={28} height={28} />
-          Exile Sherpa
+          Exile's Augury
         </span>
         <span
           className="who"
@@ -82,12 +82,12 @@ export function App() {
       {state.update && (state.update.ready || !state.update.installed) && laterFor !== state.update.version && (
         <div className="update-bar" role="status">
           <span>
-            {state.update.ready ? `Exile Sherpa ${state.update.version} is ready to install.` : `Exile Sherpa ${state.update.version} is out.`}
+            {state.update.ready ? `Exile's Augury ${state.update.version} is ready to install.` : `Exile's Augury ${state.update.version} is out.`}
           </span>
           {state.update.ready ? (
             <button className="primary" onClick={() => send({ type: "update:install" })}>Restart now</button>
           ) : (
-            <button className="primary" onClick={() => send({ type: "open:url", url: "https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest" })}>Download ↗</button>
+            <button className="primary" onClick={() => send({ type: "open:url", url: "https://github.com/Luke-JB-92/Exiles-Augury/releases/latest" })}>Download ↗</button>
           )}
           <button className="ghost" onClick={() => setLaterFor(state.update!.version)}>Later</button>
         </div>
@@ -427,7 +427,7 @@ function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => 
     },
     {
       done: !!s.settings.pobBuildFile && !s.pob.error && !s.pob.warning,
-      title: "Let Sherpa follow that build",
+      title: "Let Augury follow that build",
       body: <PobPicker s={s} />,
     },
     {
@@ -452,7 +452,7 @@ function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => 
       body: (
         <>
           {k(s.settings.cardHotkey)} opens the overlay card, {k(s.settings.gearHotkey)} starts a gear check, {k(s.settings.hotkey)} hides the overlay. After a
-          re-import in PoB, Ctrl+S is enough: Sherpa updates by itself.
+          re-import in PoB, Ctrl+S is enough: Augury updates by itself.
         </>
       ),
     },
@@ -897,7 +897,7 @@ function SettingsTab({ s }: { s: ViewState }) {
           <>
         <p className="muted">
           Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
-          Frames follow the items you move with the mouse while the inventory is open (Sherpa only listens to your clicks).
+          Frames follow the items you move with the mouse while the inventory is open (Augury only listens to your clicks).
           Frames clear when you enter a new area.
           {s.frames.calibrating
             ? ` Now: open your inventory, point at the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} corner of the grid and press ${st.framesHotkey.replace("CommandOrControl", "Ctrl")}.`
@@ -938,8 +938,8 @@ function SettingsTab({ s }: { s: ViewState }) {
       <section className="panel about">
         <h2>About</h2>
         <p className="about-head">
-          <img src={logoUrl} alt="Exile Sherpa logo" width={48} height={48} />
-          <span>Exile Sherpa {s.version}</span>
+          <img src={logoUrl} alt="Exile's Augury logo" width={48} height={48} />
+          <span>Exile's Augury {s.version}</span>
         </p>
         <p>
           Read-only: it reads Client.txt, your saved Path of Building build, and the clipboard once each time you press Ctrl+C. No game memory, no automated input,

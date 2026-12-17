@@ -70,7 +70,7 @@ export function CraftingTab({ s }: { s: ViewState }) {
           </div>
           <div className="card craft-pick">
             <span className="small muted">Tiers</span>
-            <span className="small">T1 is the best roll, like in game. Ctrl+Alt+C copies the game's own tiers; with plain Ctrl+C Sherpa works them out from the value.</span>
+            <span className="small">T1 is the best roll, like in game. Ctrl+Alt+C copies the game's own tiers; with plain Ctrl+C Augury works them out from the value.</span>
           </div>
         </aside>
         <section className="craft-main">

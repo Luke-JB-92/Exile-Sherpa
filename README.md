@@ -1,14 +1,14 @@
-# <img src="apps/desktop/build-resources/icon-64.png" width="32" alt=""> Exile Sherpa
+# <img src="apps/desktop/build-resources/icon-64.png" width="32" alt=""> Exile's Augury
 
-[![Latest release](https://img.shields.io/github/v/release/Luke-JB-92/Exile-Sherpa?style=flat-square)](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/Luke-JB-92/Exiles-Augury?style=flat-square)](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 ![Windows](https://img.shields.io/badge/platform-Windows-lightgrey?style=flat-square)
 
-A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Sherpa compares your character with it. It tells you what to do next, which gear slot to fix first and what to do with any item you copy in game.
+A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Augury compares your character with it. It tells you what to do next, which gear slot to fix first and what to do with any item you copy in game.
 
-**➡ [Download for Windows](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest) ⬅**
+**➡ [Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest) ⬅**
 
-The only official download is this repo's [Releases](https://github.com/Luke-JB-92/Exile-Sherpa/releases) page. Copies from anywhere else aren't official and may be malicious.
+The only official download is this repo's [Releases](https://github.com/Luke-JB-92/Exiles-Augury/releases) page. Copies from anywhere else aren't official and may be malicious.
 
 ## Showcase
 
@@ -34,21 +34,21 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
 
 ## Features
 
-- **Follows your guide.** Import a guide as Maxroll planner `.build` exports (one file per stage) or Path of Building codes. Sherpa picks the stage that fits your level and shows the path from one stage to the next.
+- **Follows your guide.** Import a guide as Maxroll planner `.build` exports (one file per stage) or Path of Building codes. Augury picks the stage that fits your level and shows the path from one stage to the next.
 - **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (named by quest), ascendancy trials, missing skill and support gems, gem levels and passives. The most urgent comes first, with a short line on how to fix it.
 - **Shows your gear against the guide.** A gear doll, flasks and charms included, marks each slot as a survival gap, missing guide mods, or on target. For each slot you get a poe.ninja price or a prepared trade search.
-- **Checks items you copy.** Hover an item in game and press Ctrl+C. Sherpa answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE** or **KEEP**, with the reasons:
+- **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE** or **KEEP**, with the reasons:
   - It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills.
   - It also recognises good bases to craft on.
   - Flasks and charms are judged on their own numbers.
-  - Jewels are judged against the jewel your build wants. Guides don't name jewels, so Sherpa picks the colour and mods from your main skill, weapon and armour. It also compares them with the jewels you have socketed in Path of Building.
+  - Jewels are judged against the jewel your build wants. Guides don't name jewels, so Augury picks the colour and mods from your main skill, weapon and armour. It also compares them with the jewels you have socketed in Path of Building.
 - **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots. Items with rune sockets get the rune that helps your build most.
 - **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it.
 - **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, your best upgrade and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
 
-## Fair play: what Sherpa reads and what it doesn't
+## Fair play: what Augury reads and what it doesn't
 
-Sherpa follows [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs#policies):
+Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs#policies):
 
 - It reads **the clipboard**, once per Ctrl+C you press, and **the game's `Client.txt` log** (level, zone, town, quest rewards).
 - If you point it at your **Path of Building** save, it reads that too.
@@ -57,11 +57,11 @@ Sherpa follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 
 ## Getting started
 
-1. From [Releases](https://github.com/Luke-JB-92/Exile-Sherpa/releases/latest), download one of these:
-   - **Installer:** `Exile-Sherpa-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall. It updates itself: new versions download in the background and install when you restart.
-   - **Portable:** `Exile-Sherpa-<version>-win-x64.zip`. Unzip it anywhere and run `Exile Sherpa.exe`. It tells you when a new version is out, but you download it yourself.
+1. From [Releases](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest), download one of these:
+   - **Installer:** `Exiles-Augury-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall. It updates itself: new versions download in the background and install when you restart.
+   - **Portable:** `Exiles-Augury-<version>-win-x64.zip`. Unzip it anywhere and run `Exile Sherpa.exe`. It tells you when a new version is out, but you download it yourself.
 2. In **Guide**, import your guide's `.build` files or PoB codes.
-3. In **Settings**, paste your character's PoB code, or point Sherpa at your saved PoB build so it updates whenever you save there.
+3. In **Settings**, paste your character's PoB code, or point Augury at your saved PoB build so it updates whenever you save there.
 4. Play in **windowed fullscreen** if you want the overlay.
 
 | Key | Action |
@@ -78,16 +78,16 @@ Sherpa follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 The app isn't code-signed. Click "More info", then "Run anyway". The source is all here, and you can build it yourself (see [DEVELOPING.md](DEVELOPING.md)).
 
 **Can I get banned for using it?**
-Sherpa does only what GGG's tool rules allow: it reads the clipboard once per key press and reads the game's log file. It never touches the game itself. No third-party tool can promise anything on GGG's behalf, though.
+Augury does only what GGG's tool rules allow: it reads the clipboard once per key press and reads the game's log file. It never touches the game itself. No third-party tool can promise anything on GGG's behalf, though.
 
 **Ctrl+C does nothing.**
-If Path of Exile 2 runs as administrator, Windows hides its key presses from other programs. Run the game normally, or run Sherpa as administrator too. Sherpa shows a warning when it detects this.
+If Path of Exile 2 runs as administrator, Windows hides its key presses from other programs. Run the game normally, or run Augury as administrator too. Augury shows a warning when it detects this.
 
 **The overlay doesn't show over the game.**
 Use windowed fullscreen. Exclusive fullscreen draws over every other window.
 
 **Where are my settings?**
-In `%APPDATA%\Exile Sherpa`. `diagnostics.log` in the same folder helps with bug reports.
+In `%APPDATA%\Exile's Augury`. `diagnostics.log` in the same folder helps with bug reports.
 
 ## Changelog
 

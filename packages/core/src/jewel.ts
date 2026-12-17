@@ -1,5 +1,5 @@
 // Jewels: which jewel mods a build wants, and how good a jewel is for it. Guides (Maxroll .build) only mark the
-// sockets, never the jewel, so Sherpa works out the target from the main skill's tags, its weapon and the gear's
+// sockets, never the jewel, so Augury works out the target from the main skill's tags, its weapon and the gear's
 // defence type. Mod pool: Path of Building's ModJewel.lua (crafting.json rows with jewel base tags).
 import type { Build, Item } from "./types.js";
 import { makeMod } from "./mods.js";

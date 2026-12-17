@@ -37,7 +37,7 @@ nav { display: flex; gap: 4px; align-items: center; }
 .tab { background: none; border: none; color: var(--muted); padding: 5px 10px; cursor: pointer; border-radius: 6px; }
 .tab:hover { color: var(--text); }
 .tab.active { color: var(--text); background: var(--panel2); }
-/* Sherpa and Crafting: the two tabs switched all the time, as one big switch */
+/* Augury and Crafting: the two tabs switched all the time, as one big switch */
 .tabs-main { display: flex; gap: 2px; padding: 3px; margin-right: 8px; background: #111317; border: 1px solid var(--line); border-radius: 10px; }
 .tab.main { font-size: 15px; font-weight: 600; padding: 8px 20px; border-radius: 8px; border: 1px solid transparent; }
 .tab.main.active { color: var(--gold); background: #2a2618; border-color: var(--gold); }

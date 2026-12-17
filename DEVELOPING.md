@@ -1,4 +1,4 @@
-# Developing Exile Sherpa
+# Developing Exile's Augury
 
 ## Setup
 

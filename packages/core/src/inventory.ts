@@ -120,7 +120,7 @@ export interface FrameState {
 }
 
 /**
- * Follows a left click while the inventory is open (the game's own item moves; Sherpa sends nothing).
+ * Follows a left click while the inventory is open (the game's own item moves; Augury sends nothing).
  * Ctrl+click moves an item out (stash, vendor); a click picks an item up or puts the held one down,
  * swapping with the one item under it; a click outside the grid with an item held puts it elsewhere.
  * shortcut: unframed items picked up are not followed, the next inventory picture corrects that.

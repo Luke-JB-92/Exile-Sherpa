@@ -4,6 +4,7 @@ All notable changes. Design decisions behind each one are numbered in [docs/BUIL
 
 ## Unreleased
 
+- **Exile Sherpa is now Exile's Augury.** Another Path of Exile tool already used the old name. Your settings, guide and character move over by themselves, and the update installs over the old version. The main tab is now called Augury.
 - Item verdicts count damage for your main skill: "% increased Cold / Fire / Lightning / Chaos / Elemental / Projectile / Attack / Melee Damage", damage with your weapon type, and "Gain % of Damage as Extra". Ice Shot gets cold, projectile, attack and bow damage.
 - Item verdicts also count a weapon's own critical damage bonus, "% more Spell Damage" on caster weapons, and flat armour and evasion on rings, amulets and belts.
 - A non-upgrade now lists what it would gain next to what it would lose.

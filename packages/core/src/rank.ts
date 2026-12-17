@@ -51,10 +51,10 @@ const ACTIVITY_HOW: Record<string, string> = {
   "missing-support": "Cut it from an Uncut Support Gem and put it in your main skill's sockets.",
   "gem-level": "Level it up with a higher-level Uncut Skill Gem.",
   "unspent-passives": "Open the passive tree and follow the guide's path.",
-  "jewel-socket": "Copy jewels you find with Ctrl+C: Sherpa marks the ones for your build and plans a craft from a white one. Socketed one already? Re-import your character in Path of Building.",
+  "jewel-socket": "Copy jewels you find with Ctrl+C: Augury marks the ones for your build and plans a craft from a white one. Socketed one already? Re-import your character in Path of Building.",
   "guide-jewel": "Buy it on trade or look for it while mapping, then socket it where your guide does.",
   "off-path-passives": "Refund them with gold in the passive tree, then follow the guide's path.",
-  farm: "Clear content you are fast at and sell what Sherpa marks SELL.",
+  farm: "Clear content you are fast at and sell what Augury marks SELL.",
 };
 
 export interface RankResult {

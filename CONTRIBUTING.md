@@ -1,15 +1,15 @@
 # Contributing
 
-Thanks for helping. Exile Sherpa is a small hobby project, so replies can take a few days.
+Thanks for helping. Exile's Augury is a small hobby project, so replies can take a few days.
 
 ## Bug reports
 
-Open an [issue](https://github.com/Luke-JB-92/Exile-Sherpa/issues/new/choose) with:
+Open an [issue](https://github.com/Luke-JB-92/Exiles-Augury/issues/new/choose) with:
 
-- the Sherpa version (Settings > About) and the game version;
+- the Augury version (Settings > About) and the game version;
 - what you did and what you expected;
 - for a wrong item verdict, the item text: hover the item in game, press **Ctrl+Alt+C** and paste the text;
-- if it helps, `diagnostics.log` from `%APPDATA%\Exile Sherpa`. Check it first and remove anything you don't want to share.
+- if it helps, `diagnostics.log` from `%APPDATA%\Exile's Augury`. Check it first and remove anything you don't want to share.
 
 Please don't post your account name or full Client.txt.
 

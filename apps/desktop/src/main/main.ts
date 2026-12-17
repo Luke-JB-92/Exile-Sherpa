@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, screen, shell, utilityProcess, type Display, type UtilityProcess } from "electron";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { autoUpdater } from "electron-updater";
 import { execFile } from "node:child_process";
@@ -207,7 +207,7 @@ function createOverlay() {
     focusable: false, // never takes focus from the game
     alwaysOnTop: true,
     show: false,
-    title: "Exile Sherpa overlay",
+    title: "Exile's Augury overlay",
     webPreferences: { preload: join(__dirname, "../preload/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   overlay.setAlwaysOnTop(true, "screen-saver");
@@ -287,7 +287,7 @@ function smallOverlay(bounds: Electron.Rectangle, hash: string, title: string) {
 
 function showPill() {
   if (!pill) {
-    pill = smallOverlay(pillBounds(), "pill", "Exile Sherpa item");
+    pill = smallOverlay(pillBounds(), "pill", "Exile's Augury item");
     pill.setIgnoreMouseEvents(true); // shows text only, never takes the mouse
     pill.on("closed", () => (pill = null));
   } else {
@@ -317,7 +317,7 @@ function markBounds(at: { x: number; y: number }) {
 function showMark(at: { x: number; y: number }) {
   // Takes clicks (the buttons) but never focus: the game stays the active window.
   if (!mark) {
-    mark = smallOverlay(markBounds(at), "mark", "Exile Sherpa equip");
+    mark = smallOverlay(markBounds(at), "mark", "Exile's Augury equip");
     mark.on("closed", () => (mark = null));
   } else {
     mark.setBounds(markBounds(at));
@@ -449,7 +449,7 @@ function syncFrames(s: ViewState) {
       focusable: false,
       alwaysOnTop: true,
       show: false,
-      title: "Exile Sherpa frames",
+      title: "Exile's Augury frames",
       webPreferences: { preload: join(__dirname, "../preload/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     framesWin.setAlwaysOnTop(true, "screen-saver");
@@ -490,7 +490,7 @@ async function refreshPrices() {
   ninja = new NinjaClient({
     fetch: (url, init) => fetch(url, init) as any,
     cache: ninjaCache,
-    userAgent: `ExileSherpa/${APP_VERSION} (+https://github.com/Luke-JB-92/Exile-Sherpa)`,
+    userAgent: `ExilesAugury/${APP_VERSION} (+https://github.com/Luke-JB-92/Exiles-Augury)`,
     offline: engine.p.settings.offline,
   });
   const p = await ninja.prices(engine.p.settings.league);
@@ -540,7 +540,7 @@ function checkGameAdminFlag() {
     if (!line) return;
     diag("PoE2 has the 'Run as administrator' compatibility flag");
     engine.keyListenError =
-      "PoE2 is set to run as administrator, so Sherpa can't see Ctrl+C in game. Fix: right-click PathOfExileSteam.exe → Properties → Compatibility → untick \"Run this program as an administrator\".";
+      "PoE2 is set to run as administrator, so Augury can't see Ctrl+C in game. Fix: right-click PathOfExileSteam.exe → Properties → Compatibility → untick \"Run this program as an administrator\".";
     engine.emit();
   });
 }
@@ -554,15 +554,15 @@ function sendInventoryKey() {
   keys?.postMessage({ type: "tree-key", key: engine.p.settings.treeKey });
 }
 function startKeyListener() {
-  keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile Sherpa key listener" });
+  keys = utilityProcess.fork(join(__dirname, "keys.cjs"), [], { serviceName: "Exile's Augury key listener" });
   sendInventoryKey();
   clicksWatched = false;
   keys.on("message", (m: { type: string; message?: string; keys?: number; ctrlCombos?: string[]; key?: string; x?: number; y?: number; ctrl?: boolean }) => {
     if (m.type === "bad-inventory-key" || m.type === "bad-tree-key") {
-      engine.keyListenError = `${m.type === "bad-tree-key" ? "Passive tree" : "Inventory"} key "${m.key}" is not a key Sherpa knows. Use a letter, a digit or F1-F12.`;
+      engine.keyListenError = `${m.type === "bad-tree-key" ? "Passive tree" : "Inventory"} key "${m.key}" is not a key Augury knows. Use a letter, a digit or F1-F12.`;
       engine.emit();
     } else if (m.type === "stats") diag(`keys in the last 30 s: ${(m.keys ?? 1) - 1}, Ctrl shortcuts (key codes; C = ${46}): ${m.ctrlCombos?.join(", ") || "none"}`);
-    else if (m.type === "started") diag(`key listener started (Sherpa ${APP_VERSION}, helper process)`);
+    else if (m.type === "started") diag(`key listener started (Augury ${APP_VERSION}, helper process)`);
     else if (m.type === "first-key") diag("key listener: first key press received");
     else if (m.type === "error") {
       diag(`key listener failed: ${m.message}`);
@@ -597,7 +597,7 @@ function startKeyListener() {
     diag(`key listener stopped (code ${code})`);
     if (++keyRestarts <= 3) setTimeout(startKeyListener, 2000);
     else {
-      engine.keyListenError = "Ctrl+C detection stopped. Restart Exile Sherpa, or copy the item and use Guide → Paste from clipboard.";
+      engine.keyListenError = "Ctrl+C detection stopped. Restart Exile's Augury, or copy the item and use Guide → Paste from clipboard.";
       engine.emit();
     }
   });
@@ -608,7 +608,8 @@ function checkUpdates() {
   // Self-test: show the update banner as if this version were downloaded (no network).
   if (process.env.SHERPA_SELFTEST_UPDATE) return void (engine.update = { version: process.env.SHERPA_SELFTEST_UPDATE, ready: true, installed: true });
   if (!app.isPackaged || SCREENSHOT || DEMO) return;
-  const installed = existsSync(join(dirname(process.execPath), "Uninstall Exile Sherpa.exe"));
+  // The uninstaller is named after the product; before 0.14 that was Exile Sherpa.
+  const installed = ["Exile's Augury", "Exile Sherpa"].some((n) => existsSync(join(dirname(process.execPath), `Uninstall ${n}.exe`)));
   autoUpdater.autoDownload = installed;
   autoUpdater.autoInstallOnAppQuit = installed;
   const show = (version: string, ready: boolean) => {
@@ -738,7 +739,7 @@ function createWindow() {
     height: sh || 860,
     minWidth: sw ? 200 : 720,
     minHeight: sh ? 120 : 600,
-    title: "Exile Sherpa",
+    title: "Exile's Augury",
     backgroundColor: "#14161a",
     useContentSize: true,
     alwaysOnTop: engine.p.settings.alwaysOnTop,
@@ -809,7 +810,22 @@ app.on("second-instance", () => {
 
 if (process.platform === "win32") app.setAppUserModelId("app.exilesherpa.desktop");
 
+/** 0.14 renamed Exile Sherpa to Exile's Augury, which moved the data folder: bring the old state and price cache along once. */
+function moveOldData() {
+  if (process.env.SHERPA_USER_DATA || existsSync(statePath())) return;
+  const old = join(app.getPath("appData"), "Exile Sherpa");
+  if (!existsSync(join(old, "exile-sherpa-state.json"))) return;
+  try {
+    mkdirSync(dataDir(), { recursive: true });
+    for (const f of ["exile-sherpa-state.json", "prices-cache.json"]) if (existsSync(join(old, f))) copyFileSync(join(old, f), join(dataDir(), f));
+    diag(`moved state from ${old}`);
+  } catch (e) {
+    diag(`could not move state from ${old}: ${String(e)}`);
+  }
+}
+
 app.whenReady().then(() => {
+  moveOldData();
   engine = new Engine(sanitizePersisted(readJson(statePath())), {
     save,
     emit: (s) => {

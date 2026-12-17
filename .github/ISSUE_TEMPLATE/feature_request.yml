@@ -1,5 +1,5 @@
 name: Idea
-description: Suggest something Sherpa could do
+description: Suggest something Augury could do
 labels: [idea]
 body:
   - type: textarea

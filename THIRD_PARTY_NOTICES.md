@@ -1,6 +1,6 @@
 # Third-party notices
 
-Exile Sherpa is a fan-made tool. It is not affiliated with or endorsed by
+Exile's Augury is a fan-made tool. It is not affiliated with or endorsed by
 Grinding Gear Games. Path of Exile and Path of Exile 2 are trademarks of
 Grinding Gear Games. Game data is (c) Grinding Gear Games.
 

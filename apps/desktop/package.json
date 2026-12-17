@@ -1,10 +1,10 @@
 {
   "name": "@exile-sherpa/desktop",
-  "productName": "Exile Sherpa",
+  "productName": "Exile's Augury",
   "version": "0.13.2",
   "private": true,
   "description": "Read-only Path of Exile 2 guide coach. Not affiliated with Grinding Gear Games.",
-  "author": "Exile Sherpa contributors",
+  "author": "Exile's Augury contributors",
   "license": "AGPL-3.0-or-later",
   "main": "dist/main/main.cjs",
   "scripts": {
@@ -32,7 +32,7 @@
   },
   "build": {
     "appId": "app.exilesherpa.desktop",
-    "productName": "Exile Sherpa",
+    "productName": "Exile's Augury",
     "executableName": "Exile Sherpa",
     "directories": {
       "output": "release",
@@ -52,7 +52,7 @@
     "npmRebuild": false,
     "nodeGypRebuild": false,
     "buildDependenciesFromSource": false,
-    "artifactName": "Exile-Sherpa-${version}-win-${arch}.${ext}",
+    "artifactName": "Exiles-Augury-${version}-win-${arch}.${ext}",
     "extraResources": [
       {
         "from": "../../LICENSE",
@@ -89,7 +89,7 @@
       {
         "provider": "github",
         "owner": "Luke-JB-92",
-        "repo": "Exile-Sherpa"
+        "repo": "Exiles-Augury"
       }
     ],
     "nsis": {
@@ -99,7 +99,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Exile-Sherpa-Setup-${version}.${ext}",
+      "artifactName": "Exiles-Augury-Setup-${version}.${ext}",
       "installerIcon": "build-resources/icon.ico",
       "uninstallerIcon": "build-resources/icon.ico"
     }

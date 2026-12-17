@@ -101,7 +101,7 @@ function Overlay() {
         <img src={logoUrl} alt="" width={16} height={16} />
         {o.card ? (
           <>
-            <span className="who">{t.who || "Exile Sherpa"}</span>
+            <span className="who">{t.who || "Exile's Augury"}</span>
             {gaps}
             <span className="spacer" />
             {keys(s.settings.cardHotkey)}
