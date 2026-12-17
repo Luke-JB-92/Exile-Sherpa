@@ -29,7 +29,15 @@ writeFileSync(join(out, "traffic.csv"), csv(["date", "views", "visitors", "clone
 
 const rel = api(`${REPO}/releases?per_page=100`).filter((r) => !r.draft).sort((a, b) => a.published_at.localeCompare(b.published_at));
 const count = (r, re) => r.assets.filter((a) => re.test(a.name)).reduce((s, a) => s + a.download_count, 0);
-writeFileSync(join(out, "releases.csv"), csv(["release", "published", "installer", "zip"], rel.map((r) => ({ release: r.tag_name, published: r.published_at.slice(0, 10), installer: count(r, /\.exe$/), zip: count(r, /\.zip$/) }))));
+// Bots fetch a release in its first hours, so the counts at the first check after it appeared are the baseline;
+// what comes later is mostly people.
+(hist.downloads ??= {})[today] = Object.fromEntries(rel.map((r) => [r.tag_name, { installer: count(r, /\.exe$/), zip: count(r, /\.zip$/) }]));
+writeFileSync(histFile, JSON.stringify(hist, null, 1));
+const firstCheck = (tag) => Object.keys(hist.downloads).sort().find((d) => hist.downloads[d][tag]);
+writeFileSync(join(out, "releases.csv"), csv(["release", "published", "installer", "zip", "first_check", "installer_at_first_check", "zip_at_first_check"], rel.map((r) => {
+  const f = firstCheck(r.tag_name);
+  return { release: r.tag_name, published: r.published_at.slice(0, 10), installer: count(r, /\.exe$/), zip: count(r, /\.zip$/), first_check: f, installer_at_first_check: hist.downloads[f][r.tag_name].installer, zip_at_first_check: hist.downloads[f][r.tag_name].zip };
+})));
 
 const refs = api(`${REPO}/traffic/popular/referrers`);
 writeFileSync(join(out, "referrers.csv"), csv(["referrer", "views", "visitors"], refs.map((r) => ({ referrer: r.referrer, views: r.count, visitors: r.uniques }))));
