@@ -2,6 +2,12 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## 0.14.1 (2026-12-17)
+
+- Mod weights in item and jewel verdicts are now checked against Path of Building's own DPS and life numbers, and the ones that were off are fixed: small "increased" damage mods count less, "Gain % as extra damage" and flat accuracy count more.
+- Jewel targets weigh each mod by what it rolls on a jewel, not on any item. An Ice Shot build now aims for a Sapphire with cold penetration.
+- README screenshots show the new name.
+
 ## 0.14.0 (2026-12-17)
 
 - **Exile Sherpa is now Exile's Augury.** Another Path of Exile tool already used the old name. Your settings, guide and character move over by themselves, and the update installs over the old version. The main tab is now called Augury.

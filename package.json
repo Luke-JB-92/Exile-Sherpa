@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc -p packages/core && tsc -p packages/data && tsc -p apps/desktop",
     "build": "pnpm --filter @exile-sherpa/desktop build",
-    "dist:win": "pnpm --filter @exile-sherpa/desktop dist:win"
+    "dist:win": "pnpm --filter @exile-sherpa/desktop dist:win",
+    "pob:check": "vitest run --config tools/pob-check/vitest.config.ts"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

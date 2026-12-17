@@ -789,9 +789,11 @@ function jewelVerdict(item: Item, ctx: VerdictContext, t: Thresholds, price: num
   if (score > 0 && free > 0)
     return { verdict: "Equip", headline: "EQUIP: free jewel socket", reasons: [`You have ${plural(free)} with no jewel in ${free === 1 ? "it" : "them"}`, ...hits] };
   const worst = [...j.socketed].sort((a, b) => a.score - b.score)[0];
-  if (worst && score > worst.score + 1)
-    return { verdict: "Equip", headline: "EQUIP: better jewel", reasons: [`Better for your build than ${worst.item.name ?? worst.item.baseType} (${worst.score} vs ${score} points)`, ...hits] };
-  if (score >= 3 && j.sockets === 0)
+  // Points are modRules weights (PoB scale: 1 is about 10% more damage at a top roll).
+  const pts = (n: number) => (Math.round(n * 10) / 10).toString();
+  if (worst && score > worst.score + 0.3)
+    return { verdict: "Equip", headline: "EQUIP: better jewel", reasons: [`Better for your build than ${worst.item.name ?? worst.item.baseType} (${pts(worst.score)} vs ${pts(score)} points)`, ...hits] };
+  if (score >= 1 && j.sockets === 0)
     return { verdict: "Keep", headline: "KEEP: for your first jewel socket", reasons: [j.guideSockets ? `Your guide's tree for this stage has ${plural(j.guideSockets)}` : "Jewel sockets come later on the passive tree", ...hits] };
 
   const wanted = item.mods.filter((m) => m.kind === "explicit" && (j.weights[m.template] ?? 0) >= 2).length;

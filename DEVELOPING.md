@@ -56,6 +56,10 @@ python scripts/extract_pob.py <PathOfBuilding-PoE2> <output>
 
 The first lines of each script show exactly which files it reads.
 
+## Checking mod weights against Path of Building
+
+`pnpm pob:check` (Windows) runs your installed Path of Building PoE2 without its window (Python 3 needed) on every build saved in `Documents\Path of Building (PoE2)\Builds` (or `POB_BUILDS=<folder>`). It tries each craftable mod at its top roll on a ring and fails when a weight in `packages/core/src/modRules.ts` is far from what PoB measures. Report: `tools/pob-check/.user/report.md`. Not part of `pnpm test`.
+
 ## Ground rules
 
 These keep the app within GGG's third-party rules and the licence. They aren't up for change in a pull request:

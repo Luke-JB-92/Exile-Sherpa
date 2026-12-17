@@ -1,4 +1,4 @@
-# Exile Sherpa (now Exile's Augury): handover to the local build thread
+# Exile's Augury: handover to the local build thread
 
 > Historical handover note from December 2026 (project start). File paths in it refer to the original project folder, not this repo; the current notes are in `docs/BUILD_NOTES.md`.
 

@@ -791,6 +791,9 @@ function createWindow() {
       setTimeout(async () => {
         // SHERPA_SCROLL=<px>: scroll the page first, to check what is below the first screen
         if (process.env.SHERPA_SCROLL) await win!.webContents.executeJavaScript(`document.querySelector("main").scrollTop = ${Number(process.env.SHERPA_SCROLL)}`);
+        // Fonts load lazily: wait for them, so the brand name isn't caught in the fallback face.
+        const fonts = await win!.webContents.executeJavaScript(`document.fonts.load("18px Marcellus").then(() => document.fonts.ready).then(() => [...document.fonts].filter((f) => f.status === "error").map((f) => f.family + ":" + f.status).join(", "))`);
+        if (fonts) console.log(`[screenshot] fonts failed: ${fonts}`);
         await new Promise((r) => setTimeout(r, 200));
         const img = await win!.webContents.capturePage();
         writeFileSync(SCREENSHOT, img.toPNG());

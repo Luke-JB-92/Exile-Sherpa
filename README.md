@@ -12,7 +12,7 @@ The only official download is this repo's [Releases](https://github.com/Luke-JB-
 
 ## Showcase
 
-![Main window: stage path, gear doll with each slot coloured against the guide, and the ranked to-do list](docs/img/sherpa.png)
+![Main window: stage path, gear doll with each slot coloured against the guide, and the ranked to-do list](docs/img/augury.png)
 
 *The main window: where you are in the guide, your gear against it, and what to do before the next stage.*
 

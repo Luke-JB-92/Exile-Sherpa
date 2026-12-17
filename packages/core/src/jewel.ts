@@ -4,7 +4,10 @@
 import type { Build, Item } from "./types.js";
 import { makeMod } from "./mods.js";
 import type { CraftData } from "./craftPlan.js";
-import { buildKeywords, modRuleWeight, type KeywordContext } from "./modRules.js";
+import { buildKeywords, modMaxima, modRuleWeight, type KeywordContext } from "./modRules.js";
+
+const maxCache = new WeakMap<CraftData, Record<string, number>>();
+const maxima = (data: CraftData) => maxCache.get(data) ?? (maxCache.set(data, modMaxima(data)), maxCache.get(data)!);
 
 export type JewelBase = "Ruby" | "Emerald" | "Sapphire";
 export interface JewelWant {
@@ -59,11 +62,15 @@ export function jewelTarget(character: Build | undefined, guide: Build | undefin
   const b = guide ?? character;
   if (!b) return undefined;
   const keywords = buildKeywords(guide?.mainSkill ? guide : character?.mainSkill ? character : b, ctx);
+  const max = maxima(data);
   const rows = data.mods
     .filter(([, , , , , tags]) => tags.some((t) => /^(str|dex|int)jewel$/.test(t)))
     .map(([a, , , group, texts, tags]) => {
       const template = makeMod(low(texts[0]), "explicit").template;
-      return { affix: (a === "P" ? "prefix" : "suffix") as JewelWant["affix"], group, tags, template, text: show(texts.join(", ")), weight: texts.length === 1 ? jewelWeight(template, keywords) : 0 };
+      // A rule's weight is for the mod's best roll on any item; a jewel rolls smaller (+1% max res vs +5% on a shield).
+      const top = Math.abs(+(/-?[\d.]+/.exec(texts[0].replace(/\((-?[\d.]+)-(-?[\d.]+)\)/g, "$2"))?.[0] ?? 0));
+      const scale = top && max[template] ? Math.min(1, top / max[template]) : 1;
+      return { affix: (a === "P" ? "prefix" : "suffix") as JewelWant["affix"], group, tags, template, text: show(texts.join(", ")), weight: texts.length === 1 ? jewelWeight(template, keywords) * scale : 0 };
     });
   const weights: Record<string, number> = {};
   for (const r of rows) if (r.weight > 0) weights[r.template] = r.weight;
