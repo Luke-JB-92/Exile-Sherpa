@@ -8,3 +8,4 @@ out
 # Maxroll guide exports: a guide author's work, kept local only (see test/maxroll.test.ts)
 packages/core/test/fixtures/maxroll/
 tools/pob-check/.user/
+tools/repo-stats/.data/
