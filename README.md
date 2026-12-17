@@ -37,16 +37,19 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
 ## Features
 
 - **Follows your guide.** Import a guide as Maxroll planner `.build` exports (one file per stage) or Path of Building codes. Augury picks the stage that fits your level and shows the path from one stage to the next.
-- **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (named by quest), ascendancy trials, missing skill and support gems, gem levels and passives. The most urgent comes first, with a short line on how to fix it.
+- **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (named by quest), ascendancy trials, missing skill and support gems, gem levels and passives. The most urgent comes first, with a short line on how to fix it. The game's log doesn't record stat rewards (resistances, Spirit, life), so you tick those off once and Augury remembers them per character.
 - **Shows your gear against the guide.** A gear doll, flasks and charms included, marks each slot as a survival gap, missing guide mods, or on target. For each slot you get a poe.ninja price or a prepared trade search.
+- **Vendor search.** A search string with what this stage still misses: strict (only the guide's mods) or broad (any useful stat for levelling). Paste it into a vendor window's search box and matching items light up.
 - **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE** or **KEEP**, with the reasons:
   - It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills.
   - It also recognises good bases to craft on.
   - Flasks and charms are judged on their own numbers.
+  - On the overlay, an upgrade gets a green arrow and "Equip? Yes / No". Yes updates your gear in Augury without a new PoB export (you still equip it in game yourself).
   - Jewels are judged against the jewel your build wants. Guides don't name jewels, so Augury picks the colour and mods from your main skill, weapon and armour. It also compares them with the jewels you have socketed in Path of Building.
 - **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots. Items with rune sockets get the rune that helps your build most.
-- **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it.
+- **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it. Passives you took that the guide's stage doesn't use show red, so you know what to refund.
 - **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, your best upgrade and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
+- **Inventory frames (experimental, off by default).** Mark your inventory grid once, and each item you Ctrl+C there gets a frame coloured by verdict while the inventory is open. No screen reading: Augury uses the cursor position at your key press.
 
 ## Fair play: what Augury reads and what it doesn't
 
