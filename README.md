@@ -94,6 +94,10 @@ Use windowed fullscreen. Exclusive fullscreen draws over every other window.
 **Where are my settings?**
 In `%APPDATA%\Exile's Augury`. `diagnostics.log` in the same folder helps with bug reports.
 
+## Roadmap
+
+- **Loot filter.** A filter for your current guide stage: it highlights the guide's bases, your weapon type and defence type, good craft bases and the jewel colour you want, on top of [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2). Augury rewrites it when you reach the next stage; you re-pick it in the game's options.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
