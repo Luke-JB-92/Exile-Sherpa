@@ -4,14 +4,13 @@ All notable changes. Design decisions behind each one are numbered in [docs/BUIL
 
 ## 0.14.1 (2026-12-17)
 
-- Mod weights in item and jewel verdicts are now checked against Path of Building's own DPS and life numbers, and the ones that were off are fixed: small "increased" damage mods count less, "Gain % as extra damage" and flat accuracy count more.
-- Jewel targets weigh each mod by what it rolls on a jewel, not on any item. An Ice Shot build now aims for a Sapphire with cold penetration.
-- README screenshots show the new name.
+- Mod weights in item and jewel verdicts are checked against Path of Building's own DPS and life numbers. The ones that were off are fixed: small "increased" damage mods count less, "Gain % as extra damage" and flat accuracy count more.
+- Jewel targets weigh each mod by how high it rolls on a jewel, which picks a better jewel colour and better mods for your build.
 
 ## 0.14.0 (2026-12-17)
 
 - **Exile Sherpa is now Exile's Augury.** Another Path of Exile tool already used the old name. Your settings, guide and character move over by themselves, and the update installs over the old version. The main tab is now called Augury.
-- Item verdicts count damage for your main skill: "% increased Cold / Fire / Lightning / Chaos / Elemental / Projectile / Attack / Melee Damage", damage with your weapon type, and "Gain % of Damage as Extra". Ice Shot gets cold, projectile, attack and bow damage.
+- Item verdicts count damage for your main skill: "% increased Cold / Fire / Lightning / Chaos / Elemental / Projectile / Attack / Melee Damage", damage with your weapon type, and "Gain % of Damage as Extra". Each skill counts the damage types it uses.
 - Item verdicts also count a weapon's own critical damage bonus, "% more Spell Damage" on caster weapons, and flat armour and evasion on rings, amulets and belts.
 - A non-upgrade now lists what it would gain next to what it would lose.
 - Every item mod now counts in verdicts, for every build type: accuracy, extra arrows and projectiles, leech, recoup, mana regeneration, stun threshold, block, maximum resistances, deflection, ailments, curses, minion and ally mods, totems, traps, warcries, grenades, flask and charm mods and more. Each is weighed by whether your build uses it and how high it rolled. Jewels use the same rules.
