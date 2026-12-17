@@ -2,6 +2,11 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## Unreleased
+
+- Overlay: when a copied item is an upgrade, a green arrow (with the gain when the verdict has a percentage) appears next to the item with "Equip? Yes / No". Yes saves the item as equipped in that slot, like the gear check, so the coach stays current without a new PoB export. You still equip it in game yourself.
+- Overlay: with the inventory grid set up (inventory frames), the item pill sits in the empty bar under the inventory, right of the gold count.
+
 ## 0.13.0 (2026-12-17)
 
 - Tree tab and overlay map: passives you took that the guide's current stage doesn't use show red, and the Tree tab names them ("Attribute ×4") so you know what to refund, for example when the endgame stage respecs the campaign tree.

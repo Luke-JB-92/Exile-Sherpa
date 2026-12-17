@@ -8,7 +8,7 @@ import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { cellPrints, gridGeometry } from "@exile-sherpa/core";
+import { cellPrints, gridGeometry, validGrid } from "@exile-sherpa/core";
 import demoStage1 from "../../demo/guide-stage-1.txt";
 import demoStage2 from "../../demo/guide-stage-2.txt";
 import demoStage3 from "../../demo/guide-stage-3.txt";
@@ -232,9 +232,19 @@ let pill: BrowserWindow | null = null;
 let pillTimer: ReturnType<typeof setTimeout> | undefined;
 let pillAt = 0;
 
-/** Under the panel, or above it when it sits in the lower half of the screen. */
+/**
+ * In the empty bar under the inventory grid (right of the gold count) when the grid is calibrated,
+ * else under the panel, or above it when it sits in the lower half of the screen.
+ */
 function pillBounds() {
   const sc = overlayScale();
+  const g = engine.p.settings.inventory;
+  if (g && validGrid(g)) {
+    // Measured on Lukas's 1440p screenshot: the bar spans 19% to 70% of the grid width, about half a cell tall, just below it.
+    const { left, top, width, height, ch } = gridGeometry(g);
+    const h = Math.round(PILL_H * sc);
+    return { x: Math.round(left + width * 0.19), y: Math.round(top + height + ch * 0.43 - h / 2), width: Math.round(width * 0.51), height: h };
+  }
   const ob = overlay?.getBounds() ?? overlayBounds();
   const wa = screen.getDisplayMatching(ob).workArea;
   const width = Math.round(clamp(Math.max(ob.width, 420 * sc), 0, wa.width));
@@ -243,10 +253,10 @@ function pillBounds() {
   return { x: clamp(ob.x, wa.x, wa.x + wa.width - width), y: below ? ob.y + ob.height + 4 : ob.y - height - 4, width, height };
 }
 
-function showPill() {
-  if (!pill) {
-    pill = new BrowserWindow({
-      ...pillBounds(),
+/** A small always-on-top overlay window (item pill, Equip? marker) that never takes focus from the game. */
+function smallOverlay(bounds: Electron.Rectangle, hash: string, title: string) {
+  const w = new BrowserWindow({
+      ...bounds,
       frame: false,
       transparent: true,
       backgroundColor: "#00000000",
@@ -259,21 +269,27 @@ function showPill() {
       focusable: false,
       alwaysOnTop: true,
       show: false,
-      title: "Exile Sherpa item",
+      title,
       webPreferences: { preload: join(__dirname, "../preload/preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
-    pill.setAlwaysOnTop(true, "screen-saver");
+  w.setAlwaysOnTop(true, "screen-saver");
+  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  w.webContents.on("will-navigate", (e) => e.preventDefault());
+  w.webContents.on("console-message", (details: any, ...legacy: any[]) => {
+    const level = details?.level ?? legacy[0];
+    if (level === "error" || level === 3) consoleErrors++;
+  });
+  w.webContents.on("did-finish-load", () => w.webContents.setZoomFactor(overlayScale()));
+  w.once("ready-to-show", () => w.showInactive());
+  void w.loadFile(join(__dirname, "../renderer/overlay.html"), { hash });
+  return w;
+}
+
+function showPill() {
+  if (!pill) {
+    pill = smallOverlay(pillBounds(), "pill", "Exile Sherpa item");
     pill.setIgnoreMouseEvents(true); // shows text only, never takes the mouse
-    pill.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-    pill.webContents.on("will-navigate", (e) => e.preventDefault());
-    pill.webContents.on("console-message", (details: any, ...legacy: any[]) => {
-      const level = details?.level ?? legacy[0];
-      if (level === "error" || level === 3) consoleErrors++;
-    });
-    pill.webContents.on("did-finish-load", () => pill?.webContents.setZoomFactor(overlayScale()));
-    pill.once("ready-to-show", () => pill?.showInactive());
     pill.on("closed", () => (pill = null));
-    void pill.loadFile(join(__dirname, "../renderer/overlay.html"), { hash: "pill" });
   } else {
     pill.setBounds(pillBounds());
     pill.webContents.setZoomFactor(overlayScale());
@@ -281,6 +297,35 @@ function showPill() {
   }
   clearTimeout(pillTimer);
   pillTimer = setTimeout(() => pill?.hide(), PILL_MS);
+}
+
+// ---- Equip? marker: a small clickable card next to the item under the mouse, for a copied upgrade.
+const MARK_MS = 12_000;
+let mark: BrowserWindow | null = null;
+let markTimer: ReturnType<typeof setTimeout> | undefined;
+/** Where the mouse was at the last Ctrl+C in game: the item is under it. */
+let copyAt: { x: number; y: number } | undefined;
+
+/** Above and right of the item, inside the screen. */
+function markBounds(at: { x: number; y: number }) {
+  const sc = overlayScale();
+  const [width, height] = [Math.round(280 * sc), Math.round(72 * sc)];
+  const wa = screen.getDisplayNearestPoint(at).workArea;
+  return { x: clamp(at.x + 12, wa.x, wa.x + wa.width - width), y: clamp(at.y - height - 12, wa.y, wa.y + wa.height - height), width, height };
+}
+
+function showMark(at: { x: number; y: number }) {
+  // Takes clicks (the buttons) but never focus: the game stays the active window.
+  if (!mark) {
+    mark = smallOverlay(markBounds(at), "mark", "Exile Sherpa equip");
+    mark.on("closed", () => (mark = null));
+  } else {
+    mark.setBounds(markBounds(at));
+    mark.webContents.setZoomFactor(overlayScale());
+    mark.showInactive();
+  }
+  clearTimeout(markTimer);
+  markTimer = setTimeout(() => mark?.hide(), MARK_MS);
 }
 
 function applyOverlayScale() {
@@ -292,6 +337,7 @@ function applyOverlayScale() {
 function syncOverlay() {
   if (!engine.p.settings.overlay.enabled) {
     pill?.hide();
+    mark?.hide();
     return overlay?.hide();
   }
   if (!overlay) return createOverlay();
@@ -532,6 +578,7 @@ function startKeyListener() {
       const seq = gameWin.last?.clipSeq;
       diag(`Ctrl+C seen (watch ${engine.p.settings.clipboardWatch ? "on" : "off"}, game ${inGame ? "in front" : "not in front"})`);
       const at = inGame ? screen.getCursorScreenPoint() : undefined; // where the item is, for the inventory frames
+      copyAt = at;
       setTimeout(async () => {
         const now = await gameWin.ask();
         if (seq !== undefined && now && now.clipSeq === seq) {
@@ -610,6 +657,13 @@ async function handleCommand(cmd: SherpaCommand) {
       if (!r.canceled && r.filePaths[0]) engine.command({ type: "settings:update", settings: { pobBuildFile: r.filePaths[0] } });
       break;
     }
+    case "mark:close":
+      mark?.hide();
+      return;
+    case "verdict:equip":
+      mark?.hide();
+      engine.command(cmd);
+      return;
     case "overlay:toggle":
       engine.command({ type: "settings:update", settings: { overlay: { ...engine.p.settings.overlay, enabled: !engine.p.settings.overlay.enabled } } });
       break;
@@ -728,7 +782,7 @@ function createWindow() {
   });
   // SHERPA_TAB=overlay (with SHERPA_SCREENSHOT): draw the overlay panel in the main window, to check it without the game.
   if (process.env.SHERPA_TAB === "overlay") void win.loadFile(join(__dirname, "../renderer/overlay.html"));
-  else if (process.env.SHERPA_TAB === "pill") void win.loadFile(join(__dirname, "../renderer/overlay.html"), { hash: "pill" });
+  else if (process.env.SHERPA_TAB === "pill" || process.env.SHERPA_TAB === "mark") void win.loadFile(join(__dirname, "../renderer/overlay.html"), { hash: process.env.SHERPA_TAB });
   else void win.loadFile(join(__dirname, "../renderer/index.html"), process.env.SHERPA_TAB ? { query: { tab: process.env.SHERPA_TAB } } : undefined);
 
   if (SCREENSHOT) {
@@ -766,6 +820,8 @@ app.whenReady().then(() => {
       if (at !== pillAt) {
         pillAt = at;
         if (at && s.settings.overlay.enabled && !SCREENSHOT) showPill();
+        if (at && s.verdict?.equipSlot && copyAt && s.settings.overlay.enabled && !SCREENSHOT) showMark(copyAt);
+        else mark?.hide();
       }
       syncFrames(s);
       if (s.frames.shown !== clicksWatched) {

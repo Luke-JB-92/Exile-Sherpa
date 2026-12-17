@@ -81,7 +81,8 @@ export interface ViewState {
   frames: { shown: boolean; calibrating: 0 | 1 | 2; grid?: { x0: number; y0: number; x1: number; y1: number }; items: { col: number; row: number; w: number; h: number; tone: string; label: string; key?: string }[]; unchecked: { col: number; row: number }[] };
   /** Path of Building saved builds (file names) and the followed file's status. */
   pob: { folder?: string; builds: string[]; lastRead?: number; error?: string; warning?: string };
-  verdict?: Verdict & { itemName: string; at: number };
+  /** equipSlot: an upgrade the overlay may offer to save as equipped (Equip? Yes / No). */
+  verdict?: Verdict & { itemName: string; at: number; equipSlot?: string };
   /** Last copied items' verdicts, newest first (max 4). */
   recentVerdicts: (Verdict & { itemName: string; at: number })[];
   hint?: string;
@@ -111,6 +112,10 @@ export type SherpaCommand =
   | { type: "character:clear" }
   | { type: "settings:update"; settings: Partial<Settings> }
   | { type: "verdict:dismiss" }
+  /** Save the copied upgrade (verdict at this time) as equipped in its slot. */
+  | { type: "verdict:equip"; at: number }
+  /** Close the overlay's Equip? marker (main process). */
+  | { type: "mark:close" }
   | { type: "hint:dismiss" }
   | { type: "prices:refresh" }
   | { type: "demo:load" }

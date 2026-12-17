@@ -54,7 +54,13 @@ describe("desktop engine", () => {
     e.useCode(demo("guide-stage-2.txt"), "stage");
     e.useCode(demo("character.txt"), "character");
     expect(e.onClipboard(demo("ring-upgrade.txt"))).toBe("item");
-    expect(e.view().verdict).toMatchObject({ verdict: "Equip", slot: "Ring 2", itemName: "Storm Spiral" });
+    expect(e.view().verdict).toMatchObject({ verdict: "Equip", slot: "Ring 2", itemName: "Storm Spiral", equipSlot: "Ring 2" });
+    // "Equip? Yes" in the overlay: the ring becomes the equipped Ring 2 and is no longer an upgrade
+    e.command({ type: "verdict:equip", at: e.view().verdict!.at });
+    expect(e.view().verdict?.equipSlot).toBeUndefined();
+    expect(e.view().hint).toBe("Storm Spiral saved as your Ring 2.");
+    e.onClipboard(demo("ring-upgrade.txt"));
+    expect(e.view().verdict?.verdict).not.toBe("Equip");
   });
   it("crafting tab: copied item, currency counts, and a re-copy after an orb counts as a step", () => {
     const { e, saved } = makeEngine();

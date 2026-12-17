@@ -191,6 +191,8 @@ export class Engine {
   private pendingSummary?: string;
   /** Newest first, at most 4. */
   private verdicts: NonNullable<ViewState["verdict"]>[] = [];
+  /** Text of the last copied item, for "verdict:equip". */
+  private lastItemText?: string;
   private hint?: string;
   /** Entered town or hideout and the character wasn't refreshed since. */
   private inTown = false;
@@ -694,7 +696,10 @@ export class Engine {
         const steps = this.planLines(item, this.wantsFor(item, v.slot, sb));
         if (steps.length) v.craft = steps;
       }
-      this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now() }, ...this.verdicts].slice(0, 4);
+      // Only a clear upgrade for a gear slot is offered as "Equip?": not "UPGRADE LATER", jewels, flasks or charms.
+      const equipSlot = v.verdict === "Equip" && v.slot && v.headline.startsWith("UPGRADE:") && !/^(Flask|Charm)/.test(v.slot) ? v.slot : undefined;
+      this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now(), equipSlot }, ...this.verdicts].slice(0, 4);
+      this.lastItemText = text;
       const jewel = /Jewel/i.test(item.itemClass ?? baseClass(item.baseType) ?? "");
       this.craftCopied(item, text, v.slot ?? slotsForItem(item, baseClass(item.baseType))[0] ?? (jewel ? "Jewel" : undefined));
       const grid = this.p.settings.inventory;
@@ -937,6 +942,17 @@ export class Engine {
       case "verdict:dismiss":
         this.verdicts = [];
         break;
+      case "verdict:equip": {
+        const v = this.verdicts[0];
+        const slot = v?.equipSlot;
+        if (!slot || v.at !== cmd.at || !this.lastItemText) break;
+        this.equipped[slot] = parseItemText(this.lastItemText, { resolveBase: (n) => resolveBase(n) });
+        this.p.equipped = { ...(this.p.equipped ?? {}), [slot]: this.lastItemText };
+        this.verdicts[0] = { ...v, equipSlot: undefined };
+        this.hint = `${v.itemName} saved as your ${slot}.`;
+        this.persist();
+        break;
+      }
       case "hint:dismiss":
         this.hint = undefined;
         break;

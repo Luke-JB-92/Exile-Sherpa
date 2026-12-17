@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-600.css";
@@ -205,4 +205,37 @@ function Pill() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(location.hash === "#pill" ? <Pill /> : <Overlay />);
+/** Equip? marker: next to a copied upgrade, a green arrow with the gain and Yes / No to save it as equipped. */
+function Mark() {
+  const [s, setS] = useState<ViewState | null>(null);
+  useEffect(() => {
+    void window.sherpa.getState().then(setS);
+    return window.sherpa.onState(setS);
+  }, []);
+  const v = s?.verdict;
+  if (!v?.equipSlot) return null;
+  const gain = v.reasons.find((r) => r.startsWith("+"));
+  const pct = gain?.match(/\+\s*(\d+(?:\.\d+)?)%/)?.[1];
+  return (
+    <div className="mark">
+      <span className="arrow" title={gain?.replace(/^\+\s*/, "")}>
+        ▲{pct ? ` +${pct}%` : ""}
+      </span>
+      <div className="ask">
+        <span className="q">
+          Equip? <span className="sub">{v.equipSlot}</span>
+        </span>
+        <button className="yes" onClick={() => void send({ type: "verdict:equip", at: v.at })}>
+          Yes
+        </button>
+        <button className="no" onClick={() => void send({ type: "mark:close" })}>
+          No
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const VIEWS: Record<string, () => ReactNode> = { "#pill": Pill, "#mark": Mark };
+const View = VIEWS[location.hash] ?? Overlay;
+createRoot(document.getElementById("root")!).render(<View />);
