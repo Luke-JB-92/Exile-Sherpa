@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exile's Augury: Path of Exile 2 build guide coach and item upgrade checker</title>
+<meta name="description" content="Free desktop app for Path of Exile 2. It follows your Maxroll or Path of Building guide, ranks your next upgrades, and tells you to equip, sell, craft or salvage any item you copy with Ctrl+C. Read-only, follows GGG's tool rules.">
+<link rel="canonical" href="https://luke-jb-92.github.io/Exiles-Augury/">
+<link rel="icon" href="img/icon.ico">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Exile's Augury: a coach for Path of Exile 2">
+<meta property="og:description" content="Follows your build guide, ranks upgrades, and judges every item you copy with Ctrl+C. Free, open source, read-only.">
+<meta property="og:url" content="https://luke-jb-92.github.io/Exiles-Augury/">
+<meta property="og:image" content="https://luke-jb-92.github.io/Exiles-Augury/img/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Exile's Augury","operatingSystem":"Windows","applicationCategory":"GameApplication","description":"Desktop coach for Path of Exile 2: follows a Maxroll or Path of Building guide, ranks upgrades and judges copied items.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"downloadUrl":"https://github.com/Luke-JB-92/Exiles-Augury/releases/latest","license":"https://www.gnu.org/licenses/agpl-3.0.html","url":"https://luke-jb-92.github.io/Exiles-Augury/"}
+</script>
+<style>
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-400.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-600.woff2) format("woff2")}
+@font-face{font-family:Marcellus;font-weight:400;font-display:swap;src:url(fonts/marcellus-400.woff2) format("woff2")}
+:root{--bg:#0b0d10;--panel:#14161a;--line:#2c313b;--fg:#ece7da;--muted:#9a9ca3;--gold:#e0b866}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 Inter,system-ui,sans-serif}
+a{color:var(--gold)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+.brand{display:flex;align-items:center;gap:12px;font-family:Marcellus,serif;font-size:22px;color:var(--gold);text-decoration:none}
+nav .links a{color:var(--muted);text-decoration:none;margin-left:24px}
+nav .links a:hover{color:var(--fg)}
+.hero{padding:56px 0 40px;text-align:left}
+h1{font-family:Marcellus,serif;font-weight:400;font-size:clamp(32px,5vw,52px);line-height:1.15;margin:0 0 16px;max-width:780px}
+.lead{color:var(--muted);font-size:18px;max-width:640px;margin:0 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.btn{display:inline-block;background:var(--fg);color:var(--bg);font-weight:600;padding:12px 22px;border-radius:10px;text-decoration:none}
+.btn:hover{background:#fff}
+.sub{color:var(--muted);font-size:14px}
+.demo{margin:40px 0 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#14161a}
+.demo img{display:block;width:100%;height:auto}
+section{padding:48px 0;border-top:1px solid var(--line)}
+h2{font-family:Marcellus,serif;font-weight:400;font-size:30px;margin:0 0 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card h3{margin:0 0 8px;font-size:17px;font-weight:600}
+.card p{margin:0;color:var(--muted)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+figure{margin:0}
+figure img{width:100%;height:auto;border:1px solid var(--line);border-radius:12px;display:block}
+figcaption{color:var(--muted);font-size:14px;margin-top:8px}
+ul.rules{color:var(--muted);padding-left:20px;margin:0}
+ul.rules li{margin:6px 0}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="./"><img src="img/icon-256.png" width="32" height="32" alt="">Exile's Augury</a>
+    <div class="links"><a href="#features">Features</a><a href="#fair-play">Fair play</a><a href="https://github.com/Luke-JB-92/Exiles-Augury">GitHub</a></div>
+  </nav>
+
+  <header class="hero">
+    <h1>Know what to do next in Path of Exile 2, and whether that item is an upgrade</h1>
+    <p class="lead">Exile's Augury is a free desktop coach. Load the build guide you follow, from Maxroll or Path of Building, and it compares your character with it, ranks your next upgrades and judges every item you copy with Ctrl+C.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/Luke-JB-92/Exiles-Augury/releases/latest">Download for Windows</a>
+      <span class="sub">Free and open source (AGPL-3.0) · updates itself</span>
+    </div>
+    <div class="demo"><img src="img/demo.gif" width="900" height="170" alt="Pressing Ctrl+C on items in game: a ring gets EQUIP because it adds 62% cold resistance, a plain Sapphire Ring gets CRAFT, a weak ring gets SALVAGE"></div>
+  </header>
+
+  <section id="features">
+    <h2>What it does</h2>
+    <div class="grid">
+      <div class="card"><h3>Follows your guide</h3><p>Import Maxroll planner .build files or Path of Building codes, one per stage. It picks the stage that fits your level.</p></div>
+      <div class="card"><h3>Ranks what to do next</h3><p>Missing resistances and life, permanent bonuses you skipped, ascendancy trials, gems, gem levels and passives. The most urgent comes first.</p></div>
+      <div class="card"><h3>Judges items you copy</h3><p>Hover an item and press Ctrl+C: EQUIP, SELL, CRAFT BASE, SALVAGE or KEEP, with reasons. Every mod counts for your build, jewels too.</p></div>
+      <div class="card"><h3>Plans crafts and runes</h3><p>Currency steps toward the guide's mods on a base you own, with PoE2 1.0 rules: essences, omens and more.</p></div>
+      <div class="card"><h3>Tracks your passive tree</h3><p>The guide's nodes in order, ticked off as you allocate them, with a map to the next one.</p></div>
+      <div class="card"><h3>Optional overlay</h3><p>A small click-through card over the game with your next step, best upgrade and next passive node.</p></div>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2>Screens</h2>
+    <div class="shots">
+      <figure><img src="img/augury.png" width="1560" height="1293" loading="lazy" alt="Main window: stage path, gear doll coloured against the guide, ranked to-do list"><figcaption>Your gear against the guide, and what to do before the next stage</figcaption></figure>
+      <figure><img src="img/crafting.png" width="1560" height="1293" loading="lazy" alt="Crafting tab: a ring with prefix and suffix tiers and the next currency steps"><figcaption>Crafting steps for a base you own</figcaption></figure>
+      <figure><img src="img/tree.png" width="1560" height="1293" loading="lazy" alt="Tree tab: guide's passive path ticked off, map around the next node"><figcaption>The guide's passive path</figcaption></figure>
+      <figure><img src="img/overlay.png" width="840" height="267" loading="lazy" alt="Overlay card with the next step and best upgrade"><figcaption>The overlay over the game</figcaption></figure>
+    </div>
+    <p class="sub">Screenshots use demo data.</p>
+  </section>
+
+  <section id="fair-play">
+    <h2>Fair play</h2>
+    <ul class="rules">
+      <li>Reads the clipboard once per Ctrl+C you press, and the game's Client.txt log.</li>
+      <li>Never sends keys or mouse input to the game, never reads game memory or game files, never uses the GGG API.</li>
+      <li>Follows <a href="https://www.pathofexile.com/developer/docs#policies">GGG's rules for third-party tools</a>. All source code is <a href="https://github.com/Luke-JB-92/Exiles-Augury">on GitHub</a>.</li>
+      <li>The app isn't code-signed, so Windows SmartScreen may warn: choose More info, then Run anyway. Only download it from the GitHub Releases page.</li>
+    </ul>
+  </section>
+
+  <footer>Fan-made tool. Not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</footer>
+</div>
+</body>
+</html>
