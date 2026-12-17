@@ -39,10 +39,10 @@ describe("desktop engine", () => {
     [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
     const f = e.lootFilter()!;
     expect(f.stages).toBeGreaterThan(1);
-    expect(f.blocks).toMatch(/^Show # Exile's Augury: guide bases/);
+    expect(f.blocks).toMatch(/^Show # Exile's Augury: guide base,/);
     expect(f.blocks).toContain("AreaLevel >= 1");
     e.command({ type: "settings:update", settings: { lootFilter: { ...e.view().settings.lootFilter, guideBases: false } } });
-    expect(e.lootFilter()!.blocks).not.toContain("guide bases");
+    expect(e.lootFilter()!.blocks).not.toContain("guide base,");
   });
   it("clipboard PoB code -> choice -> guide stage / character -> ranked panels", () => {
     const { e, saved } = makeEngine();

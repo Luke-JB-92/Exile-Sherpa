@@ -105,7 +105,15 @@ export interface ViewState {
   trail?: Trail & { unspent: number };
   keyListenError?: string;
   /** Loot filter: the game's filter folder, the .filter files in it (bases to pick), when the file was last written. */
-  lootFilter: { folder?: string; bases: string[]; written?: number; stages: number; error?: string };
+  lootFilter: {
+    folder?: string;
+    bases: string[];
+    written?: number;
+    stages: number;
+    error?: string;
+    /** What each stage's rules show, for the Loot filter tab (current: the stage band the character is in). */
+    preview: { label: string; area: string; current: boolean; rules: { why: string; guide: boolean; name: string; kind: string }[] }[];
+  };
   errors: string[];
   knownLeagues: string[];
   defaultLogPaths: string[];

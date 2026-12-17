@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FILTER_RULES, filterBands, lootFilterBlocks, lootFilterFile, type Build, type Guide, type Item } from "../src/index.js";
+import { DEFAULT_FILTER_RULES, filterBands, lootFilterBlocks, lootFilterFile, lootFilterRules, type Build, type Guide, type Item } from "../src/index.js";
 
 const item = (baseType: string, rarity: Item["rarity"] = "Rare") => ({ baseType, rarity, mods: [] }) as unknown as Item;
-const build = (items: Record<string, Item>, mainSkill?: string) => ({ items, mainSkill }) as unknown as Build;
+const build = (items: Record<string, Item>, mainSkill?: string, gemLevel = 0) =>
+  ({ items, mainSkill, skills: gemLevel ? [{ enabled: true, gems: [{ name: mainSkill, level: gemLevel, enabled: true, support: false }] }] : [] }) as unknown as Build;
 const data = {
   defenceBase: (b: string) => ({ "Silk Robe": [0, 0, 60], "Wrapped Cap": [0, 0, 20], "Leather Vest": [0, 40, 0] })[b],
   skillWeapons: (s: string) => ({ "Ice Shot": ["Bow"], Spark: undefined })[s],
@@ -26,7 +27,7 @@ describe("loot filter", () => {
     const b = build({ "Body Armour": item("Silk Robe"), Helmet: item("Wrapped Cap"), Gloves: item("Skull Gloves", "Unique"), "Weapon 1": item("Gemini Bow") }, "Ice Shot");
     const out = lootFilterBlocks([{ label: "Act 2", min: 15, max: 30, build: b, jewel: "Sapphire" }], DEFAULT_FILTER_RULES, data);
     expect(out).toContain('BaseType == "Silk Robe" "Wrapped Cap" "Gemini Bow"');
-    expect(out).not.toContain("Skull Gloves");
+    expect(out).not.toMatch(/Rarity Normal Magic Rare\n\tBaseType == [^\n]*Skull Gloves/);
     expect(out).toContain('Class == "Body Armours"');
     expect(out).toMatch(/Class == "Gloves"[^]*BaseArmour 0\n\tBaseEvasion 0\n\tBaseEnergyShield > 0/);
     expect(out).toContain('Class == "Bows"');
@@ -42,6 +43,37 @@ describe("loot filter", () => {
     expect(out).toContain("ItemLevel >= 80");
     expect(out).not.toContain("AreaLevel <=");
     expect(out).not.toContain("BaseType ==");
+  });
+  it("blocks: unique bases, flasks and charms, uncut gems at the main skill's level, runes", () => {
+    const b = build({ Gloves: item("Skull Gloves", "Unique"), "Flask 1": item("Medium Life Flask", "Magic"), "Charm 1": item("Thawing Charm", "Normal") }, "Ice Shot", 11);
+    const out = lootFilterBlocks([{ label: "Act 2", min: 15, max: 30, build: b, runes: ["Storm Rune", "Storm Rune", "Iron Rune"] }], DEFAULT_FILTER_RULES, data);
+    expect(out).toMatch(/Rarity Unique\n\tBaseType == "Skull Gloves"/);
+    expect(out).toContain('BaseType == "Medium Life Flask" "Thawing Charm"');
+    expect(out).toContain('BaseType == "Uncut Skill Gem"\n\tGemLevel >= 11');
+    expect(out).toContain('Class == "Augment"\n\tBaseType == "Storm Rune" "Iron Rune"');
+  });
+  it("rules: preview examples come from the guide, gold for what it names", () => {
+    const b = build({ "Body Armour": item("Silk Robe"), Belt: item("Heavy Belt", "Unique") }, "Ice Shot", 9);
+    const r = lootFilterRules({ label: "x", min: 1, max: 30, build: b, runes: ["Storm Rune"] }, DEFAULT_FILTER_RULES, data);
+    expect(r.map((x) => [x.rule, x.example.name, x.example.kind, x.guide])).toEqual([
+      ["guideBases", "Silk Robe", "Rare", true],
+      ["craftBases", "Helmet", "Normal", false],
+      ["craftBases", "Body Armour", "Normal", false],
+      ["craftBases", "Gloves", "Normal", false],
+      ["craftBases", "Boots", "Normal", false],
+      ["weapons", "Bow", "Rare", false],
+      ["uniques", "Heavy Belt", "Unique", true],
+      ["gems", "Uncut Skill Gem (Level 9)", "Gem", false],
+      ["runes", "Storm Rune", "Currency", false],
+    ]);
+  });
+  it("rules: preview examples skip the guide's own bases and match the defence type", () => {
+    const d = { ...data, basesOfType: (t: string) => ({ "Body Armour": ["Silk Robe", "Leather Vest", "Plain Robe"], Bow: ["Gemini Bow", "Crude Bow"] })[t] ?? [] };
+    d.defenceBase = (b: string) => ({ "Silk Robe": [0, 0, 60], "Leather Vest": [0, 40, 0], "Plain Robe": [0, 0, 30] })[b];
+    const b = build({ "Body Armour": item("Silk Robe"), "Weapon 1": item("Gemini Bow") }, "Ice Shot");
+    const r = lootFilterRules({ label: "x", min: 1, max: 30, build: b }, DEFAULT_FILTER_RULES, d);
+    expect(r.find((x) => x.why.startsWith("body armour"))?.example.name).toBe("Plain Robe");
+    expect(r.find((x) => x.rule === "weapons")?.example.name).toBe("Crude Bow");
   });
   it("file: Augury's blocks go above the base filter", () => {
     const f = lootFilterFile("Show # x", "Show # base", "guide");

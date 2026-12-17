@@ -54,9 +54,11 @@ import {
   modMaxima,
   filterBands,
   lootFilterBlocks,
+  lootFilterRules,
+  type LootFilterStage,
   DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
 /** Best roll of every mod template, to weigh a copied mod against a full roll. */
@@ -346,22 +348,57 @@ export class Engine {
     this.pobInfo = { ...this.pobInfo, ...info };
   }
 
-  private filterInfo: ViewState["lootFilter"] = { bases: [], stages: 0 };
+  private filterInfo: Omit<ViewState["lootFilter"], "preview"> = { bases: [], stages: 0 };
   setFilterInfo(info: Partial<ViewState["lootFilter"]>) {
     this.filterInfo = { ...this.filterInfo, ...info };
   }
-  /** Augury's loot filter blocks for the whole guide (one band per campaign stage, the current stage for maps); undefined without a guide. */
-  lootFilter(): { blocks: string; stages: number } | undefined {
+  /** One filter stage per area-level band: campaign stages, then the current stage for maps. */
+  private filterStages(): LootFilterStage[] {
     const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
     const current = pickStage(this.p.guide, level, this.p.settings.stageOverride);
-    const stages = filterBands(this.p.guide, current).flatMap((b) => {
+    return filterBands(this.p.guide, current).flatMap((b) => {
       const build = this.stageBuild(b.stage, b.stage.level);
-      return build ? [{ label: b.stage.label, min: b.min, max: b.max, build, jewel: this.jewel(build)?.base }] : [];
+      return build
+        ? [{ label: b.stage.label, min: b.min, max: b.max, build, jewel: this.jewel(build)?.base, runes: [b.min, b.max ?? 100].flatMap((lv) => this.stageRunes(b.stage, build, lv)) }]
+        : [];
     });
-    if (!stages.length) return undefined;
-    const data = { defenceBase, skillWeapons, classOf: baseClass };
-    return { blocks: lootFilterBlocks(stages, this.p.settings.lootFilter, data, this.p.settings.thresholds.craftBaseMinItemLevel), stages: stages.length };
   }
+  private readonly filterData = { defenceBase, skillWeapons, classOf: baseClass, basesOfType };
+  /** Augury's loot filter blocks for the whole guide; undefined without a guide. */
+  lootFilter(): { blocks: string; stages: number } | undefined {
+    const stages = this.filterStages();
+    if (!stages.length) return undefined;
+    return { blocks: lootFilterBlocks(stages, this.p.settings.lootFilter, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel), stages: stages.length };
+  }
+  private filterPreview(): ViewState["lootFilter"]["preview"] {
+    const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
+    return this.filterStages().map((st) => ({
+      label: st.label,
+      area: `area ${st.min}${st.max !== undefined ? `-${st.max}` : "+"}`,
+      current: level >= st.min && (st.max === undefined || level <= st.max),
+      rules: lootFilterRules(st, this.p.settings.lootFilter, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel).map((r) => ({ why: r.why, guide: r.guide, ...r.example })),
+    }));
+  }
+  private runeCache = new Map<string, string[]>();
+  /** The rune the rune advisor picks for each non-unique guide item (with one rune socket), for a character of this level. */
+  private stageRunes(st: GuideStage, build: Build, level: number): string[] {
+    const key = `${st.id}|${st.code.length}|${level}`;
+    let out = this.runeCache.get(key);
+    if (!out) {
+      out = [];
+      for (const slot of ["Weapon 1", "Weapon 2", "Body Armour", "Helmet", "Gloves", "Boots"]) {
+        const it = build.items[slot];
+        if (!it || it.rarity === "Unique") continue;
+        const item = { ...it, sockets: "S", mods: it.mods.filter((m) => m.kind !== "rune") };
+        // The guide as the character: the rune depends on the stage only, so the filter doesn't change with your gear.
+        const step = runeStep(item, slot, { ...this.verdictCtx(item, build), character: { ...build, level } }, craftData);
+        if (step) out.push(step.currency);
+      }
+      this.runeCache.set(key, out);
+    }
+    return out;
+  }
+
 
   /** Gear check: a copied equipment item goes into its slot (rings: Ring 1, then Ring 2). */
   private equipItem(text: string) {
@@ -562,7 +599,7 @@ export class Engine {
       update: this.update,
       trail: this.trailView(stageBuild, level),
       keyListenError: this.keyListenError,
-      lootFilter: this.filterInfo,
+      lootFilter: { ...this.filterInfo, preview: this.filterPreview() },
       errors: this.errors.slice(-3),
       knownLeagues: KNOWN_LEAGUES,
       defaultLogPaths: this.io.defaultLogPaths ?? [],

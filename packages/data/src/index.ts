@@ -113,6 +113,11 @@ export function weaponBase(baseType: string): BaseInfo["w"] {
 }
 
 /** Base defences of an armour piece, or undefined. */
+/** Every base of a PoB base type ("Helmet", "Bow"), in PoB's order. */
+export function basesOfType(type: string): string[] {
+  return Object.keys(bases).filter((k) => bases[k].type === type);
+}
+
 export function defenceBase(baseType: string): BaseInfo["d"] {
   return bases[baseType]?.d ?? bases[resolveBase(baseType) ?? ""]?.d;
 }

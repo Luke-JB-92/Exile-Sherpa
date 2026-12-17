@@ -6,9 +6,9 @@ import { CraftingTab } from "./crafting";
 import { PANEL, box } from "./panel";
 import { TreeTab } from "./tree";
 
-type Tab = "coach" | "craft" | "tree" | "guide" | "settings";
-const TABS: Tab[] = ["coach", "craft", "tree", "guide", "settings"];
-const TAB_NAME: Record<Tab, string> = { coach: "Augury", craft: "Crafting", tree: "Tree", guide: "Guide", settings: "Settings" };
+type Tab = "coach" | "craft" | "tree" | "guide" | "filter" | "settings";
+const TABS: Tab[] = ["coach", "craft", "tree", "guide", "filter", "settings"];
+const TAB_NAME: Record<Tab, string> = { coach: "Augury", craft: "Crafting", tree: "Tree", guide: "Guide", filter: "Loot filter", settings: "Settings" };
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
 
 /** Reads Maxroll .build files picked or dropped by the user and hands them to the engine. */
@@ -25,7 +25,7 @@ export function App() {
     void window.sherpa.getState().then(setState);
     return window.sherpa.onState(setState);
   }, []);
-  // Ctrl+1..5 switch tabs inside this window (Augury and Crafting get switched a lot).
+  // Ctrl+1..6 switch tabs inside this window (Augury and Crafting get switched a lot).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = TABS[Number(e.key) - 1];
@@ -106,6 +106,7 @@ export function App() {
         {tab === "craft" && <CraftingTab s={state} />}
         {tab === "tree" && <TreeTab s={state} />}
         {tab === "guide" && <GuideTab s={state} />}
+        {tab === "filter" && <LootFilterTab s={state} />}
         {tab === "settings" && <SettingsTab s={state} />}
       </main>
       <footer className="notice">
@@ -926,7 +927,6 @@ function SettingsTab({ s }: { s: ViewState }) {
           {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}
         </div>
       </section>
-      <LootFilterPanel s={s} />
       <section className="panel">
         <h2>Thresholds</h2>
         <Num label="Resistance cap (%)" value={st.thresholds.resCap} onChange={(v) => th("resCap", v)} />
@@ -962,7 +962,62 @@ const FILTER_RULES: [keyof LootFilterRules, string][] = [
   ["craftBases", "Armour bases with your defence type, to craft on"],
   ["weapons", "Weapons your main skill can use"],
   ["jewels", "Jewels in your colour"],
+  ["uniques", "Bases of your guide's uniques (filters can't tell uniques apart by name)"],
+  ["flasks", "Your guide's flasks and charms"],
+  ["gems", "Uncut skill gems at your main skill's gem level or higher"],
+  ["runes", "Runes that suit your guide's gear"],
 ];
+
+// The game's label text colours, to show drops as they look on the ground.
+const DROP_COLOUR: Record<string, string> = { Normal: "#c8c8c8", Magic: "#8888ff", Rare: "#ffff77", Unique: "#af6025", Gem: "#1ba29b", Currency: "#aa9e82" };
+
+function LootFilterTab({ s }: { s: ViewState }) {
+  const bands = s.lootFilter.preview;
+  const [pick, setPick] = useState<number>();
+  const at = pick ?? Math.max(0, bands.findIndex((b) => b.current));
+  const band = bands[at];
+  return (
+    <>
+      <section className="panel">
+        <h2>How drops look</h2>
+        {!band ? (
+          <p className="muted">Load a guide to see what the filter highlights.</p>
+        ) : (
+          <>
+            <div className="row filter-stages">
+              {bands.map((b, i) => (
+                <button key={i} className={i === at ? "active" : undefined} onClick={() => setPick(i)}>
+                  {b.label} <span className="muted">({b.area})</span>
+                </button>
+              ))}
+            </div>
+            <div className="drop-ground">
+              {band.rules.map((r, i) => (
+                <div className="drop" key={i}>
+                  <span className={r.guide ? "drop-label guide" : "drop-label fit"} style={{ color: DROP_COLOUR[r.kind] }}>
+                    {r.name}
+                  </span>
+                  <span className={r.guide ? "drop-why guide" : "drop-why fit"}>
+                    {r.guide ? "★" : "●"} {r.why}
+                  </span>
+                </div>
+              ))}
+              <div className="drop">
+                <span className="drop-label plain">Iron Greaves</span>
+                <span className="drop-why">everything else keeps the base filter's look</span>
+              </div>
+            </div>
+            <p className="muted">
+              Gold border and a yellow star on the minimap: what your guide names. Green border and a green circle: the other rules. Text colours are the
+              game's own (white normal, blue magic, yellow rare, orange unique).
+            </p>
+          </>
+        )}
+      </section>
+      <LootFilterPanel s={s} />
+    </>
+  );
+}
 
 function LootFilterPanel({ s }: { s: ViewState }) {
   const lf = s.settings.lootFilter;
@@ -970,7 +1025,7 @@ function LootFilterPanel({ s }: { s: ViewState }) {
   const set = (v: Partial<Settings["lootFilter"]>) => send({ type: "settings:update", settings: { lootFilter: { ...lf, ...v } } });
   return (
     <section className="panel">
-      <h2>Loot filter</h2>
+      <h2>Filter settings</h2>
       <label className="check">
         <input type="checkbox" checked={lf.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Write a loot filter for my guide (ExilesAugury.filter in the
         game's folder)
@@ -998,7 +1053,7 @@ function LootFilterPanel({ s }: { s: ViewState }) {
             </label>
           ))}
           <p className="muted">
-            Guide bases get a gold border and a star on the minimap; the others a green border.{" "}
+            What your guide names (bases, uniques, flasks and charms) gets a gold border and a star on the minimap; the rest a green border.{" "}
             {f.error
               ? f.error
               : f.written
