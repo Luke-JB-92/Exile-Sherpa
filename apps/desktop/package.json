@@ -33,7 +33,7 @@
   "build": {
     "appId": "app.exilesherpa.desktop",
     "productName": "Exile's Augury",
-    "executableName": "Exile Sherpa",
+    "executableName": "Exiles Augury",
     "directories": {
       "output": "release",
       "buildResources": "build-resources"

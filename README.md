@@ -59,7 +59,7 @@ Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 
 1. From [Releases](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest), download one of these:
    - **Installer:** `Exiles-Augury-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall. It updates itself: new versions download in the background and install when you restart.
-   - **Portable:** `Exiles-Augury-<version>-win-x64.zip`. Unzip it anywhere and run `Exile Sherpa.exe`. It tells you when a new version is out, but you download it yourself.
+   - **Portable:** `Exiles-Augury-<version>-win-x64.zip`. Unzip it anywhere and run `Exiles Augury.exe`. It tells you when a new version is out, but you download it yourself.
 2. In **Guide**, import your guide's `.build` files or PoB codes.
 3. In **Settings**, paste your character's PoB code, or point Augury at your saved PoB build so it updates whenever you save there.
 4. Play in **windowed fullscreen** if you want the overlay.

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Exile's Augury: a read-only desktop coach for Path of Exile 2. It compares the user's character with a guide (one stage per level band), ranks the next activities and gear slots, and gives a verdict (EQUIP / SELL / SALVAGE / CRAFT) for items copied in game with Ctrl+C. Owner: Lukas. Full history and decisions: `docs/HANDOVER.md` and `docs/BUILD_NOTES.md`.
 
-Renamed from Exile Sherpa on 17 Dec 2026 (another PoE tool had the name first). Internal names keep "sherpa" on purpose: the `@exile-sherpa/*` packages, `SHERPA_*` env vars, `sherpa:*` IPC, the app id `app.exilesherpa.desktop` and the exe name `Exile Sherpa.exe` (both needed so 0.13 installs update in place and keep their shortcuts).
+Renamed from Exile Sherpa on 17 Dec 2026 (another PoE tool had the name first). Internal names keep "sherpa" on purpose: the `@exile-sherpa/*` packages, `SHERPA_*` env vars, `sherpa:*` IPC, the app id `app.exilesherpa.desktop` (needed so 0.13 installs update in place).
 
 ## Hard rules (from Lukas, never break)
 
