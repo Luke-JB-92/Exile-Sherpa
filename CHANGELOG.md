@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.14.0 (2026-12-17)
 
 - **Exile Sherpa is now Exile's Augury.** Another Path of Exile tool already used the old name. Your settings, guide and character move over by themselves, and the update installs over the old version. The main tab is now called Augury.
 - Item verdicts count damage for your main skill: "% increased Cold / Fire / Lightning / Chaos / Elemental / Projectile / Attack / Melee Damage", damage with your weapon type, and "Gain % of Damage as Extra". Ice Shot gets cold, projectile, attack and bow damage.

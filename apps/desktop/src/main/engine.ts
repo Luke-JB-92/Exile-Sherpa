@@ -59,7 +59,7 @@ import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 /** Best roll of every mod template, to weigh a copied mod against a full roll. */
 const MOD_MAX = modMaxima(craftData);
 
-export const APP_VERSION = "0.13.2";
+export const APP_VERSION = "0.14.0";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
 function textKey(text: string): string {
   let h = 5381;
