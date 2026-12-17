@@ -1,5 +1,5 @@
 // Types shared by main, preload and renderer. Type-only: no runtime imports.
-import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail } from "@exile-sherpa/core";
+import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail, LootFilterRules } from "@exile-sherpa/core";
 
 export interface Settings {
   league: string;
@@ -32,6 +32,14 @@ export interface Settings {
   stageOverride: string | null;
   thresholds: Thresholds;
   overlay: OverlaySettings;
+  lootFilter: LootFilterSettings;
+}
+
+export interface LootFilterSettings extends LootFilterRules {
+  /** Write ExilesAugury.filter into the game's folder (off by default: the only file the app writes outside its own folder). */
+  enabled: boolean;
+  /** Base filter: "" = NeverSink's Regular filter shipped with the app, else a .filter file name in the game's folder. */
+  base: string;
 }
 
 export interface OverlaySettings {
@@ -96,6 +104,8 @@ export interface ViewState {
   /** The guide's passive path for the current stage, with points to spend (same count as the "unspent" step). */
   trail?: Trail & { unspent: number };
   keyListenError?: string;
+  /** Loot filter: the game's filter folder, the .filter files in it (bases to pick), when the file was last written. */
+  lootFilter: { folder?: string; bases: string[]; written?: number; stages: number; error?: string };
   errors: string[];
   knownLeagues: string[];
   defaultLogPaths: string[];

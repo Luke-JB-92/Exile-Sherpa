@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
+import type { LootFilterRules } from "@exile-sherpa/core";
 import logoUrl from "../../branding/logo.svg";
 import { CraftingTab } from "./crafting";
 import { PANEL, box } from "./panel";
@@ -925,6 +926,7 @@ function SettingsTab({ s }: { s: ViewState }) {
           {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}
         </div>
       </section>
+      <LootFilterPanel s={s} />
       <section className="panel">
         <h2>Thresholds</h2>
         <Num label="Resistance cap (%)" value={st.thresholds.resCap} onChange={(v) => th("resCap", v)} />
@@ -943,15 +945,71 @@ function SettingsTab({ s }: { s: ViewState }) {
         </p>
         <p>
           Read-only: it reads Client.txt, your saved Path of Building build, and the clipboard once each time you press Ctrl+C. No game memory, no automated input,
-          no GGG API.
+          no GGG API. The one file it writes in the game's folder is ExilesAugury.filter, and only when you turn on the loot filter.
         </p>
         <p>Not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
         <p>
-          Uses data from Path of Building Community (PoE2, MIT), trade stat ids from Exiled Exchange 2 (MIT) and prices from poe.ninja. See THIRD_PARTY_NOTICES.md in
+          Uses data from Path of Building Community (PoE2, MIT), trade stat ids from Exiled Exchange 2 (MIT), NeverSink's loot filter (MIT) and prices from poe.ninja. See THIRD_PARTY_NOTICES.md in
           the install folder.
         </p>
       </section>
     </>
+  );
+}
+
+const FILTER_RULES: [keyof LootFilterRules, string][] = [
+  ["guideBases", "Your guide's bases"],
+  ["craftBases", "Armour bases with your defence type, to craft on"],
+  ["weapons", "Weapons your main skill can use"],
+  ["jewels", "Jewels in your colour"],
+];
+
+function LootFilterPanel({ s }: { s: ViewState }) {
+  const lf = s.settings.lootFilter;
+  const f = s.lootFilter;
+  const set = (v: Partial<Settings["lootFilter"]>) => send({ type: "settings:update", settings: { lootFilter: { ...lf, ...v } } });
+  return (
+    <section className="panel">
+      <h2>Loot filter</h2>
+      <label className="check">
+        <input type="checkbox" checked={lf.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Write a loot filter for my guide (ExilesAugury.filter in the
+        game's folder)
+      </label>
+      <p className="muted">
+        Highlights what your guide needs, on top of a normal loot filter. Every campaign stage gets its own rules by area level, so the file stays the same while you
+        level. In maps it follows your current stage. It never hides anything: the base filter decides that.
+      </p>
+      {lf.enabled && (
+        <>
+          <label className="field">
+            Base filter
+            <select value={lf.base} onChange={(e) => set({ base: e.target.value })}>
+              <option value="">NeverSink's Regular filter (comes with the app)</option>
+              {[...new Set([...f.bases, ...(lf.base ? [lf.base] : [])])].map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </label>
+          {FILTER_RULES.map(([k, label]) => (
+            <label className="check" key={k}>
+              <input type="checkbox" checked={lf[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {label}
+            </label>
+          ))}
+          <p className="muted">
+            Guide bases get a gold border and a star on the minimap; the others a green border.{" "}
+            {f.error
+              ? f.error
+              : f.written
+                ? `Written at ${new Date(f.written).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} for ${f.stages} stage${f.stages === 1 ? "" : "s"}. In game, pick ExilesAugury once under Options > UI (scroll down to the item filter). After you load another guide or change these settings, press the reload button next to it.`
+                : s.guide.stages.length
+                  ? "Writing..."
+                  : "Load a guide first."}
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 

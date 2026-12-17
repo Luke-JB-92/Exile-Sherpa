@@ -8,7 +8,8 @@ import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { cellPrints, gridGeometry, validGrid } from "@exile-sherpa/core";
+import { cellPrints, gridGeometry, lootFilterFile, validGrid } from "@exile-sherpa/core";
+import neverSinkRegular from "./neversink-regular.filter.txt";
 import demoStage1 from "../../demo/guide-stage-1.txt";
 import demoStage2 from "../../demo/guide-stage-2.txt";
 import demoStage3 from "../../demo/guide-stage-3.txt";
@@ -100,6 +101,56 @@ function registerHotkeys() {
     }
   }
   engine.hotkeyError = errors.join(" ") || undefined;
+}
+
+// ---- Loot filter: ExilesAugury.filter in the game's folder = Augury's blocks above a base filter. Only written when on in Settings.
+const FILTER_NAME = "ExilesAugury.filter";
+// A test state folder (SHERPA_USER_DATA) gets its own game folder, so test runs never write into the real one.
+const filterFolder = () => join(process.env.SHERPA_USER_DATA ?? app.getPath("documents"), "My Games", "Path of Exile 2");
+let filterWritten = "";
+
+function listFilters(): string[] {
+  try {
+    return readdirSync(filterFolder()).filter((f) => f.toLowerCase().endsWith(".filter") && f !== FILTER_NAME).sort((a, b) => a.localeCompare(b));
+  } catch {
+    return [];
+  }
+}
+
+/** Rewrites the filter when its content changed (guide, stage for maps, settings or base filter). */
+function syncFilter(s: ViewState) {
+  const lf = s.settings.lootFilter;
+  if (!lf.enabled || (SCREENSHOT && !process.env.SHERPA_USER_DATA)) return void (filterWritten = "");
+  const folder = filterFolder();
+  const set = (info: Partial<ViewState["lootFilter"]>) => setImmediate(() => (engine.setFilterInfo(info), engine.emit()));
+  const out = engine.lootFilter();
+  if (!out) return void (filterWritten = "");
+  let base = neverSinkRegular;
+  if (lf.base) {
+    // A file name in the game's folder only, never a path.
+    if (basename(lf.base) !== lf.base || !lf.base.toLowerCase().endsWith(".filter")) return;
+    try {
+      base = readFileSync(join(folder, lf.base), "utf8");
+    } catch {
+      if (s.lootFilter.error?.startsWith(lf.base)) return;
+      return set({ error: `${lf.base} can't be read: pick another base filter` });
+    }
+  }
+  const text = lootFilterFile(out.blocks, base, `${s.guide.name}, base ${lf.base || "NeverSink's filter 2 - 1-REGULAR (bundled)"}`);
+  if (text === filterWritten) return;
+  if (!existsSync(folder)) {
+    if (s.lootFilter.error?.startsWith("Path of Exile 2")) return;
+    return set({ folder, error: "Path of Exile 2's folder (Documents\\My Games\\Path of Exile 2) wasn't found: start the game once" });
+  }
+  filterWritten = text; // also on failure: retried when the content changes, not on every update
+  try {
+    const tmp = join(folder, `${FILTER_NAME}.tmp`);
+    writeFileSync(tmp, text, "utf8");
+    renameSync(tmp, join(folder, FILTER_NAME));
+    set({ folder, bases: listFilters(), written: Date.now(), stages: out.stages, error: undefined });
+  } catch (e) {
+    set({ folder, error: `Couldn't write ${FILTER_NAME}: ${(e as Error).message}` });
+  }
 }
 
 // ---- Path of Building watcher: follow one saved build file; a save there refreshes the character.
@@ -843,6 +894,7 @@ app.whenReady().then(() => {
         else mark?.hide();
       }
       syncFrames(s);
+      syncFilter(s);
       if (s.frames.shown !== clicksWatched) {
         clicksWatched = s.frames.shown; // clicks are only passed on while the inventory is open
         keys?.postMessage({ type: "watch-clicks", on: clicksWatched });
@@ -863,6 +915,8 @@ app.whenReady().then(() => {
   registerHotkeys();
   listPobBuilds();
   setInterval(listPobBuilds, 30_000);
+  engine.setFilterInfo({ folder: filterFolder(), bases: listFilters() });
+  setInterval(() => engine.setFilterInfo({ bases: listFilters() }), 30_000);
   watchPob();
   startLogTail();
   if (DEMO) loadDemo();

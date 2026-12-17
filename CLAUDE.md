@@ -8,7 +8,7 @@ Renamed from Exile Sherpa on 17 Dec 2026 (another PoE tool had the name first). 
 
 ## Hard rules (from Lukas, never break)
 
-- Read-only. No automated mouse or keyboard input. No reading game memory or game files: only `Client.txt` and the clipboard. No GGG API. No scraping maxroll.gg (the user exports `.build` / PoB files himself and imports them).
+- Read-only. No automated mouse or keyboard input. No reading game memory or game files: only `Client.txt` and the clipboard. No GGG API. No scraping maxroll.gg (the user exports `.build` / PoB files himself and imports them). One write is allowed (Lukas, 17 Dec 2026): `ExilesAugury.filter` in the game's filter folder, only when the loot filter is on.
 - Never touch PoE2 itself (no clicks or typing into the game, also not with computer use). Lukas does the in-game steps.
 - Don't copy code under GPL/AGPL or with an unclear licence. LGPL libraries shipped unmodified as separate, replaceable files are OK (Lukas, 14 Dec 2026; libuiohook via uiohook-napi). MIT data is fine when credited in `THIRD_PARTY_NOTICES.md` and in `ATTRIBUTION` (`packages/data/src/index.ts`).
 - Never present the app as official: keep "Not affiliated with or endorsed by Grinding Gear Games" in the main window footer and in Settings > About. The overlay card has no "fan-made" tag.
@@ -31,7 +31,7 @@ pnpm --filter @exile-sherpa/desktop start   # run Electron from dist (build firs
 pnpm dist:win                               # apps/desktop/release: Exiles-Augury-Setup-<ver>.exe and Exiles-Augury-<ver>-win-x64.zip
 ```
 
-Desktop env vars: `SHERPA_DEMO=1` (load demo data), `SHERPA_USER_DATA=<dir>` (separate state folder), `SHERPA_SCREENSHOT=<file.png>` (capture window and exit; exit code 2 if the renderer logged errors), `SHERPA_TAB=coach|craft|tree|guide|settings|overlay|pill|mark`, `SHERPA_SELFTEST_CLIPBOARD=1`, `SHERPA_DEMO_TREE=1` (with `SHERPA_DEMO`: synthetic passive path for the Tree tab), `SHERPA_DEMO_ITEM=<file>` (with `SHERPA_DEMO`: copy this item text instead of the demo ring), `SHERPA_SIZE=WxH` (window size; with `SHERPA_TAB=overlay` or `pill` it shows that window at that size). README screenshots: demo data, `offline: true` and a non-existent `clientTxtPath` in a scratch `SHERPA_USER_DATA` state, so no character name shows. Use `SHERPA_DEMO=1 SHERPA_SCREENSHOT=...` to verify UI changes with no console errors.
+Desktop env vars: `SHERPA_DEMO=1` (load demo data), `SHERPA_USER_DATA=<dir>` (separate state folder; the loot filter is written under it too, never into the real game folder), `SHERPA_SCREENSHOT=<file.png>` (capture window and exit; exit code 2 if the renderer logged errors), `SHERPA_TAB=coach|craft|tree|guide|settings|overlay|pill|mark`, `SHERPA_SELFTEST_CLIPBOARD=1`, `SHERPA_DEMO_TREE=1` (with `SHERPA_DEMO`: synthetic passive path for the Tree tab), `SHERPA_DEMO_ITEM=<file>` (with `SHERPA_DEMO`: copy this item text instead of the demo ring), `SHERPA_SIZE=WxH` (window size; with `SHERPA_TAB=overlay` or `pill` it shows that window at that size). README screenshots: demo data, `offline: true` and a non-existent `clientTxtPath` in a scratch `SHERPA_USER_DATA` state, so no character name shows. Use `SHERPA_DEMO=1 SHERPA_SCREENSHOT=...` to verify UI changes with no console errors.
 
 Logo change: from `apps/desktop`, `node ../../scripts/render-logo.cjs branding/logo.svg build-resources`, then copy `icon-512.png` to `icon.png`.
 

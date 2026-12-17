@@ -14,6 +14,7 @@ export * from "./ninja.js";
 export const ATTRIBUTION = [
   "Passive tree, item base and gem data: Path of Building Community (PoE2), MIT licence, https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2. Game data (c) Grinding Gear Games.",
   "Trade stat ids and item picture links: Exiled Exchange 2, MIT licence, https://github.com/Kvan7/Exiled-Exchange-2. Item pictures (c) Grinding Gear Games, loaded from web.poecdn.com.",
+  "Base loot filter: NeverSink's filter for PoE2, MIT licence, https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2.",
   "Prices: poe.ninja, https://poe.ninja.",
 ];
 

@@ -32,6 +32,18 @@ describe("desktop engine", () => {
     expect(v.doll?.find((d) => d.slot === "Belt")).toMatchObject({ state: "mods", short: "Headhunter" });
     expect(v.recentVerdicts.map((x) => x.verdict)).toEqual(["Equip"]);
   });
+  it("loot filter: one band per demo stage, off by default, rules follow the settings", () => {
+    const { e } = makeEngine();
+    expect(e.view().settings.lootFilter.enabled).toBe(false);
+    expect(e.lootFilter()).toBeUndefined();
+    [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
+    const f = e.lootFilter()!;
+    expect(f.stages).toBeGreaterThan(1);
+    expect(f.blocks).toMatch(/^Show # Exile's Augury: guide bases/);
+    expect(f.blocks).toContain("AreaLevel >= 1");
+    e.command({ type: "settings:update", settings: { lootFilter: { ...e.view().settings.lootFilter, guideBases: false } } });
+    expect(e.lootFilter()!.blocks).not.toContain("guide bases");
+  });
   it("clipboard PoB code -> choice -> guide stage / character -> ranked panels", () => {
     const { e, saved } = makeEngine();
     expect(e.onClipboard(demo("guide-stage-1.txt"))).toBe("pob");

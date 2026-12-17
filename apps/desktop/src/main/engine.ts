@@ -52,6 +52,9 @@ import {
   runeStep,
   type VerdictContext,
   modMaxima,
+  filterBands,
+  lootFilterBlocks,
+  DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
@@ -89,6 +92,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stageOverride: null,
   thresholds: { ...DEFAULT_THRESHOLDS },
   overlay: { enabled: true, card: true, positions: {}, scale: 100, opacity: 100 },
+  lootFilter: { enabled: false, base: "", ...DEFAULT_FILTER_RULES },
 };
 
 export interface Persisted {
@@ -126,6 +130,7 @@ export function sanitizePersisted(raw: unknown): Persisted {
       ...r.settings,
       thresholds: { ...p.settings.thresholds, ...(r.settings.thresholds ?? {}) },
       overlay: { ...p.settings.overlay, ...(r.settings.overlay ?? {}) },
+      lootFilter: { ...p.settings.lootFilter, ...(r.settings.lootFilter ?? {}) },
     };
   }
   if (r.guide && Array.isArray(r.guide.stages)) {
@@ -341,6 +346,23 @@ export class Engine {
     this.pobInfo = { ...this.pobInfo, ...info };
   }
 
+  private filterInfo: ViewState["lootFilter"] = { bases: [], stages: 0 };
+  setFilterInfo(info: Partial<ViewState["lootFilter"]>) {
+    this.filterInfo = { ...this.filterInfo, ...info };
+  }
+  /** Augury's loot filter blocks for the whole guide (one band per campaign stage, the current stage for maps); undefined without a guide. */
+  lootFilter(): { blocks: string; stages: number } | undefined {
+    const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
+    const current = pickStage(this.p.guide, level, this.p.settings.stageOverride);
+    const stages = filterBands(this.p.guide, current).flatMap((b) => {
+      const build = this.stageBuild(b.stage, b.stage.level);
+      return build ? [{ label: b.stage.label, min: b.min, max: b.max, build, jewel: this.jewel(build)?.base }] : [];
+    });
+    if (!stages.length) return undefined;
+    const data = { defenceBase, skillWeapons, classOf: baseClass };
+    return { blocks: lootFilterBlocks(stages, this.p.settings.lootFilter, data, this.p.settings.thresholds.craftBaseMinItemLevel), stages: stages.length };
+  }
+
   /** Gear check: a copied equipment item goes into its slot (rings: Ring 1, then Ring 2). */
   private equipItem(text: string) {
     let item: Item;
@@ -540,6 +562,7 @@ export class Engine {
       update: this.update,
       trail: this.trailView(stageBuild, level),
       keyListenError: this.keyListenError,
+      lootFilter: this.filterInfo,
       errors: this.errors.slice(-3),
       knownLeagues: KNOWN_LEAGUES,
       defaultLogPaths: this.io.defaultLogPaths ?? [],
@@ -940,6 +963,7 @@ export class Engine {
           ...cmd.settings,
           thresholds: { ...this.p.settings.thresholds, ...(cmd.settings.thresholds ?? {}) },
           overlay: { ...this.p.settings.overlay, ...(cmd.settings.overlay ?? {}) },
+          lootFilter: { ...this.p.settings.lootFilter, ...(cmd.settings.lootFilter ?? {}) },
         };
         this.p.settings.overlay.scale = clampScale(this.p.settings.overlay.scale);
         this.p.settings.overlay.opacity = clampOpacity(this.p.settings.overlay.opacity);

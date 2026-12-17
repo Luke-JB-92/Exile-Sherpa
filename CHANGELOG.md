@@ -6,6 +6,7 @@ All notable changes. Design decisions behind each one are numbered in [docs/BUIL
 
 - Items you don't need get the right vendor action: SALVAGE for sockets and quality, DISENCHANT for magic, rare and unique items (with the shard you get), VENDOR for the rest. Rings, amulets, belts, flasks, charms and jewels are never sent to the salvage bench.
 - Low-value currency and gems say KEEP instead of SALVAGE.
+- New loot filter (Settings > Loot filter, off by default). Augury writes ExilesAugury.filter into the game's folder. It highlights your guide's bases, armour bases with your defence type, weapons your main skill can use and jewels in your colour, on top of NeverSink's filter (included) or a filter you already use. Every campaign stage gets its own rules by area level, so you pick the filter once and don't reload it while you level.
 
 ## 0.14.1 (2026-12-17)
 
