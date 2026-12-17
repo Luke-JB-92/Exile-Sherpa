@@ -1,5 +1,5 @@
 // Types shared by main, preload and renderer. Type-only: no runtime imports.
-import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail, LootFilterRules, PreviewStop, PreviewResult, Strictness } from "@exile-sherpa/core";
+import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail, LootFilterRules, PreviewStop, PreviewResult, Strictness, CatalogItem, FilterStyle, ItemLook } from "@exile-sherpa/core";
 
 export interface Settings {
   league: string;
@@ -43,6 +43,8 @@ export interface LootFilterSettings extends LootFilterRules {
   /** NeverSink's strictness in maps of tier 1-10 (area 65-74) and tier 11+ (75+); the campaign stays Regular. */
   mapsEarly: Strictness;
   mapsLate: Strictness;
+  /** The user's own looks by item name (Loot filter tab), written first in the file. */
+  looks: Record<string, ItemLook>;
 }
 
 export interface OverlaySettings {
@@ -119,6 +121,8 @@ export interface ViewState {
     neverSink?: { version: string; downloaded?: number; bundled: string; checking?: boolean; checked?: number; latest?: string; error?: string };
     /** Sample drops at four points of the game as the whole filter file shows them (also while the filter is off). */
     preview: (PreviewStop & { stage?: string; drops: PreviewResult[] })[];
+    /** Everything a look can be set for, with the look it gets at each preview stop (an index into looks, -1 hidden). */
+    items?: { looks: { style: FilterStyle; block: string; by: PreviewResult["by"] }[]; items: (CatalogItem & { at: number[] })[] };
   };
   errors: string[];
   knownLeagues: string[];

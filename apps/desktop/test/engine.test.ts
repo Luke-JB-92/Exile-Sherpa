@@ -44,6 +44,30 @@ describe("desktop engine", () => {
     e.command({ type: "settings:update", settings: { lootFilter: { ...e.view().settings.lootFilter, guideBases: false } } });
     expect(e.lootFilter()!.blocks).not.toContain("guide base,");
   });
+  it("loot filter looks: yours come first, the items list follows them at every stop", () => {
+    const { e } = makeEngine();
+    const ns = (f: string) => readFileSync(join(__dirname, `../src/main/neversink-${f}.filter.txt`), "utf8");
+    e.bundledFilters = { regular: ns("regular"), semistrict: ns("semistrict"), strict: ns("strict"), verystrict: ns("verystrict") };
+    [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
+    let t = performance.now();
+    const before = e.view().lootFilter.items!;
+    const ms = performance.now() - t;
+    if (process.env.DUMP_PREVIEW) console.log(`items ${before.items.length}, looks ${before.looks.length}, ${ms.toFixed(0)} ms`);
+    const row = (n: string) => e.view().lootFilter.items!.items.find((i) => i.name === n)!;
+    expect(row("Divine Orb").at.every((i) => i >= 0)).toBe(true);
+    expect(row("Orb of Transmutation").at).toContain(-1); // Very Strict in late maps
+    const lf = e.view().settings.lootFilter;
+    const style = { fontSize: 40, text: [10, 20, 30, 255] as [number, number, number, number], dropSound: true };
+    e.command({ type: "settings:update", settings: { lootFilter: { ...lf, looks: { "Orb of Transmutation": { style }, "Divine Orb": { hide: true, style } } } } });
+    expect(e.lootFilter()!.blocks).toMatch(/^Hide # You hid: Divine Orb\n\tBaseType == "Divine Orb"\n\nShow # Your look: Orb of Transmutation/);
+    const v = e.view().lootFilter;
+    expect(row("Divine Orb").at).toEqual([-1, -1, -1, -1]);
+    expect(row("Orb of Transmutation").at.map((i) => v.items!.looks[i].by)).toEqual(["you", "you", "you", "you"]);
+    expect(v.preview[3].drops.find((d) => d.name === "Orb of Transmutation")).toMatchObject({ shown: true, by: "you", style });
+    // a state file with junk in looks
+    e.command({ type: "settings:update", settings: { lootFilter: { ...lf, looks: "junk" as never } } });
+    expect(e.view().settings.lootFilter.looks).toEqual({});
+  });
   it("loot filter preview: drops run through Augury's blocks and the bundled base filter", () => {
     const { e } = makeEngine();
     const ns = (f: string) => readFileSync(join(__dirname, `../src/main/neversink-${f}.filter.txt`), "utf8");

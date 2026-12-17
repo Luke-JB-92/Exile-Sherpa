@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { evaluateFilter, parseFilter, type FilterItem } from "../src/filterEval.js";
+import { evaluateFilter, filterIndex, parseFilter, type FilterItem } from "../src/filterEval.js";
 
 const ring: FilterItem = { class: "Rings", baseType: "Iron Ring", rarity: "Rare", itemLevel: 70, areaLevel: 70 };
 
@@ -44,5 +46,20 @@ Show # never reached
     expect(hit("BaseEvasion > 0", { defences: [0, 30, 0] })).toBe(true);
     expect(hit('HasExplicitMod >=2 "of the Sniper" "Merciless"', { mods: ["Merciless", "of the Sniper"] })).toBe(true);
     expect(hit('HasExplicitMod >=2 "of the Sniper" "Merciless"', { mods: ["Merciless"] })).toBe(false);
+  });
+  it("filterIndex keeps the verdict of the whole filter", () => {
+    const f = parseFilter(readFileSync(join(__dirname, "../../../apps/desktop/src/main/neversink-strict.filter.txt"), "utf8"));
+    const only = filterIndex(f);
+    const items: FilterItem[] = [
+      { class: "Stackable Currency", baseType: "Divine Orb", rarity: "Normal", areaLevel: 80, stackSize: 1 },
+      { class: "Stackable Currency", baseType: "Orb of Transmutation", rarity: "Normal", areaLevel: 80, stackSize: 1 },
+      { class: "Body Armours", baseType: "Vaal Regalia", rarity: "Rare", areaLevel: 80, itemLevel: 82, width: 2, height: 3 },
+      { class: "Body Armours", baseType: "Vaal Regalia", rarity: "Normal", areaLevel: 80, itemLevel: 82, width: 2, height: 3 },
+      { class: "Gold", baseType: "Gold", rarity: "Normal", areaLevel: 80, stackSize: 900 },
+      { class: "Uncut Skill Gems", baseType: "Uncut Skill Gem", rarity: "Normal", areaLevel: 80, gemLevel: 19 },
+      { class: "Waystones", baseType: "Waystone (Tier 15)", rarity: "Normal", areaLevel: 80, waystoneTier: 15 },
+      { class: "Rings", baseType: "Amethyst Ring", rarity: "Magic", areaLevel: 30, itemLevel: 30 },
+    ];
+    for (const i of items) expect(evaluateFilter(only(i), i)).toEqual(evaluateFilter(f, i));
   });
 });

@@ -21,3 +21,4 @@ export * from "./modRules.js";
 export * from "./lootFilter.js";
 export * from "./filterEval.js";
 export * from "./filterPreview.js";
+export * from "./filterLooks.js";

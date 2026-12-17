@@ -235,3 +235,30 @@ export function evaluateFilter(blocks: FilterBlock[], item: FilterItem): FilterV
   }
   return { shown: last?.show ?? true, style, block: last?.comment ?? "", line: last?.line ?? 0 };
 }
+
+/** The blocks that can match an item of this class and name, in file order: blocks with an exact BaseType (==) or exact
+ *  Class (==) line are kept only for the items they name. Evaluating these gives the same verdict as all blocks, much
+ *  faster when many items run through one filter. */
+export function filterIndex(blocks: FilterBlock[]): (item: Pick<FilterItem, "class" | "baseType">) => FilterBlock[] {
+  const byName = new Map<string, number[]>();
+  const byClass = new Map<string, number[]>();
+  const rest: number[] = [];
+  const add = (m: Map<string, number[]>, k: string, i: number) => (m.get(k) ?? m.set(k, []).get(k)!).push(i);
+  blocks.forEach((b, i) => {
+    const name = b.conds.find((c) => c.key === "BaseType" && c.op === "==" && !c.count);
+    const cls = b.conds.find((c) => c.key === "Class" && c.op === "==");
+    if (name) name.values.forEach((v) => add(byName, v, i));
+    else if (cls) cls.values.forEach((v) => add(byClass, v, i));
+    else rest.push(i);
+  });
+  const memo = new Map<string, FilterBlock[]>();
+  return (item) => {
+    const k = `${item.class}\n${item.baseType}`;
+    let out = memo.get(k);
+    if (!out) {
+      const ids = [...(byName.get(item.baseType) ?? []), ...(byClass.get(item.class) ?? []), ...rest].sort((a, b) => a - b);
+      memo.set(k, (out = ids.map((i) => blocks[i])));
+    }
+    return out;
+  };
+}

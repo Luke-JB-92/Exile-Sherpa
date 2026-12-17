@@ -1,5 +1,6 @@
 // Sample drops for the Loot filter tab: what drops at four points of the game, plus one drop per rule of Augury's filter,
 // each run through the real filter file (Augury's blocks + the base filter) by evaluateFilter.
+import { HIDE_COMMENT, LOOK_COMMENT, type CatalogItem } from "./filterLooks.js";
 import { evaluateFilter, type FilterBlock, type FilterItem, type FilterStyle } from "./filterEval.js";
 import { lootFilterRules, type FilterRule, type LootFilterData, type LootFilterRules, type LootFilterStage } from "./lootFilter.js";
 
@@ -49,7 +50,7 @@ export interface PreviewResult {
   shown: boolean;
   style: FilterStyle;
   /** Who decided the look: Augury's block, the base filter's, or nobody (the game's default). */
-  by: "augury" | "base" | "none";
+  by: "you" | "augury" | "base" | "none";
   block: string;
   line: number;
 }
@@ -101,6 +102,23 @@ const gem = (baseType: string, level: number, stop: PreviewStop): PreviewDrop =>
   item: { class: baseType.includes("Support") ? "Uncut Support Gems" : "Uncut Skill Gems", baseType, rarity: "Normal", gemLevel: level, areaLevel: stop.area, width: 1, height: 1 },
 });
 
+/** The usual gold pile and uncut gem levels at an area level. */
+const goldPile = (a: number) => (a < 30 ? 38 : a < 65 ? 412 : a < 75 ? 1630 : 5180);
+const skillGemLevel = (a: number) => Math.max(1, Math.min(20, Math.round(a / 4)));
+const supportGemLevel = (a: number) => Math.max(1, Math.min(5, Math.ceil(a / 18)));
+
+/** An item of the looks list as it drops at the stop: gear in the given rarity, gold in the usual pile, uncut gems at the
+ *  usual level, a waystone with its tier. */
+export function catalogDrop(data: PreviewData, c: CatalogItem, rarity: FilterItem["rarity"], stop: PreviewStop): FilterItem {
+  const a = stop.area;
+  const g = c.group === "Gear bases" ? gear(data, c.name, rarity, stop) : undefined;
+  if (g) return g.item;
+  if (c.name === "Gold") return gold(goldPile(a), stop).item;
+  const tier = /^Waystone \(Tier (\d+)\)$/.exec(c.name)?.[1];
+  const gemLevel = c.cls.startsWith("Uncut") ? (c.cls === "Uncut Support Gems" ? supportGemLevel(a) : skillGemLevel(a)) : undefined;
+  return { class: c.cls, baseType: c.name, rarity: "Normal", stackSize: 1, gemLevel, waystoneTier: tier ? Number(tier) : undefined, itemLevel: a, areaLevel: a, width: 1, height: 1 };
+}
+
 /** The highest-level base of a type that drops by this area level and passes ok. Bases without a drop level
  *  (starter and special ones) and Runeforged ones are left out: the stops start past the starter zone. */
 function droppable(data: PreviewData, type: string, area: number, ok: (b: PreviewBase, name: string) => boolean = () => true): string | undefined {
@@ -119,7 +137,7 @@ export function commonDrops(stop: PreviewStop, data: PreviewData, guideBases: Re
   // a resistance ring: the plainest jewellery there is
   const ring = droppable(data, "Ring", a, (b, n) => !guideBases.has(n) && /to (Fire|Cold|Lightning|Chaos) Resistance$/.test(b.implicit ?? ""));
   const out: (PreviewDrop | undefined)[] = [
-    gold(a < 30 ? 38 : a < 65 ? 412 : a < 75 ? 1630 : 5180, stop),
+    gold(goldPile(a), stop),
     currency("Orb of Transmutation", stop),
     currency("Orb of Augmentation", stop),
     a >= 30 ? currency("Regal Orb", stop) : currency("Transmutation Shard", stop, 4),
@@ -127,8 +145,8 @@ export function commonDrops(stop: PreviewStop, data: PreviewData, guideBases: Re
     a >= 65 ? currency("Chaos Orb", stop) : undefined,
     a >= 75 ? currency("Divine Orb", stop) : undefined,
     stop.waystone ? { name: `Waystone (Tier ${stop.waystone})`, kind: "Normal", item: { class: "Waystones", baseType: `Waystone (Tier ${stop.waystone})`, rarity: "Normal", waystoneTier: stop.waystone, itemLevel: a, areaLevel: a, width: 1, height: 1 } } : undefined,
-    gem("Uncut Skill Gem", Math.max(1, Math.min(20, Math.round(a / 4))), stop),
-    gem("Uncut Support Gem", Math.max(1, Math.min(5, Math.ceil(a / 18))), stop),
+    gem("Uncut Skill Gem", skillGemLevel(a), stop),
+    gem("Uncut Support Gem", supportGemLevel(a), stop),
     // gear of the wrong defence type and plain jewellery: what the base filter shows or hides on its own
     gear(data, droppable(data, "Body Armour", a, offType("Armour")) ?? "", "Normal", stop),
     gear(data, droppable(data, "Boots", a, offType("Energy Shield")) ?? "", "Magic", stop),
@@ -180,7 +198,7 @@ export function previewDropsThrough(blocks: FilterBlock[], drops: PreviewDrop[])
       itemLevel: d.item.itemLevel,
       shown: v.shown,
       style: v.style,
-      by: !v.line ? "none" : v.block.startsWith("Exile's Augury") ? "augury" : "base",
+      by: !v.line ? "none" : v.block.startsWith(LOOK_COMMENT) || v.block.startsWith(HIDE_COMMENT) ? "you" : v.block.startsWith("Exile's Augury") ? "augury" : "base",
       block: v.block,
       line: v.line,
     };

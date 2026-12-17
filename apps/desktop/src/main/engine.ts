@@ -56,11 +56,19 @@ import {
   lootFilterBlocks,
   commonDrops,
   parseFilter,
+  evaluateFilter,
+  filterIndex,
+  LOOK_COMMENT,
   previewDropsThrough,
   ruleDrops,
   PREVIEW_STOPS,
   composeByArea,
   lootFilterFile,
+  lookBlocks,
+  filterCatalog,
+  filterClass,
+  catalogDrop,
+  type CatalogItem,
   ENDGAME_AREA,
   STRICTNESS_NAME,
   type FilterBlock,
@@ -105,7 +113,7 @@ export const DEFAULT_SETTINGS: Settings = {
   stageOverride: null,
   thresholds: { ...DEFAULT_THRESHOLDS },
   overlay: { enabled: true, card: true, positions: {}, scale: 100, opacity: 100 },
-  lootFilter: { enabled: false, base: "", mapsEarly: "strict", mapsLate: "verystrict", ...DEFAULT_FILTER_RULES },
+  lootFilter: { enabled: false, base: "", mapsEarly: "strict", mapsLate: "verystrict", looks: {}, ...DEFAULT_FILTER_RULES },
 };
 
 export interface Persisted {
@@ -136,7 +144,8 @@ export function emptyPersisted(): Persisted {
 /** Unknown strictness values (an edited state file) fall back to the defaults. */
 function strictnessOk(lf: Settings["lootFilter"]): Settings["lootFilter"] {
   const ok = (v: unknown, d: Strictness): Strictness => (typeof v === "string" && Object.hasOwn(STRICTNESS_NAME, v) ? (v as Strictness) : d);
-  return { ...lf, mapsEarly: ok(lf.mapsEarly, DEFAULT_SETTINGS.lootFilter.mapsEarly), mapsLate: ok(lf.mapsLate, DEFAULT_SETTINGS.lootFilter.mapsLate) };
+  const looks = lf.looks && typeof lf.looks === "object" && !Array.isArray(lf.looks) ? lf.looks : {}; // the file writer checks each look
+  return { ...lf, looks, mapsEarly: ok(lf.mapsEarly, DEFAULT_SETTINGS.lootFilter.mapsEarly), mapsLate: ok(lf.mapsLate, DEFAULT_SETTINGS.lootFilter.mapsLate) };
 }
 
 export function sanitizePersisted(raw: unknown): Persisted {
@@ -421,16 +430,32 @@ export class Engine {
     const b = this.filterBase;
     return b.text === undefined ? undefined : { text: b.text, blocks: b.blocks, version: b.version };
   }
-  /** Augury's loot filter blocks for the whole guide; undefined without a guide. */
-  lootFilter(): { blocks: string; stages: number } | undefined {
-    const stages = this.filterStages();
-    if (!stages.length) return undefined;
+  /** The blocks written before the base filter: the user's own looks, then Augury's for the whole guide (none without one). */
+  private auguryBlocks(base: FilterBlock[] | undefined): { blocks: string; stages: number } {
     const lf = this.p.settings.lootFilter;
-    return { blocks: lootFilterBlocks(stages, lf, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel, this.baseFilter(lf)?.blocks), stages: stages.length };
+    const stages = this.filterStages();
+    const guide = stages.length ? lootFilterBlocks(stages, lf, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel, base) : "";
+    return { blocks: [lookBlocks(lf.looks), guide].filter(Boolean).join("\n"), stages: stages.length };
   }
-  private previewMemo?: { key: string; value: ViewState["lootFilter"]["preview"] };
+  /** What main writes before the base filter; undefined without a guide. */
+  lootFilter(): { blocks: string; stages: number } | undefined {
+    const out = this.auguryBlocks(this.baseFilter(this.p.settings.lootFilter)?.blocks);
+    return out.stages ? out : undefined;
+  }
+  private catalogMemo?: { version?: number; value: CatalogItem[] };
+  /** Every item a look can be set for, from the base filter and the gear bases. */
+  private catalog(bf: { blocks: FilterBlock[]; version: number } | undefined): CatalogItem[] {
+    if (this.catalogMemo && this.catalogMemo.version === bf?.version) return this.catalogMemo.value;
+    const gear = Object.keys(bases).flatMap((name) => {
+      const cls = filterClass(bases[name]);
+      return cls ? [{ name, cls }] : [];
+    });
+    this.catalogMemo = { version: bf?.version, value: filterCatalog(bf?.blocks ?? [], gear) };
+    return this.catalogMemo.value;
+  }
+  private previewMemo?: { key: string; value: Pick<ViewState["lootFilter"], "preview" | "items"> };
   /** Sample drops at four points of the game, run through the whole filter file (Augury's blocks + the base filter). */
-  private filterPreview(): ViewState["lootFilter"]["preview"] {
+  private filterPreview(): Pick<ViewState["lootFilter"], "preview" | "items"> {
     const lf = this.p.settings.lootFilter;
     const min = this.p.settings.thresholds.craftBaseMinItemLevel;
     const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
@@ -441,13 +466,30 @@ export class Engine {
     if (this.previewMemo?.key === key) return this.previewMemo.value;
     const stages = this.filterStages();
     // the file as main writes it, so line numbers in the preview are the file's own
-    const blocks = stages.length ? parseFilter(lootFilterFile(lootFilterBlocks(stages, lf, this.filterData, min, base), bf?.text ?? "", "")) : base;
-    const value = PREVIEW_STOPS.map((stop) => {
+    const blocks = parseFilter(lootFilterFile(this.auguryBlocks(base).blocks, bf?.text ?? "", ""));
+    const preview = PREVIEW_STOPS.map((stop) => {
       const st = stages.find((s) => stop.area >= s.min && (s.max === undefined || stop.area <= s.max));
       const named = new Set(st ? Object.values(st.build.items).map((i) => i.baseType) : []);
       const drops = [...(st ? ruleDrops(stop, st, lf, this.filterData, min, base) : []), ...commonDrops(stop, this.filterData, named)];
       return { ...stop, stage: st?.label, drops: previewDropsThrough(blocks, drops) };
     });
+    // every item of the looks list at the four stops, with the looks it gets (one table, the rows point into it)
+    const looks: NonNullable<ViewState["lootFilter"]["items"]>["looks"] = [];
+    const seen = new Map<string, number>();
+    const only = filterIndex(blocks);
+    const items = this.catalog(bf).map((c) => ({
+      ...c,
+      at: PREVIEW_STOPS.map((stop) => {
+        const item = catalogDrop(this.filterData, c, lf.looks?.[c.name]?.rarity ?? "Normal", stop);
+        const v = evaluateFilter(only(item), item);
+        if (!v.shown) return -1;
+        const by = !v.line ? "none" : v.block.startsWith(LOOK_COMMENT) ? "you" : v.block.startsWith("Exile's Augury") ? "augury" : "base";
+        const k = JSON.stringify([v.style, v.block, by]);
+        if (!seen.has(k)) seen.set(k, looks.push({ style: v.style, block: v.block, by }) - 1);
+        return seen.get(k)!;
+      }),
+    }));
+    const value = { preview, items: { looks, items } };
     this.previewMemo = { key, value };
     return value;
   }
@@ -671,7 +713,7 @@ export class Engine {
       update: this.update,
       trail: this.trailView(stageBuild, level),
       keyListenError: this.keyListenError,
-      lootFilter: { ...this.filterInfo, preview: this.filterPreview() },
+      lootFilter: { ...this.filterInfo, ...this.filterPreview() },
       errors: this.errors.slice(-3),
       knownLeagues: KNOWN_LEAGUES,
       defaultLogPaths: this.io.defaultLogPaths ?? [],

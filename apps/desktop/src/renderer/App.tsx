@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 import type { LootFilterRules, Strictness } from "@exile-sherpa/core";
 import logoUrl from "../../branding/logo.svg";
@@ -1000,7 +1000,8 @@ const LEVER_HINT: Record<string, string> = { early: "area 12", late: "area 52", 
 type Drop = ViewState["lootFilter"]["preview"][number]["drops"][number];
 
 /** NeverSink tags blocks "$type->currency->leveling $tier->magic": shown as "currency › leveling, tier magic". */
-function blockName(d: Drop): string {
+function blockName(d: Pick<Drop, "by" | "block">): string {
+  if (d.by === "you") return d.block.startsWith("You hid") ? "you hid it" : "your look";
   if (d.by === "augury") return d.block.replace(/^Exile's Augury: /, "").replace(/, [^,]*\(area [^)]*\)$/, "");
   const type = /\$type->(\S+)/.exec(d.block)?.[1];
   const tier = /\$tier->(\S+)/.exec(d.block)?.[1];
@@ -1016,43 +1017,132 @@ function MinimapIcon({ icon }: { icon: NonNullable<Drop["style"]["icon"]> }) {
   );
 }
 
-function DropLabel({ d, on, select }: { d: Drop; on: boolean; select: () => void }) {
-  const st = d.style;
-  const border = st.border && st.border[3] > 0 ? rgba(st.border) : undefined;
-  return (
-    <span className={`drop${d.shown ? "" : " hidden"}${on ? " on" : ""}`}>
-      {st.beam && d.shown && <span className={st.beam.temp ? "beam temp" : "beam"} style={{ "--beam": GAME_COLOUR[st.beam.colour] ?? "#fff" } as CSSProperties} />}
-      {st.icon && d.shown && <MinimapIcon icon={st.icon} />}
-      <button
-        className="drop-label"
-        onMouseEnter={select}
-        onFocus={select}
-        onClick={select}
-        style={{
-          fontSize: labelPx(d.shown ? st.fontSize : 18),
-          color: rgba(st.text) ?? DROP_COLOUR[d.kind],
-          background: rgba(st.background) ?? DEFAULT_BG,
-          borderColor: border ?? "transparent",
-        }}
-      >
-        {d.name}
-      </button>
-      {st.sound && d.shown && (
-        <svg className="drop-sound" width="12" height="12" viewBox="0 0 16 16" aria-label={`Sound ${st.sound.id}`}>
-          <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" />
-          <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        </svg>
-      )}
-    </span>
-  );
+/** A number in [0, 1) from a name: drops lie in the same place every time. */
+const hash01 = (s: string, salt: number) => {
+  let h = (salt * 2654435761) >>> 0;
+  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 2246822519) >>> 0;
+  return (((h ^ (h >>> 15)) >>> 0) % 10007) / 10007;
+};
+
+type Spot = { x: number; y: number; lx: number; ly: number };
+
+/** Where the labels go: each drop lies on a spot of the ground and its label sits above it. A label that would cover
+ *  another moves up or down, a little sideways if it must, the way the game stacks them. Nearest drops are placed first. */
+function layoutDrops(drops: Drop[], size: (name: string) => { w: number; h: number }, W: number, H: number): Record<string, Spot> {
+  const out: Record<string, Spot> = {};
+  const placed = [{ l: W - 146, t: 0, r: W, b: 110 }]; // the minimap
+  const spots = drops.map((d) => ({ d, x: (0.06 + 0.88 * hash01(d.name, 1)) * W, y: (0.48 + 0.44 * hash01(d.name, 2)) * H }));
+  spots.sort((a, b) => b.y - a.y);
+  for (const { d, x, y } of spots) {
+    const { w, h } = size(d.name);
+    const free = (l: number, t: number) =>
+      l >= 4 && t >= 4 && l + w <= W - 4 && t + h <= H - 4 && !placed.some((p) => l < p.r + 4 && l + w + 4 > p.l && t < p.b + 2 && t + h + 2 > p.t);
+    const l0 = Math.min(Math.max(x - w / 2, 4), W - w - 4);
+    const t0 = y - h - 4;
+    let at: [number, number] = [l0, t0];
+    search: for (let k = 0; k < 30; k++) {
+      for (const dy of k ? [-k, k] : [0]) {
+        for (const dx of [0, -0.5, 0.5]) {
+          const c: [number, number] = [l0 + dx * w, t0 + (dy * (h + 3)) / 2];
+          if (free(...c)) {
+            at = c;
+            break search;
+          }
+        }
+      }
+    }
+    placed.push({ l: at[0], t: at[1], r: at[0] + w, b: at[1] + h });
+    out[d.name] = { x, y, lx: at[0], ly: at[1] };
+  }
+  return out;
 }
 
-// Drops lie mixed like a real pile, in the same order every time (by a hash of the name).
-const pileKey = (name: string) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+/** The ground with the drops as the game would show them: labels, light beams from where each item lies (a temporary beam
+ *  fades after the drop), sound marks, and the minimap icons on a small minimap. Changing the point or the filter drops
+ *  everything again. */
+function DropScene({ drops, focus, select, small }: { drops: Drop[]; focus?: Drop; select: (name?: string) => void; small?: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const labels = useRef(new Map<string, HTMLElement>());
+  const [spots, setSpots] = useState<Record<string, Spot>>({});
+  const [dim, setDim] = useState({ w: 0, h: 0 });
+  const replay = JSON.stringify(drops.map((d) => [d.name, d.shown, d.style]));
+  const gen = hash01(replay, 3); // a new key drops everything again
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setDim({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  useLayoutEffect(() => {
+    if (!dim.w) return;
+    setSpots(layoutDrops(drops, (n) => ({ w: labels.current.get(n)?.offsetWidth ?? 80, h: labels.current.get(n)?.offsetHeight ?? 20 }), dim.w, dim.h));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay, dim.w, dim.h]);
+  return (
+    <div className={small ? "ground small" : "ground"} ref={box} onMouseLeave={() => select(undefined)}>
+      {drops.map((d) => {
+        const p = spots[d.name];
+        const st = d.style;
+        const border = st.border && st.border[3] > 0 ? rgba(st.border) : undefined;
+        return (
+          <Fragment key={`${d.name}|${gen}`}>
+            {p && st.beam && d.shown && (
+              <span
+                className={st.beam.temp ? "beam temp" : "beam"}
+                style={{ left: p.x, height: p.y, "--beam": GAME_COLOUR[st.beam.colour] ?? "#fff" } as CSSProperties}
+              />
+            )}
+            {p && <span className="spot" style={{ left: p.x, top: p.y }} />}
+            <span
+              ref={(el) => void (el ? labels.current.set(d.name, el) : labels.current.delete(d.name))}
+              className={`drop${d.shown ? "" : " hidden"}${d === focus ? " on" : ""}`}
+              style={p ? { left: p.lx, top: p.ly } : { visibility: "hidden" }}
+            >
+              <button
+                className="drop-label"
+                onMouseEnter={() => select(d.name)}
+                onFocus={() => select(d.name)}
+                onClick={() => select(d.name)}
+                style={{
+                  fontSize: labelPx(d.shown ? st.fontSize : 18),
+                  color: rgba(st.text) ?? DROP_COLOUR[d.kind],
+                  background: rgba(st.background) ?? DEFAULT_BG,
+                  borderColor: border ?? "transparent",
+                }}
+              >
+                {d.name}
+              </button>
+              {st.sound && d.shown && (
+                <svg className="drop-sound" width="12" height="12" viewBox="0 0 16 16" aria-label={`Sound ${st.sound.id}`}>
+                  <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" />
+                  <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                </svg>
+              )}
+            </span>
+          </Fragment>
+        );
+      })}
+      <div className="minimap" aria-label="Minimap">
+        {dim.w > 0 &&
+          drops.map((d) => {
+            const p = spots[d.name];
+            return p && d.shown && d.style.icon ? (
+              // the ground's drop area (6-94% wide, 48-92% high) fills the minimap below its caption
+              <span key={d.name} style={{ left: `${8 + ((p.x / dim.w - 0.06) / 0.88) * 84}%`, top: `${26 + ((p.y / dim.h - 0.48) / 0.44) * 64}%` }}>
+                <MinimapIcon icon={d.style.icon} />
+              </span>
+            ) : null;
+          })}
+      </div>
+    </div>
+  );
+}
 
 /** Why a drop looks the way it does, in one line. */
 function dropWhy(d: Drop, craftMin: number): string {
   const what = `${d.name}${d.itemLevel ? `, item level ${d.itemLevel}` : ""}`;
+  if (d.by === "you") return `${what}: ${d.shown ? "your own look" : "you hid it"} (line ${d.line}). Change it under Item looks below.`;
   if (d.by === "augury")
     return `${what}: Augury's rule "${blockName(d)}" (line ${d.line})${d.rule && ["gems", "runes", "uniques"].includes(d.rule) && (d.style.sound || d.style.beam) ? ", with the base filter's beam and sound for it" : ""}`;
   const base = d.by === "none" ? "no block matches, so the game's default look" : `${d.shown ? "" : "hidden by "}the base filter's "${blockName(d)}" (line ${d.line})`;
@@ -1075,7 +1165,7 @@ function LootFilterTab({ s }: { s: ViewState }) {
   const [sel, setSel] = useState<string>();
   const at = Math.min(pick ?? (level < 30 ? 0 : level < 65 ? 1 : level < 75 ? 2 : 3), stops.length - 1);
   const stop = stops[at];
-  const drops = [...(stop?.drops ?? [])].sort((a, b) => pileKey(a.name) - pileKey(b.name));
+  const drops = stop?.drops ?? [];
   const shown = drops.filter((d) => d.shown);
   const hidden = drops.filter((d) => !d.shown);
   const focus = drops.find((d) => d.name === sel) ?? drops.find((d) => d.by === "augury") ?? drops[0];
@@ -1115,11 +1205,7 @@ function LootFilterTab({ s }: { s: ViewState }) {
               {shown.length} of {drops.length} drops show, {drops.filter((d) => d.by === "augury").length} of them styled by Augury
               {stop.stage ? `, with the rules of your guide's ${stop.stage}` : ""}.
             </p>
-            <div className="ground" onMouseLeave={() => setSel(undefined)}>
-              {(showHidden ? drops : shown).map((d) => (
-                <DropLabel key={d.name} d={d} on={d === focus} select={() => setSel(d.name)} />
-              ))}
-            </div>
+            <DropScene drops={showHidden ? drops : shown} focus={focus} select={setSel} />
             <p className="drop-detail">{focus && dropWhy(focus, craftMin)}</p>
             <div className="row">
               <label className="check">
@@ -1133,8 +1219,304 @@ function LootFilterTab({ s }: { s: ViewState }) {
           </>
         )}
       </section>
+      {stop && s.lootFilter.items && <LooksPanel s={s} at={at} />}
       <LootFilterPanel s={s} />
     </>
+  );
+}
+
+// ---- Item looks: the user's own look for any item, written first in the filter ----
+
+type FilterStyle = Drop["style"];
+type ItemLook = Settings["lootFilter"]["looks"][string];
+type Row = NonNullable<ViewState["lootFilter"]["items"]>["items"][number];
+const FILTER_COLOURS = Object.keys(GAME_COLOUR);
+const SHAPES = Object.keys(ICON_SHAPE);
+const RARITY_OPTIONS = ["Normal", "Magic", "Rare", "Unique"] as const;
+const WORD_COLOURS: [string, number[]][] = [
+  ["red", [230, 30, 30]], ["orange", [255, 140, 20]], ["yellow", [250, 225, 40]], ["green", [40, 190, 60]], ["cyan", [40, 215, 215]],
+  ["blue", [50, 90, 250]], ["purple", [150, 70, 240]], ["pink", [255, 110, 200]], ["brown", [140, 85, 40]], ["white", [245, 245, 245]],
+  ["grey", [128, 128, 128]], ["black", [0, 0, 0]],
+];
+const colourWord = (c: readonly number[]) => {
+  const dist = (w: number[]) => w.reduce((d, v, i) => d + (v - c[i]) ** 2, 0);
+  return WORD_COLOURS.reduce((best, w) => (dist(w[1]) < dist(best[1]) ? w : best))[0];
+};
+const toHex = (c?: readonly number[]) => (c ? `#${c.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("")}` : "#000000");
+const fromHex = (h: string, alpha = 255): [number, number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(alpha) as [number, number, number, number];
+
+/** A look in words, for the effects list and its search: "red text on white, red border, huge, red star icon, red beam, sound 6". */
+function lookWords(st: FilterStyle): string {
+  const w: string[] = [];
+  if (st.text) w.push(`${colourWord(st.text)} text${st.background && st.background[3] > 120 ? ` on ${colourWord(st.background)}` : ""}`);
+  if (st.border && st.border[3] > 0) w.push(`${colourWord(st.border)} border`);
+  w.push(st.fontSize >= 42 ? "huge" : st.fontSize >= 38 ? "big" : st.fontSize <= 28 ? "small" : "normal size");
+  if (st.icon) w.push(`${st.icon.colour.toLowerCase()} ${st.icon.shape.toLowerCase()} icon`);
+  if (st.beam) w.push(`${st.beam.colour.toLowerCase()} beam${st.beam.temp ? " on drop" : ""}`);
+  if (st.sound) w.push(/^\d+$/.test(st.sound.id) ? `sound ${st.sound.id}` : "own sound");
+  return w.join(", ");
+}
+
+/** The item's name in its look, small, for lists. */
+function LookChip({ name, st, kind, hidden }: { name: string; st?: FilterStyle; kind: string; hidden?: boolean }) {
+  const border = st?.border && st.border[3] > 0 ? rgba(st.border) : undefined;
+  return (
+    <span
+      className={`look-chip${hidden ? " hidden" : ""}`}
+      style={{ color: rgba(st?.text) ?? DROP_COLOUR[kind], background: rgba(st?.background) ?? DEFAULT_BG, borderColor: border ?? "transparent" }}
+    >
+      {name}
+    </span>
+  );
+}
+
+const rowKind = (r: Row, rarity?: string): Drop["kind"] => ((r.group === "Gear bases" ? (rarity ?? "Normal") : r.group === "Gems" ? "Gem" : "Currency") as Drop["kind"]);
+
+/** Item looks: pick any item (searchable), see how it drops at the lever's point, and give it your own look: one of the
+ *  looks the filter already uses (searchable) or colours, size, minimap icon, beam and sound by hand. Your looks go first
+ *  in the file. Edits are saved once you stop changing them for a moment. */
+function LooksPanel({ s, at }: { s: ViewState; at: number }) {
+  const lf = s.settings.lootFilter;
+  const data = s.lootFilter.items!;
+  const stop = s.lootFilter.preview[at];
+  const [q, setQ] = useState("");
+  const [group, setGroup] = useState("All");
+  const [sel, setSel] = useState("Divine Orb");
+  const [eq, setEq] = useState("");
+  const [draft, setDraft] = useState<{ name: string; look?: ItemLook }>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const pending = useRef<{ name: string; look?: ItemLook }>(undefined);
+  const latest = useRef(s.settings.lootFilter); // the timer and unmount fire after newer state came in
+  latest.current = s.settings.lootFilter;
+  const flush = () => {
+    clearTimeout(timer.current);
+    const p = pending.current;
+    pending.current = undefined;
+    if (!p) return;
+    const looks = { ...latest.current.looks };
+    if (p.look) looks[p.name] = p.look;
+    else delete looks[p.name];
+    send({ type: "settings:update", settings: { lootFilter: { ...latest.current, looks } } });
+  };
+  const put = (name: string, look?: ItemLook) => {
+    setDraft({ name, look });
+    pending.current = { name, look };
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 450);
+  };
+  useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const groups = ["All", ...new Set(data.items.map((r) => r.group)), "Changed"];
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = data.items.filter(
+    (r) => (group === "All" || (group === "Changed" ? r.name in lf.looks : r.group === group)) && words.every((w) => r.name.toLowerCase().includes(w)),
+  );
+  const row = data.items.find((r) => r.name === sel) ?? data.items[0];
+  const saved = lf.looks[row.name];
+  const look = draft?.name === row.name ? draft.look : saved;
+  const idx = row.at[at];
+  const fromFilter = idx >= 0 ? data.looks[idx] : undefined;
+  // hidden here: start from the look the filter gives it where it still shows (the nearest earlier point first)
+  const shownAt = [...row.at.slice(0, at + 1)].reverse().concat(row.at.slice(at + 1)).find((i) => i >= 0);
+  const st: FilterStyle = look?.style ?? (shownAt !== undefined ? data.looks[shownAt].style : { fontSize: 32, dropSound: true });
+  const shown = look ? !look.hide : idx >= 0;
+  const kind = rowKind(row, look?.rarity);
+  const change = (v: Partial<FilterStyle>) => put(row.name, { ...look, hide: false, style: { ...st, ...v } });
+  const pick = (name: string) => {
+    flush();
+    setDraft(undefined);
+    setSel(name);
+  };
+
+  // the looks the filter already gives items, once each, best first: more effects, bigger text
+  const effects = [...new Map(data.looks.map((l) => [JSON.stringify(l.style), l])).values()]
+    .map((l) => ({ ...l, words: lookWords(l.style), from: blockName(l) }))
+    .sort((a, b) => b.words.split(", ").length - a.words.split(", ").length || b.style.fontSize - a.style.fontSize);
+  // "red beam, star": each part between commas is a phrase, so "pink beam" doesn't find a pink border with a yellow beam
+  const phrases = eq.toLowerCase().split(",").map((p) => p.trim().replace(/\s+/g, " ")).filter(Boolean);
+  const found = effects.filter((e) => phrases.every((p) => `${e.words}, ${e.from}`.toLowerCase().includes(p)));
+  const drop: Drop = { name: row.name, kind, shown, style: st, by: look ? "you" : (fromFilter?.by ?? "none"), block: fromFilter?.block ?? "", line: 0 };
+  const status = look
+    ? look.hide
+      ? `You hid it${look.rarity ? ` (${look.rarity.toLowerCase()} only)` : ""}.`
+      : `Your look${look.rarity ? ` (${look.rarity.toLowerCase()} only)` : ""}.`
+    : idx < 0
+      ? `Hidden here by the base filter.`
+      : fromFilter?.by === "none"
+        ? "No block matches: the game's default look."
+        : `${fromFilter?.by === "augury" ? "Augury's" : "The base filter's"} look "${blockName(fromFilter!)}".`;
+
+  return (
+    <section className="panel looks">
+      <h2>Item looks</h2>
+      <p className="muted">
+        Give any item your own look, or hide it. Your looks come first in the filter, so they win over Augury and NeverSink at every point of the game.
+        Filters see an item's base, not its unique name.
+      </p>
+      <div className="looks-grid">
+        <div className="looks-list">
+          <input type="search" placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
+          <div className="chips">
+            {groups.map((g) => (
+              <button key={g} className={g === group ? "chip on" : "chip"} onClick={() => setGroup(g)}>
+                {g === "Changed" ? `Changed (${Object.keys(lf.looks).length})` : g}
+              </button>
+            ))}
+          </div>
+          <ul role="listbox" aria-label="Items">
+            {list.slice(0, 150).map((r) => {
+              const i = r.at[at];
+              return (
+                <li key={r.name} role="option" aria-selected={r === row} className={r === row ? "on" : undefined} onClick={() => pick(r.name)}>
+                  <LookChip name={r.name} st={i >= 0 ? data.looks[i].style : undefined} kind={rowKind(r, lf.looks[r.name]?.rarity)} hidden={i < 0} />
+                  <span className={i < 0 ? "tag bad" : "tag"}>{r.name in lf.looks ? "yours" : i < 0 ? "hidden" : ""}</span>
+                </li>
+              );
+            })}
+            {list.length > 150 && <li className="more muted">{list.length - 150} more: search to narrow the list</li>}
+            {!list.length && <li className="more muted">Nothing matches.</li>}
+          </ul>
+        </div>
+        <div className="looks-edit">
+          <div className="looks-head">
+            <b>{row.name}</b>
+            <span className="muted">
+              {row.cls || row.group} · {stop.label.toLowerCase()}, {LEVER_HINT[stop.id]}
+            </span>
+          </div>
+          <DropScene drops={[drop]} select={() => undefined} small />
+          <p className="drop-detail">{status}</p>
+          <div className="row">
+            <div className="seg" role="group" aria-label="Show or hide">
+              <button className={shown ? "on" : undefined} onClick={() => put(row.name, { ...look, hide: false, style: st })}>
+                Show
+              </button>
+              <button className={!shown ? "on" : undefined} onClick={() => put(row.name, { ...look, hide: true, style: st })}>
+                Hide
+              </button>
+            </div>
+            {row.group === "Gear bases" && (
+              <label className="inline-field">
+                For
+                <select
+                  value={look?.rarity ?? ""}
+                  onChange={(e) => put(row.name, { hide: !shown, style: st, rarity: (e.target.value || undefined) as ItemLook["rarity"] })}
+                >
+                  <option value="">every rarity</option>
+                  {RARITY_OPTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r.toLowerCase()} only
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {saved && (
+              <button className="ghost" onClick={() => put(row.name, undefined)}>
+                Back to the filter's look
+              </button>
+            )}
+          </div>
+          <fieldset className="look-controls" disabled={!shown}>
+            <label>
+              Text
+              <input type="color" value={toHex(st.text ?? [200, 200, 200])} onChange={(e) => change({ text: fromHex(e.target.value) })} />
+            </label>
+            <label>
+              Border
+              <span className="pair">
+                <input type="color" value={toHex(st.border)} onChange={(e) => change({ border: fromHex(e.target.value) })} />
+                <input type="checkbox" aria-label="No border" title="No border" checked={!st.border || st.border[3] === 0} onChange={(e) => change({ border: e.target.checked ? undefined : [200, 200, 200, 255] })} />
+                <span className="muted">none</span>
+              </span>
+            </label>
+            <label>
+              Background
+              <input type="color" value={toHex(st.background ?? [0, 0, 0])} onChange={(e) => change({ background: fromHex(e.target.value, st.background?.[3] ?? 240) })} />
+            </label>
+            <label>
+              Size {st.fontSize}
+              <input type="range" min={18} max={45} step={1} value={st.fontSize} onChange={(e) => change({ fontSize: Number(e.target.value) })} />
+            </label>
+            <label>
+              Minimap icon
+              <span className="pair">
+                <select value={st.icon ? String(st.icon.size) : ""} onChange={(e) => change({ icon: e.target.value === "" ? undefined : { colour: st.icon?.colour ?? "White", shape: st.icon?.shape ?? "Circle", size: Number(e.target.value) } })}>
+                  <option value="">none</option>
+                  <option value="0">large</option>
+                  <option value="1">medium</option>
+                  <option value="2">small</option>
+                </select>
+                {st.icon && (
+                  <>
+                    <select value={st.icon.colour} onChange={(e) => change({ icon: { ...st.icon!, colour: e.target.value } })} aria-label="Icon colour">
+                      {FILTER_COLOURS.map((c) => <option key={c}>{c}</option>)}
+                    </select>
+                    <select value={st.icon.shape} onChange={(e) => change({ icon: { ...st.icon!, shape: e.target.value } })} aria-label="Icon shape">
+                      {SHAPES.map((c) => <option key={c} value={c}>{c === "UpsideDownHouse" ? "Upside-down house" : c}</option>)}
+                    </select>
+                  </>
+                )}
+              </span>
+            </label>
+            <label>
+              Beam
+              <span className="pair">
+                <select value={st.beam?.colour ?? ""} onChange={(e) => change({ beam: e.target.value ? { colour: e.target.value, temp: st.beam?.temp ?? false } : undefined })}>
+                  <option value="">none</option>
+                  {FILTER_COLOURS.map((c) => <option key={c}>{c}</option>)}
+                </select>
+                {st.beam && (
+                  <label className="check">
+                    <input type="checkbox" checked={st.beam.temp} onChange={(e) => change({ beam: { ...st.beam!, temp: e.target.checked } })} /> only while it drops
+                  </label>
+                )}
+              </span>
+            </label>
+            <label>
+              Sound
+              <span className="pair">
+                <select
+                  value={st.sound && /^\d+$/.test(st.sound.id) ? st.sound.id : st.sound ? "own" : ""}
+                  onChange={(e) => change({ sound: e.target.value ? { id: e.target.value, volume: st.sound?.volume ?? 300, via: "PlayAlertSound" } : undefined })}
+                >
+                  <option value="">none</option>
+                  {st.sound && !/^\d+$/.test(st.sound.id) && <option value="own" disabled>{st.sound.id}</option>}
+                  {Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i + 1)}>sound {i + 1}</option>)}
+                </select>
+                {st.sound && (
+                  <span className="pair muted">
+                    volume
+                    <input type="range" min={0} max={300} step={10} value={st.sound.volume} aria-label="Volume" onChange={(e) => change({ sound: { ...st.sound!, volume: Number(e.target.value) } })} />
+                    {st.sound.volume}
+                  </span>
+                )}
+              </span>
+            </label>
+          </fieldset>
+          <div className="effects">
+            <input type="search" placeholder="Find a look the filter uses: red beam, star, currency" value={eq} onChange={(e) => setEq(e.target.value)} aria-label="Search looks" />
+            <ul>
+              {found.slice(0, 6).map((e) => (
+                <li key={JSON.stringify(e.style)}>
+                  <button onClick={() => put(row.name, { ...look, hide: false, style: e.style })} title="Use this look">
+                    <LookChip name={row.name} st={e.style} kind={kind} />
+                    <span className="effect-text">
+                      {e.words}
+                      <span className="muted effect-from">used for {e.from}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {!found.length && <li className="more muted">No look matches.</li>}
+            </ul>
+            <p className="muted">
+              {found.length} of {effects.length} looks. The game's sounds 1-16 can't play here; you hear them in game.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 

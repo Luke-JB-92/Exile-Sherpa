@@ -389,28 +389,41 @@ button.eslot:hover { background: #15161a; }
 .lever-stops button.on span { color: var(--gold); }
 .lever-sum { margin: 4px 0 8px; }
 .ground {
-  position: relative; overflow: hidden; min-height: 260px; padding: 96px 20px 28px; border-radius: 8px; border: 1px solid #23201a;
-  display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px 14px;
+  position: relative; overflow: hidden; height: 420px; border-radius: 8px; border: 1px solid #23201a;
   background:
-    radial-gradient(ellipse 60% 55% at 50% 60%, rgba(70, 60, 44, 0.35), transparent 70%),
-    radial-gradient(circle at 18% 30%, rgba(255, 255, 255, 0.025) 0 2px, transparent 3px) 0 0 / 46px 38px,
-    radial-gradient(circle at 70% 65%, rgba(0, 0, 0, 0.35) 0 3px, transparent 4px) 0 0 / 58px 51px,
-    linear-gradient(180deg, #0d0c0a, #16130f 55%, #0f0d0b);
+    radial-gradient(ellipse 70% 45% at 50% 78%, rgba(78, 66, 46, 0.32), transparent 72%),
+    radial-gradient(circle at 18% 30%, rgba(255, 255, 255, 0.03) 0 1.5px, transparent 2.5px) 0 0 / 46px 38px,
+    radial-gradient(circle at 70% 65%, rgba(0, 0, 0, 0.4) 0 3px, transparent 4px) 0 0 / 58px 51px,
+    radial-gradient(ellipse 30% 12% at 30% 70%, rgba(40, 52, 30, 0.25), transparent),
+    linear-gradient(180deg, #08080a 0%, #0e0d0b 38%, #17140f 62%, #110f0c 100%);
 }
-.drop { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+/* where an item lies */
+.spot { position: absolute; z-index: 1; width: 14px; height: 5px; margin: -2.5px 0 0 -7px; border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 240, 210, 0.35), rgba(0, 0, 0, 0.55) 60%, transparent 70%); pointer-events: none; }
+.drop { position: absolute; z-index: 2; display: inline-flex; align-items: center; gap: 4px; animation: drop-in 0.22s ease-out both; }
 .drop-label {
-  position: relative; z-index: 1; font-family: Marcellus, Georgia, serif; font-variant: small-caps; line-height: 1.15; padding: 0.12em 0.55em 0.18em;
+  position: relative; font-family: Marcellus, Georgia, serif; font-variant: small-caps; line-height: 1.15; padding: 0.12em 0.55em 0.18em;
   border: 1.5px solid transparent; border-radius: 0; white-space: nowrap; cursor: default; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 .drop-label:hover, .drop-label:focus-visible { outline: 1px solid rgba(255, 255, 255, 0.55); outline-offset: 2px; border-color: inherit; }
+.drop.on { z-index: 3; }
 .drop.on .drop-label { outline: 1px solid rgba(255, 255, 255, 0.35); outline-offset: 2px; }
 .drop.hidden .drop-label { opacity: 0.45; text-decoration: line-through; }
-.drop-icon { flex: none; }
+.drop-icon { flex: none; display: block; }
 .drop-sound { flex: none; color: #8d8a80; }
-/* light beam: rises from the drop, behind every label */
-.beam { position: absolute; z-index: 0; left: 50%; bottom: 50%; width: 6px; height: 140px; transform: translateX(-50%); pointer-events: none;
-  background: linear-gradient(0deg, var(--beam), transparent); opacity: 0.55; filter: blur(1.5px); }
-.beam.temp { opacity: 0.28; }
+/* light beam: rises from where the item lies to the top of the screen; a temporary one only while it drops */
+.beam { position: absolute; z-index: 0; top: 0; width: 10px; margin-left: -5px; pointer-events: none; opacity: 0.6; filter: blur(2px);
+  background: linear-gradient(0deg, var(--beam), color-mix(in srgb, var(--beam) 35%, transparent) 45%, transparent); }
+.beam::after { content: ""; position: absolute; left: 50%; bottom: -8px; width: 36px; height: 14px; margin-left: -18px; border-radius: 50%;
+  background: radial-gradient(ellipse, var(--beam), transparent 70%); opacity: 0.7; }
+.beam.temp { animation: beam-temp 2.8s ease-in 0.2s forwards; }
+@keyframes beam-temp { to { opacity: 0.06; } }
+@keyframes drop-in { from { opacity: 0; transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .drop, .beam.temp { animation: none; } }
+.minimap { position: absolute; z-index: 4; top: 10px; right: 10px; width: 132px; height: 96px; border-radius: 6px; pointer-events: none;
+  background: rgba(8, 9, 12, 0.72); border: 1px solid #2c313b; }
+.minimap::before { content: "Minimap"; position: absolute; left: 6px; top: 3px; font-size: 10px; color: #6f727a; }
+.minimap > span { position: absolute; transform: translate(-50%, -50%); }
 .drop-detail { min-height: 34px; margin: 8px 0 2px; font-size: 13px; color: var(--text); }
 .strictness { gap: 16px; align-items: flex-end; }
 .strictness label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
@@ -418,3 +431,40 @@ button.eslot:hover { background: #15161a; }
 .ns-version { gap: 12px; align-items: center; font-size: 13px; margin: 8px 0 4px; }
 .ns-version > span { flex: 1 1 auto; }
 .ns-version .bad { color: var(--red, #ef8a80); }
+.ground.small { height: 170px; }
+.ground.small .minimap { width: 88px; height: 64px; }
+.looks-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr); gap: 16px; margin-top: 8px; }
+.looks-list input[type="search"], .effects input[type="search"] { width: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.chip { background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 8px; min-height: 0; line-height: 1.5; font-size: 12px; color: var(--muted); cursor: pointer; }
+.chip:hover { color: var(--text); }
+.chip.on { border-color: var(--line); color: var(--text); background: var(--panel); }
+.looks-list ul, .effects ul { list-style: none; margin: 0; padding: 0; }
+.looks-list ul { max-height: 560px; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px; }
+.looks-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.looks-list li:hover { background: rgba(255, 255, 255, 0.04); }
+.looks-list li.on { background: rgba(224, 184, 102, 0.1); outline: 1px solid rgba(224, 184, 102, 0.35); }
+.looks-list li.more { cursor: default; justify-content: center; font-size: 12px; }
+.look-chip { font-family: Marcellus, Georgia, serif; font-variant: small-caps; font-size: 14px; padding: 1px 8px 2px; border: 1px solid transparent; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.look-chip.hidden { opacity: 0.45; text-decoration: line-through; }
+.tag { font-size: 11px; color: var(--gold); flex: none; }
+.tag.bad { color: var(--red); }
+.looks-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.looks-head .muted { font-size: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 4px 12px; color: var(--muted); cursor: pointer; }
+.seg button.on { background: var(--panel); color: var(--text); }
+.inline-field { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted); }
+.look-controls { border: 0; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.look-controls:disabled { opacity: 0.4; }
+.look-controls > label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.look-controls .pair { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.look-controls input[type="color"] { width: 44px; height: 26px; padding: 0; border: 1px solid var(--line); background: none; }
+.effects ul { margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+.effects li button { width: 100%; display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; text-align: left;
+  background: none; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; color: var(--text); cursor: pointer; font-size: 12px; }
+.effects li button:hover { border-color: var(--gold); }
+.effects li.more { font-size: 12px; padding: 4px; }
+.effect-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; line-height: 1.35; }
+.effect-from { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.effects > p { font-size: 12px; margin: 6px 0 0; }
