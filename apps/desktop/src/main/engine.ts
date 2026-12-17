@@ -54,11 +54,17 @@ import {
   modMaxima,
   filterBands,
   lootFilterBlocks,
-  lootFilterRules,
+  commonDrops,
+  parseFilter,
+  previewDropsThrough,
+  ruleDrops,
+  PREVIEW_STOPS,
+  type FilterBlock,
   type LootFilterStage,
+  type PreviewData,
   DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 
 /** Best roll of every mod template, to weigh a copied mod against a full roll. */
@@ -363,21 +369,53 @@ export class Engine {
         : [];
     });
   }
-  private readonly filterData = { defenceBase, skillWeapons, classOf: baseClass, basesOfType };
+  private readonly filterData: PreviewData = {
+    defenceBase,
+    skillWeapons,
+    classOf: baseClass,
+    basesOfType,
+    base: (b) => bases[b],
+    size: (b, cls) => itemSize(undefined, b, cls),
+  };
+  /** Reads the base filter's text: "" = the bundled NeverSink filter, else a file name in the game's folder. Set by main. */
+  readFilterBase: (name: string) => string | undefined = () => undefined;
+  private filterBase?: { name: string; at: number; text: string; blocks: FilterBlock[] };
+  private baseBlocks(name: string): FilterBlock[] {
+    const now = Date.now();
+    // a user's file can change on disk: read it again at most every 30 s, parse only when the text changed
+    if (this.filterBase?.name !== name || now - this.filterBase.at > 30_000) {
+      const text = this.readFilterBase(name) ?? "";
+      this.filterBase = this.filterBase?.name === name && this.filterBase.text === text ? { ...this.filterBase, at: now } : { name, at: now, text, blocks: parseFilter(text) };
+    }
+    return this.filterBase.blocks;
+  }
   /** Augury's loot filter blocks for the whole guide; undefined without a guide. */
   lootFilter(): { blocks: string; stages: number } | undefined {
     const stages = this.filterStages();
     if (!stages.length) return undefined;
-    return { blocks: lootFilterBlocks(stages, this.p.settings.lootFilter, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel), stages: stages.length };
+    const lf = this.p.settings.lootFilter;
+    return { blocks: lootFilterBlocks(stages, lf, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel, this.baseBlocks(lf.base)), stages: stages.length };
   }
+  private previewMemo?: { key: string; value: ViewState["lootFilter"]["preview"] };
+  /** Sample drops at four points of the game, run through the whole filter file (Augury's blocks + the base filter). */
   private filterPreview(): ViewState["lootFilter"]["preview"] {
+    const lf = this.p.settings.lootFilter;
+    const min = this.p.settings.thresholds.craftBaseMinItemLevel;
     const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
-    return this.filterStages().map((st) => ({
-      label: st.label,
-      area: `area ${st.min}${st.max !== undefined ? `-${st.max}` : "+"}`,
-      current: level >= st.min && (st.max === undefined || level <= st.max),
-      rules: lootFilterRules(st, this.p.settings.lootFilter, this.filterData, this.p.settings.thresholds.craftBaseMinItemLevel).map((r) => ({ why: r.why, guide: r.guide, ...r.example })),
-    }));
+    const current = pickStage(this.p.guide, level, this.p.settings.stageOverride);
+    const base = this.baseBlocks(lf.base);
+    const key = [JSON.stringify(lf), min, current?.id, this.p.guide.stages.map((s) => `${s.id}:${s.code.length}`).join(","), this.filterBase?.text.length].join("|");
+    if (this.previewMemo?.key === key) return this.previewMemo.value;
+    const stages = this.filterStages();
+    const blocks = stages.length ? [...parseFilter(lootFilterBlocks(stages, lf, this.filterData, min, base)), ...base] : base;
+    const value = PREVIEW_STOPS.map((stop) => {
+      const st = stages.find((s) => stop.area >= s.min && (s.max === undefined || stop.area <= s.max));
+      const named = new Set(st ? Object.values(st.build.items).map((i) => i.baseType) : []);
+      const drops = [...(st ? ruleDrops(stop, st, lf, this.filterData, min, base) : []), ...commonDrops(stop, this.filterData, named)];
+      return { ...stop, stage: st?.label, drops: previewDropsThrough(blocks, drops) };
+    });
+    this.previewMemo = { key, value };
+    return value;
   }
   private runeCache = new Map<string, string[]>();
   /** The rune the rune advisor picks for each non-unique guide item (with one rune socket), for a character of this level. */

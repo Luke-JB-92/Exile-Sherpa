@@ -375,15 +375,40 @@ button.eslot:hover { background: #15161a; }
 .trail-list li.todo .tdot { background: #e0b866; }
 .trail-list li.picked { box-shadow: inset 0 0 0 1px #e0b866; }
 
-/* Loot filter tab: drops as they look on the ground */
-.filter-stages { flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.filter-stages button.active { border-color: var(--gold); color: var(--gold); }
-.drop-ground { background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
-.drop { display: flex; align-items: center; gap: 12px; }
-.drop-label { background: rgba(20, 22, 26, 0.94); padding: 3px 10px; font-size: 14px; border: 2px solid transparent; white-space: nowrap; }
-.drop-label.guide { border-color: #e0b866; font-size: 15px; }
-.drop-label.fit { border-color: #7ccf80; }
-.drop-label.plain { color: #c8c8c8; border: 1px solid #444; font-size: 13px; }
-.drop-why { font-size: 12px; color: var(--muted); }
-.drop-why.guide { color: #e0b866; }
-.drop-why.fit { color: #7ccf80; }
+/* Loot filter tab: a lever over four points of the game, and drops on the ground as the filter styles them */
+.lever { position: relative; margin: 4px 0 8px; }
+.lever input[type="range"] { -webkit-appearance: none; appearance: none; display: block; width: calc(75% + 16px); margin: 0 0 0 calc(12.5% - 8px); height: 16px; background: transparent; cursor: pointer; }
+.lever input[type="range"]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(90deg, #3a3f48, #4a4436); }
+.lever input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 8px; background: var(--gold); border: 2px solid #14161a; box-shadow: 0 0 0 1px var(--gold); }
+.lever input[type="range"]:focus-visible { outline: none; }
+.lever input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px rgba(224, 184, 102, 0.45); }
+.lever-stops { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 6px; }
+.lever-stops button { background: none; border: 0; padding: 4px 0; color: var(--muted); font-size: 13px; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; transition: color 0.12s; }
+.lever-stops button span { font-size: 11px; color: #6f727a; font-variant-numeric: tabular-nums; }
+.lever-stops button:hover, .lever-stops button.on { color: var(--text); }
+.lever-stops button.on span { color: var(--gold); }
+.lever-sum { margin: 4px 0 8px; }
+.ground {
+  position: relative; overflow: hidden; min-height: 260px; padding: 96px 20px 28px; border-radius: 8px; border: 1px solid #23201a;
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 10px 14px;
+  background:
+    radial-gradient(ellipse 60% 55% at 50% 60%, rgba(70, 60, 44, 0.35), transparent 70%),
+    radial-gradient(circle at 18% 30%, rgba(255, 255, 255, 0.025) 0 2px, transparent 3px) 0 0 / 46px 38px,
+    radial-gradient(circle at 70% 65%, rgba(0, 0, 0, 0.35) 0 3px, transparent 4px) 0 0 / 58px 51px,
+    linear-gradient(180deg, #0d0c0a, #16130f 55%, #0f0d0b);
+}
+.drop { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+.drop-label {
+  position: relative; z-index: 1; font-family: Marcellus, Georgia, serif; font-variant: small-caps; line-height: 1.15; padding: 0.12em 0.55em 0.18em;
+  border: 1.5px solid transparent; border-radius: 0; white-space: nowrap; cursor: default; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.drop-label:hover, .drop-label:focus-visible { outline: 1px solid rgba(255, 255, 255, 0.55); outline-offset: 2px; border-color: inherit; }
+.drop.on .drop-label { outline: 1px solid rgba(255, 255, 255, 0.35); outline-offset: 2px; }
+.drop.hidden .drop-label { opacity: 0.45; text-decoration: line-through; }
+.drop-icon { flex: none; }
+.drop-sound { flex: none; color: #8d8a80; }
+/* light beam: rises from the drop, behind every label */
+.beam { position: absolute; z-index: 0; left: 50%; bottom: 50%; width: 6px; height: 140px; transform: translateX(-50%); pointer-events: none;
+  background: linear-gradient(0deg, var(--beam), transparent); opacity: 0.55; filter: blur(1.5px); }
+.beam.temp { opacity: 0.28; }
+.drop-detail { min-height: 34px; margin: 8px 0 2px; font-size: 13px; color: var(--text); }

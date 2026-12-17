@@ -1,5 +1,5 @@
 // Types shared by main, preload and renderer. Type-only: no runtime imports.
-import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail, LootFilterRules } from "@exile-sherpa/core";
+import type { DollSlot, Recommendation, Thresholds, Verdict, CraftBudget, CraftPlan, Trail, LootFilterRules, PreviewStop, PreviewResult } from "@exile-sherpa/core";
 
 export interface Settings {
   league: string;
@@ -111,8 +111,8 @@ export interface ViewState {
     written?: number;
     stages: number;
     error?: string;
-    /** What each stage's rules show, for the Loot filter tab (current: the stage band the character is in). */
-    preview: { label: string; area: string; current: boolean; rules: { why: string; guide: boolean; name: string; kind: string }[] }[];
+    /** Sample drops at four points of the game as the whole filter file shows them (also while the filter is off). */
+    preview: (PreviewStop & { stage?: string; drops: PreviewResult[] })[];
   };
   errors: string[];
   knownLeagues: string[];

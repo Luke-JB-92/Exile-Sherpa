@@ -1,5 +1,6 @@
 import type { Build, Guide, GuideStage } from "./types.js";
 import type { JewelBase } from "./jewel.js";
+import { evaluateFilter, type FilterBlock, type FilterItem } from "./filterEval.js";
 
 /** Area level where maps start: higher stages can't be told apart by area level (maps stop near 80). */
 export const ENDGAME_AREA = 65;
@@ -75,6 +76,18 @@ const WEAPON_CLASS: Record<string, string[]> = {
 const GUIDE_STYLE = ["SetFontSize 42", "SetBorderColor 224 184 102 255", "SetBackgroundColor 20 22 26 240", "PlayEffect Yellow", "MinimapIcon 1 Yellow Star"];
 const FIT_STYLE = ["SetFontSize 38", "SetBorderColor 124 207 128 255", "SetBackgroundColor 20 22 26 240", "MinimapIcon 2 Green Circle"];
 
+/** Groups values by key (lines), in order; runs: only neighbours with the same key share a group. */
+function groupBy<T>(xs: T[], key: (x: T) => string[], runs = false): { key: string[]; xs: T[] }[] {
+  const out: { key: string[]; xs: T[] }[] = [];
+  for (const x of xs) {
+    const k = key(x);
+    const g = runs ? out[out.length - 1] : out.find((o) => o.key.join("\n") === k.join("\n"));
+    if (g && g.key.join("\n") === k.join("\n")) g.xs.push(x);
+    else out.push({ key: k, xs: [x] });
+  }
+  return out;
+}
+
 const q = (xs: Iterable<string>) => [...xs].map((x) => `"${x.replace(/"/g, "")}"`).join(" ");
 const DEF_NAME: Record<string, string> = { BaseArmour: "armour", BaseEvasion: "evasion", BaseEnergyShield: "energy shield" };
 
@@ -85,13 +98,30 @@ export interface FilterRule {
   conds: string[];
   /** Gold (the guide names it) or green. */
   guide: boolean;
+  /** The base filter's beam and sound for these drops, kept on top of Augury's look. */
+  actions?: string[];
   /** A drop this rule shows, for the preview: its label text and how the game colours it. */
-  example: { name: string; kind: "Normal" | "Magic" | "Rare" | "Unique" | "Gem" | "Currency" };
+  example: {
+    name: string;
+    kind: "Normal" | "Magic" | "Rare" | "Unique" | "Gem" | "Currency";
+    /** Any base of these PoB types matches (with exactly these defences when set): lets a preview pick one that drops at its area level. */
+    types?: string[];
+    defences?: string[];
+  };
 }
 
 /** One stage's rules (without the area-level conditions), in filter order. */
-export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, data: LootFilterData, craftMinItemLevel = 75): FilterRule[] {
+export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, data: LootFilterData, craftMinItemLevel = 75, base?: FilterBlock[]): FilterRule[] {
   const out: FilterRule[] = [];
+  // Gems, runes and uniques have value tiers in the base filter (beams, sounds). Augury's block takes the drop over, so it
+  // carries the base filter's alert for that drop (from the louder end of the band) next to Augury's border and icon.
+  const alert = (item: Omit<FilterItem, "areaLevel">, withBeam: boolean): string[] => {
+    if (!base) return [];
+    const styles = [st.min, st.max ?? 82].map((areaLevel) => evaluateFilter(base, { ...item, areaLevel }).style);
+    const s = styles.find((x) => x.sound) ?? styles.find((x) => x.beam) ?? styles[0];
+    const sound = s.sound && `${s.sound.via} ${s.sound.via.startsWith("Custom") ? `"${s.sound.id}"` : s.sound.id} ${s.sound.volume}`;
+    return [...(withBeam && s.beam ? [`PlayEffect ${s.beam.colour}${s.beam.temp ? " Temp" : ""}`] : []), ...(sound ? [sound] : [])];
+  };
   // Campaign drops come from zones near your level; in maps a base needs the item level for top mods.
   const ilvl = `ItemLevel >= ${st.min >= ENDGAME_AREA ? craftMinItemLevel : Math.max(1, st.min - 5)}`;
   const items = Object.entries(st.build.items).filter(([slot]) => !/^(Flask|Charm|Jewel)/.test(slot));
@@ -121,7 +151,7 @@ export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, dat
         why: `${slot.toLowerCase()} base to craft on, ${want.map((k) => DEF_NAME[k]).join("/")}`,
         conds: [`Class == "${cls}"`, "Rarity Normal Magic", ilvl, ...def],
         guide: false,
-        example: { name: name || slot, kind: "Normal" },
+        example: { name: name || slot, kind: "Normal", types: [slot], defences: want },
       });
     }
   }
@@ -133,11 +163,12 @@ export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, dat
     const classes = [...new Set(types.flatMap((t) => WEAPON_CLASS[t] ?? []))];
     const name = types.map((t) => other(t)).find(Boolean) ?? classes[0]?.replace(/(ves|s)$/, (m) => (m === "ves" ? "ff" : ""));
     if (classes.length)
-      out.push({ rule: "weapons", why: `weapon for ${st.build.mainSkill ?? "your build"}`, conds: [`Class == ${q(classes)}`, "Rarity Normal Magic Rare", ilvl], guide: false, example: { name: name ?? classes[0], kind: "Rare" } });
+      out.push({ rule: "weapons", why: `weapon for ${st.build.mainSkill ?? "your build"}`, conds: [`Class == ${q(classes)}`, "Rarity Normal Magic Rare", ilvl], guide: false, example: { name: name ?? classes[0], kind: "Rare", types: [...types] } });
   }
   if (rules.uniques) {
     const bases = [...new Set(items.filter(([, i]) => i.rarity === "Unique").map(([, i]) => i.baseType))];
-    if (bases.length) out.push({ rule: "uniques", why: "base of a unique your guide uses", conds: ["Rarity Unique", `BaseType == ${q(bases)}`], guide: true, example: { name: bases[0], kind: "Unique" } });
+    for (const g of groupBy(bases, (b) => alert({ class: data.classOf(b) ?? "", baseType: b, rarity: "Unique" }, false)))
+      out.push({ rule: "uniques", why: "base of a unique your guide uses", conds: ["Rarity Unique", `BaseType == ${q(g.xs)}`], actions: g.key, guide: true, example: { name: g.xs[0], kind: "Unique" } });
   }
   if (rules.flasks) {
     const bases = [...new Set(Object.entries(st.build.items).filter(([slot, i]) => /^(Flask|Charm)/.test(slot) && i.rarity !== "Unique").map(([, i]) => i.baseType))];
@@ -146,25 +177,39 @@ export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, dat
   if (rules.gems) {
     const active = st.build.skills.flatMap((g) => (g.enabled ? g.gems.filter((x) => x.enabled && !x.support) : []));
     const level = (active.find((x) => x.name === st.build.mainSkill) ?? [...active].sort((a, b) => b.level - a.level)[0])?.level ?? 0;
-    if (level >= 2)
-      out.push({ rule: "gems", why: `uncut skill gem for ${st.build.mainSkill ?? "your main skill"}, level ${level}+`, conds: ['BaseType == "Uncut Skill Gem"', `GemLevel >= ${level}`], guide: false, example: { name: `Uncut Skill Gem (Level ${level})`, kind: "Gem" } });
+    if (level >= 2) {
+      // one block per run of levels the base filter alerts the same way (it gets louder towards 20)
+      const levels = Array.from({ length: Math.max(0, 21 - level) }, (_, i) => level + i);
+      const runs = groupBy(levels, (gemLevel) => alert({ class: "Uncut Skill Gems", baseType: "Uncut Skill Gem", rarity: "Normal", gemLevel }, true), true);
+      for (const g of runs) {
+        const [lo, hi] = [g.xs[0], g.xs[g.xs.length - 1]];
+        out.push({
+          rule: "gems",
+          why: `uncut skill gem for ${st.build.mainSkill ?? "your main skill"}, level ${hi === 20 ? `${lo}+` : lo === hi ? lo : `${lo}-${hi}`}`,
+          conds: ['BaseType == "Uncut Skill Gem"', `GemLevel >= ${lo}`, ...(hi < 20 ? [`GemLevel <= ${hi}`] : [])],
+          actions: g.key,
+          guide: false,
+          example: { name: `Uncut Skill Gem (Level ${lo})`, kind: "Gem" },
+        });
+      }
+    }
   }
   if (rules.runes && st.runes?.length) {
-    const runes = [...new Set(st.runes)];
-    out.push({ rule: "runes", why: "rune for your guide's gear", conds: ['Class == "Augment"', `BaseType == ${q(runes)}`], guide: false, example: { name: runes[0], kind: "Currency" } });
+    for (const g of groupBy([...new Set(st.runes)], (r) => alert({ class: "Augment", baseType: r, rarity: "Normal", stackSize: 1 }, true)))
+      out.push({ rule: "runes", why: "rune for your guide's gear", conds: ['Class == "Augment"', `BaseType == ${q(g.xs)}`], actions: g.key, guide: false, example: { name: g.xs[0], kind: "Currency" } });
   }
   if (rules.jewels && st.jewel) out.push({ rule: "jewels", why: `${st.jewel} jewel, your colour`, conds: ["Rarity Magic Rare", `BaseType == "${st.jewel}"`], guide: false, example: { name: st.jewel, kind: "Magic" } });
   return out;
 }
 
 /** Show blocks for every stage, to go above a base filter (the first matching block wins). Never hides anything. */
-export function lootFilterBlocks(stages: LootFilterStage[], rules: LootFilterRules, data: LootFilterData, craftMinItemLevel = 75): string {
+export function lootFilterBlocks(stages: LootFilterStage[], rules: LootFilterRules, data: LootFilterData, craftMinItemLevel = 75, base?: FilterBlock[]): string {
   return stages
     .flatMap((st) => {
       const area = [`AreaLevel >= ${st.min}`, ...(st.max !== undefined ? [`AreaLevel <= ${st.max}`] : [])];
       const tag = `${st.label} (area ${st.min}${st.max !== undefined ? `-${st.max}` : "+"})`;
-      return lootFilterRules(st, rules, data, craftMinItemLevel).map((r) =>
-        [`Show # Exile's Augury: ${r.why}, ${tag}`, ...[...area, ...r.conds, ...(r.guide ? GUIDE_STYLE : FIT_STYLE)].map((l) => `\t${l}`)].join("\n"),
+      return lootFilterRules(st, rules, data, craftMinItemLevel, base).map((r) =>
+        [`Show # Exile's Augury: ${r.why}, ${tag}`, ...[...area, ...r.conds, ...(r.guide ? GUIDE_STYLE : FIT_STYLE), ...(r.actions ?? [])].map((l) => `\t${l}`)].join("\n"),
       );
     })
     .join("\n\n");

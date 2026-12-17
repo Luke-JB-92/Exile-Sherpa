@@ -117,6 +117,17 @@ function listFilters(): string[] {
   }
 }
 
+/** The base filter's text: "" = the bundled NeverSink filter, else a .filter file name in the game's folder (never a path). */
+function readFilterBase(name: string): string | undefined {
+  if (!name) return neverSinkRegular;
+  if (basename(name) !== name || !name.toLowerCase().endsWith(".filter")) return undefined;
+  try {
+    return readFileSync(join(filterFolder(), name), "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
 /** Rewrites the filter when its content changed (guide, stage for maps, settings or base filter). */
 function syncFilter(s: ViewState) {
   const lf = s.settings.lootFilter;
@@ -125,16 +136,10 @@ function syncFilter(s: ViewState) {
   const set = (info: Partial<ViewState["lootFilter"]>) => setImmediate(() => (engine.setFilterInfo(info), engine.emit()));
   const out = engine.lootFilter();
   if (!out) return void (filterWritten = "");
-  let base = neverSinkRegular;
-  if (lf.base) {
-    // A file name in the game's folder only, never a path.
-    if (basename(lf.base) !== lf.base || !lf.base.toLowerCase().endsWith(".filter")) return;
-    try {
-      base = readFileSync(join(folder, lf.base), "utf8");
-    } catch {
-      if (s.lootFilter.error?.startsWith(lf.base)) return;
-      return set({ error: `${lf.base} can't be read: pick another base filter` });
-    }
+  const base = readFilterBase(lf.base);
+  if (base === undefined) {
+    if (s.lootFilter.error?.startsWith(lf.base)) return;
+    return set({ error: `${lf.base} can't be read: pick another base filter` });
   }
   const text = lootFilterFile(out.blocks, base, `${s.guide.name}, base ${lf.base || "NeverSink's filter 2 - 1-REGULAR (bundled)"}`);
   if (text === filterWritten) return;
@@ -835,7 +840,11 @@ function createWindow() {
   // SHERPA_TAB=overlay (with SHERPA_SCREENSHOT): draw the overlay panel in the main window, to check it without the game.
   if (process.env.SHERPA_TAB === "overlay") void win.loadFile(join(__dirname, "../renderer/overlay.html"));
   else if (process.env.SHERPA_TAB === "pill" || process.env.SHERPA_TAB === "mark") void win.loadFile(join(__dirname, "../renderer/overlay.html"), { hash: process.env.SHERPA_TAB });
-  else void win.loadFile(join(__dirname, "../renderer/index.html"), process.env.SHERPA_TAB ? { query: { tab: process.env.SHERPA_TAB } } : undefined);
+  else {
+    // SHERPA_TAB=filter:maps opens the Loot filter tab at that lever position (early, late, maps, lateMaps)
+    const [tab, stop] = (process.env.SHERPA_TAB ?? "").split(":");
+    void win.loadFile(join(__dirname, "../renderer/index.html"), tab ? { query: { tab, ...(stop ? { stop } : {}) } } : undefined);
+  }
 
   if (SCREENSHOT) {
     win.webContents.once("did-finish-load", () => {
@@ -916,6 +925,7 @@ app.whenReady().then(() => {
   listPobBuilds();
   setInterval(listPobBuilds, 30_000);
   engine.setFilterInfo({ folder: filterFolder(), bases: listFilters() });
+  engine.readFilterBase = readFilterBase;
   setInterval(() => engine.setFilterInfo({ bases: listFilters() }), 30_000);
   watchPob();
   startLogTail();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseFilter } from "../src/filterEval.js";
 import { DEFAULT_FILTER_RULES, filterBands, lootFilterBlocks, lootFilterFile, lootFilterRules, type Build, type Guide, type Item } from "../src/index.js";
 
 const item = (baseType: string, rarity: Item["rarity"] = "Rare") => ({ baseType, rarity, mods: [] }) as unknown as Item;
@@ -74,6 +75,26 @@ describe("loot filter", () => {
     const r = lootFilterRules({ label: "x", min: 1, max: 30, build: b }, DEFAULT_FILTER_RULES, d);
     expect(r.find((x) => x.why.startsWith("body armour"))?.example.name).toBe("Plain Robe");
     expect(r.find((x) => x.rule === "weapons")?.example.name).toBe("Crude Bow");
+  });
+  it("gems, runes, uniques: keep the base filter's beam and sound, split where they change", () => {
+    const base = parseFilter(`Show
+\tGemLevel >= 18
+\tBaseType "Uncut Skill Gem"
+\tPlayEffect Red
+\tCustomAlertSound "drop.mp3" 200
+Show
+\tRarity Unique
+\tPlayAlertSound 3 300
+\tPlayEffect Brown`);
+    const b = build({ Belt: item("Heavy Belt", "Unique") }, "Ice Shot", 16);
+    const blocks = lootFilterBlocks([{ label: "x", min: 1, max: 30, build: b, runes: ["Storm Rune"] }], DEFAULT_FILTER_RULES, data, 75, base);
+    const gems = blocks.split("\n\n").filter((x) => x.includes("Uncut Skill Gem"));
+    expect(gems).toHaveLength(2);
+    expect(gems[0]).toMatch(/level 16-17,[^]*GemLevel >= 16\n\tGemLevel <= 17\n[^]*MinimapIcon 2 Green Circle$/);
+    expect(gems[1]).toMatch(/level 18\+,[^]*GemLevel >= 18\n[^]*\tPlayEffect Red\n\tCustomAlertSound "drop.mp3" 200$/);
+    // the guide's own gold beam stays; only the sound comes from the base filter
+    expect(blocks).toMatch(/BaseType == "Heavy Belt"[^]*PlayEffect Yellow[^]*PlayAlertSound 3 300/);
+    expect(blocks).not.toContain("PlayEffect Brown");
   });
   it("file: Augury's blocks go above the base filter", () => {
     const f = lootFilterFile("Show # x", "Show # base", "guide");

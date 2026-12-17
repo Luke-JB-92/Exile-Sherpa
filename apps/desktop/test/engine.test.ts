@@ -44,6 +44,26 @@ describe("desktop engine", () => {
     e.command({ type: "settings:update", settings: { lootFilter: { ...e.view().settings.lootFilter, guideBases: false } } });
     expect(e.lootFilter()!.blocks).not.toContain("guide base,");
   });
+  it("loot filter preview: drops run through Augury's blocks and the bundled base filter", () => {
+    const { e } = makeEngine();
+    e.readFilterBase = (name) => (name ? undefined : readFileSync(join(__dirname, "../src/main/neversink-regular.filter.txt"), "utf8"));
+    [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
+    const p = e.view().lootFilter.preview;
+    if (process.env.DUMP_PREVIEW)
+      for (const s of p) {
+        console.log(`== ${s.label} area ${s.area} (${s.stage})`);
+        for (const d of s.drops) console.log(` ${d.shown ? "show" : "HIDE"} ${d.by.padEnd(6)} ${(d.rule ?? "").padEnd(10)} ${d.kind.padEnd(8)} ${d.name.padEnd(30)} L${d.line} ${d.block.slice(0, 60)}`);
+      }
+    expect(p.map((s) => s.id)).toEqual(["early", "late", "maps", "lateMaps"]);
+    const late = p[3].drops;
+    // the guide's rules win over the base filter: the guide base shows gold even where the base filter would hide it
+    expect(late.find((d) => d.rule === "guideBases")).toMatchObject({ shown: true, by: "augury", style: { border: [224, 184, 102, 255] } });
+    expect(late.find((d) => d.rule === "craftBases")).toMatchObject({ shown: true, by: "augury" });
+    // off-type normal armour in maps: hidden by NeverSink's hide layer
+    expect(late.find((d) => !d.rule && d.kind === "Normal" && d.name !== "Waystone (Tier 15)" && !/Flask/.test(d.name))).toMatchObject({ shown: false, by: "base" });
+    // a tier 5 map drops item level 69: below the craft-base threshold (75), so Augury doesn't flag it
+    expect(p[2].drops.find((d) => d.rule === "craftBases")?.by).toBe("base");
+  });
   it("clipboard PoB code -> choice -> guide stage / character -> ranked panels", () => {
     const { e, saved } = makeEngine();
     expect(e.onClipboard(demo("guide-stage-1.txt"))).toBe("pob");

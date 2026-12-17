@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
 import type { LootFilterRules } from "@exile-sherpa/core";
 import logoUrl from "../../branding/logo.svg";
@@ -968,48 +968,164 @@ const FILTER_RULES: [keyof LootFilterRules, string][] = [
   ["runes", "Runes that suit your guide's gear"],
 ];
 
-// The game's label text colours, to show drops as they look on the ground.
+// The game's own label look when no filter block sets one: text colour by rarity or kind, a dark see-through background.
 const DROP_COLOUR: Record<string, string> = { Normal: "#c8c8c8", Magic: "#8888ff", Rare: "#ffff77", Unique: "#af6025", Gem: "#1ba29b", Currency: "#aa9e82" };
+const DEFAULT_BG = "rgba(0, 0, 0, 0.75)";
+// Minimap icon and light beam colour names, as the game draws them.
+const GAME_COLOUR: Record<string, string> = {
+  Red: "#ff4a3d", Green: "#5bd85b", Blue: "#4f7cff", Brown: "#b0753a", White: "#f2f2f2", Yellow: "#ffe14a",
+  Cyan: "#3fe3e3", Grey: "#a0a0a0", Orange: "#ff9b2f", Pink: "#ff70c8", Purple: "#a868ff",
+};
+const ICON_SHAPE: Record<string, string> = {
+  Circle: "M8 2a6 6 0 1 0 0 12A6 6 0 1 0 8 2z",
+  Diamond: "M8 1l7 7-7 7-7-7z",
+  Hexagon: "M8 1l6 3.5v7L8 15l-6-3.5v-7z",
+  Square: "M2 2h12v12H2z",
+  Star: "M8 1l2.1 4.5 4.9.6-3.6 3.4.9 4.9L8 12l-4.3 2.4.9-4.9L1 6.1l4.9-.6z",
+  Triangle: "M8 1.5L15 14H1z",
+  Cross: "M6 1h4v5h5v4h-5v5H6v-5H1V6h5z",
+  Moon: "M10 1.5a6.5 6.5 0 1 0 4.5 11A5.5 5.5 0 0 1 10 1.5z",
+  Raindrop: "M8 1C8 1 3 7 3 10a5 5 0 0 0 10 0C13 7 8 1 8 1z",
+  Kite: "M8 1l5 5-5 9-5-9z",
+  Pentagon: "M8 1l7 5-2.7 8.5H3.7L1 6z",
+  UpsideDownHouse: "M2 2h12v7l-6 6-6-6z",
+};
+const rgba = (c?: readonly number[]) => c && `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${((c[3] ?? 255) / 255).toFixed(2)})`;
+// The game's font sizes run 18-45 (32 is its default); scaled so 32 reads like a label at 1080p.
+const labelPx = (size: number) => `${(size * 0.45).toFixed(1)}px`;
+const LEVER_HINT: Record<string, string> = { early: "area 12", late: "area 52", maps: "tier 5 map", lateMaps: "tier 15 map" };
+type Drop = ViewState["lootFilter"]["preview"][number]["drops"][number];
+
+/** NeverSink tags blocks "$type->currency->leveling $tier->magic": shown as "currency › leveling, tier magic". */
+function blockName(d: Drop): string {
+  if (d.by === "augury") return d.block.replace(/^Exile's Augury: /, "").replace(/, [^,]*\(area [^)]*\)$/, "");
+  const type = /\$type->(\S+)/.exec(d.block)?.[1];
+  const tier = /\$tier->(\S+)/.exec(d.block)?.[1];
+  return type ? `${type.replace(/->/g, " › ")}${tier ? `, tier ${tier}` : ""}` : d.block || "untitled block";
+}
+
+function MinimapIcon({ icon }: { icon: NonNullable<Drop["style"]["icon"]> }) {
+  const px = [16, 13, 10][icon.size] ?? 10;
+  return (
+    <svg className="drop-icon" width={px} height={px} viewBox="0 0 16 16" aria-label={`Minimap: ${icon.colour} ${icon.shape}`}>
+      <path d={ICON_SHAPE[icon.shape] ?? ICON_SHAPE.Circle} fill={GAME_COLOUR[icon.colour] ?? "#ccc"} stroke="#000" strokeWidth="1" />
+    </svg>
+  );
+}
+
+function DropLabel({ d, on, select }: { d: Drop; on: boolean; select: () => void }) {
+  const st = d.style;
+  const border = st.border && st.border[3] > 0 ? rgba(st.border) : undefined;
+  return (
+    <span className={`drop${d.shown ? "" : " hidden"}${on ? " on" : ""}`}>
+      {st.beam && d.shown && <span className={st.beam.temp ? "beam temp" : "beam"} style={{ "--beam": GAME_COLOUR[st.beam.colour] ?? "#fff" } as CSSProperties} />}
+      {st.icon && d.shown && <MinimapIcon icon={st.icon} />}
+      <button
+        className="drop-label"
+        onMouseEnter={select}
+        onFocus={select}
+        onClick={select}
+        style={{
+          fontSize: labelPx(d.shown ? st.fontSize : 18),
+          color: rgba(st.text) ?? DROP_COLOUR[d.kind],
+          background: rgba(st.background) ?? DEFAULT_BG,
+          borderColor: border ?? "transparent",
+        }}
+      >
+        {d.name}
+      </button>
+      {st.sound && d.shown && (
+        <svg className="drop-sound" width="12" height="12" viewBox="0 0 16 16" aria-label={`Sound ${st.sound.id}`}>
+          <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" />
+          <path d="M11 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6 6 0 0 1 0 9" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+// Drops lie mixed like a real pile, in the same order every time (by a hash of the name).
+const pileKey = (name: string) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+
+/** Why a drop looks the way it does, in one line. */
+function dropWhy(d: Drop, craftMin: number): string {
+  const what = `${d.name}${d.itemLevel ? `, item level ${d.itemLevel}` : ""}`;
+  if (d.by === "augury")
+    return `${what}: Augury's rule "${blockName(d)}" (line ${d.line})${d.rule && ["gems", "runes", "uniques"].includes(d.rule) && (d.style.sound || d.style.beam) ? ", with the base filter's beam and sound for it" : ""}`;
+  const base = d.by === "none" ? "no block matches, so the game's default look" : `${d.shown ? "" : "hidden by "}the base filter's "${blockName(d)}" (line ${d.line})`;
+  if (!d.rule) return `${what}: ${base}`;
+  const why =
+    (d.rule === "craftBases" || d.rule === "weapons") && (d.itemLevel ?? 0) < craftMin
+      ? ` Augury flags these from item level ${craftMin} in maps (Settings > Thresholds), so the base filter decides.`
+      : " Augury's rule doesn't reach it.";
+  return `${what}: ${base}.${why}`;
+}
 
 function LootFilterTab({ s }: { s: ViewState }) {
-  const bands = s.lootFilter.preview;
-  const [pick, setPick] = useState<number>();
-  const at = pick ?? Math.max(0, bands.findIndex((b) => b.current));
-  const band = bands[at];
+  const stops = s.lootFilter.preview;
+  const level = s.character?.liveLevel ?? s.character?.codeLevel ?? 1;
+  const [pick, setPick] = useState<number | undefined>(() => {
+    const i = stops.findIndex((st) => st.id === new URLSearchParams(location.search).get("stop"));
+    return i >= 0 ? i : undefined;
+  });
+  const [showHidden, setShowHidden] = useState(false);
+  const [sel, setSel] = useState<string>();
+  const at = Math.min(pick ?? (level < 30 ? 0 : level < 65 ? 1 : level < 75 ? 2 : 3), stops.length - 1);
+  const stop = stops[at];
+  const drops = [...(stop?.drops ?? [])].sort((a, b) => pileKey(a.name) - pileKey(b.name));
+  const shown = drops.filter((d) => d.shown);
+  const hidden = drops.filter((d) => !d.shown);
+  const focus = drops.find((d) => d.name === sel) ?? drops.find((d) => d.by === "augury") ?? drops[0];
+  const craftMin = s.settings.thresholds.craftBaseMinItemLevel;
   return (
     <>
       <section className="panel">
         <h2>How drops look</h2>
-        {!band ? (
+        {!s.settings.lootFilter.enabled && (
+          <p className="muted">The loot filter is off, so the game uses your own filter. This is what ExilesAugury.filter would show.</p>
+        )}
+        {!stop ? (
           <p className="muted">Load a guide to see what the filter highlights.</p>
         ) : (
           <>
-            <div className="row filter-stages">
-              {bands.map((b, i) => (
-                <button key={i} className={i === at ? "active" : undefined} onClick={() => setPick(i)}>
-                  {b.label} <span className="muted">({b.area})</span>
-                </button>
-              ))}
-            </div>
-            <div className="drop-ground">
-              {band.rules.map((r, i) => (
-                <div className="drop" key={i}>
-                  <span className={r.guide ? "drop-label guide" : "drop-label fit"} style={{ color: DROP_COLOUR[r.kind] }}>
-                    {r.name}
-                  </span>
-                  <span className={r.guide ? "drop-why guide" : "drop-why fit"}>
-                    {r.guide ? "★" : "●"} {r.why}
-                  </span>
-                </div>
-              ))}
-              <div className="drop">
-                <span className="drop-label plain">Iron Greaves</span>
-                <span className="drop-why">everything else keeps the base filter's look</span>
+            <div className="lever">
+              <input
+                type="range"
+                min={0}
+                max={stops.length - 1}
+                step={1}
+                value={at}
+                onChange={(e) => setPick(Number(e.target.value))}
+                aria-label="Point in the game"
+                aria-valuetext={`${stop.label}, ${LEVER_HINT[stop.id]}`}
+              />
+              <div className="lever-stops">
+                {stops.map((st, i) => (
+                  <button key={st.id} className={i === at ? "on" : undefined} onClick={() => setPick(i)}>
+                    {st.label}
+                    <span>{LEVER_HINT[st.id]}</span>
+                  </button>
+                ))}
               </div>
             </div>
+            <p className="muted lever-sum">
+              {shown.length} of {drops.length} drops show, {drops.filter((d) => d.by === "augury").length} of them styled by Augury
+              {stop.stage ? `, with the rules of your guide's ${stop.stage}` : ""}.
+            </p>
+            <div className="ground" onMouseLeave={() => setSel(undefined)}>
+              {(showHidden ? drops : shown).map((d) => (
+                <DropLabel key={d.name} d={d} on={d === focus} select={() => setSel(d.name)} />
+              ))}
+            </div>
+            <p className="drop-detail">{focus && dropWhy(focus, craftMin)}</p>
+            <div className="row">
+              <label className="check">
+                <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show hidden drops ({hidden.length})
+              </label>
+            </div>
             <p className="muted">
-              Gold border and a yellow star on the minimap: what your guide names. Green border and a green circle: the other rules. Text colours are the
-              game's own (white normal, blue magic, yellow rare, orange unique).
+              Gold border, yellow star and beam: what your guide names. Green border and circle: the other Augury rules. Everything else looks the way the
+              base filter styles it. The drops are samples for this point in the game; hover one to see which rule decides its look.
             </p>
           </>
         )}
