@@ -62,6 +62,18 @@ describe("desktop engine", () => {
     e.onClipboard(demo("ring-upgrade.txt"));
     expect(e.view().verdict?.verdict).not.toBe("Equip");
   });
+  it("a charm upgrade is offered as Equip? too, and once saved it is the worn charm", () => {
+    const { e } = makeEngine();
+    e.useCode(demo("guide-stage-2.txt"), "stage");
+    e.useCode(demo("character.txt"), "character");
+    const charm = "Item Class: Charms\nRarity: Magic\nStone Charm of the Doctor\n--------\nLasts 2 Seconds\nConsumes 40 of 40 Charges on use\nCurrently has 40 Charges\n--------\nRequires: Level 8\n--------\nItem Level: 20\n--------\nUsed when you become Stunned\n--------\n+20% to Fire Resistance\n";
+    e.onClipboard(charm);
+    const v = e.view().verdict!;
+    expect(v).toMatchObject({ verdict: "Equip", equipSlot: expect.stringMatching(/^Charm/) });
+    e.command({ type: "verdict:equip", at: v.at });
+    e.onClipboard(charm);
+    expect(e.view().verdict?.equipSlot).toBeUndefined();
+  });
   it("crafting tab: copied item, currency counts, and a re-copy after an orb counts as a step", () => {
     const { e, saved } = makeEngine();
     const hood = (mods: string, rarity = "Magic") => `Item Class: Helmets\nRarity: ${rarity}\n${rarity === "Rare" ? "Doom Cowl\nShabby Hood" : "Hale Shabby Hood of the Seal"}\n--------\nEvasion Rating: 19\n--------\nItem Level: 14\n--------\n${mods}\n`;

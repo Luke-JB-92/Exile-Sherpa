@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## Unreleased
+
+- Overlay: the "Equip? Yes / No" card also shows for charm and flask upgrades.
+
 ## 0.13.1 (2026-12-17)
 
 - Overlay: when a copied item is an upgrade, a green arrow (with the gain when the verdict has a percentage) appears next to the item with "Equip? Yes / No". Yes saves the item as equipped in that slot, like the gear check, so the coach stays current without a new PoB export. You still equip it in game yourself.

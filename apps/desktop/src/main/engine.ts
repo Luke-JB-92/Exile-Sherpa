@@ -696,8 +696,8 @@ export class Engine {
         const steps = this.planLines(item, this.wantsFor(item, v.slot, sb));
         if (steps.length) v.craft = steps;
       }
-      // Only a clear upgrade for a gear slot is offered as "Equip?": not "UPGRADE LATER", jewels, flasks or charms.
-      const equipSlot = v.verdict === "Equip" && v.slot && v.headline.startsWith("UPGRADE:") && !/^(Flask|Charm)/.test(v.slot) ? v.slot : undefined;
+      // Only a clear upgrade for a slot is offered as "Equip?": not "UPGRADE LATER", and not jewels (no slot).
+      const equipSlot = v.verdict === "Equip" && v.slot && v.headline.startsWith("UPGRADE:") ? v.slot : undefined;
       this.verdicts = [{ ...v, itemName: item.name ?? item.baseType, at: Date.now(), equipSlot }, ...this.verdicts].slice(0, 4);
       this.lastItemText = text;
       const jewel = /Jewel/i.test(item.itemClass ?? baseClass(item.baseType) ?? "");
