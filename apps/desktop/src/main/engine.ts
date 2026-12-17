@@ -51,9 +51,13 @@ import {
   type JewelTarget,
   runeStep,
   type VerdictContext,
+  modMaxima,
 } from "@exile-sherpa/core";
 import { ascendancyById, baseClass, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
+
+/** Best roll of every mod template, to weigh a copied mod against a full roll. */
+const MOD_MAX = modMaxima(craftData);
 
 export const APP_VERSION = "0.13.2";
 /** Short fingerprint of copied item text, to know the same item when it is copied again. */
@@ -549,7 +553,7 @@ export class Engine {
   private lastDoll?: ViewState["doll"];
   /** The jewel the build wants (guide stage first) and the character's jewel sockets. */
   private jewel(stageBuild: Build | undefined): JewelTarget | undefined {
-    return jewelTarget(this.character, stageBuild, craftData, { skillTags, skillWeapons, defenceBase, nodeKind: (n) => treeNode(n)?.kind });
+    return jewelTarget(this.character, stageBuild, craftData, { skillTags, skillWeapons, defenceBase, classOf: baseClass, nodeKind: (n) => treeNode(n)?.kind });
   }
   /** Mods the crafting plan aims for: the guide slot's wants, or the jewel target's for jewels. */
   private wantsFor(item: Item, slot: string | undefined, stageBuild?: Build): NonNullable<ViewState["doll"]>[number]["wants"] & object {
@@ -682,6 +686,7 @@ export class Engine {
       skillWeapons,
       skillTags,
       classOf: baseClass,
+      modMax: (t) => MOD_MAX[t],
       resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,
     };
   }

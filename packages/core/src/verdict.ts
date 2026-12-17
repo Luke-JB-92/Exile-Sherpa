@@ -4,7 +4,9 @@ import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, itemContributions, modContributions, sameStat, type StatKey } from "./mods.js";
 import { modWeight, formatEx } from "./rank.js";
 import { slotsForItem } from "./trade.js";
-import { buildKeywords, jewelHits, jewelScore, type JewelTarget } from "./jewel.js";
+import { jewelHits, jewelScore, type JewelTarget } from "./jewel.js";
+import { buildKeywords, modRuleWeight } from "./modRules.js";
+import type { Mod } from "./types.js";
 
 export type VerdictKind = "Equip" | "Sell" | "Craft base" | "Salvage" | "Keep";
 
@@ -37,6 +39,8 @@ export interface VerdictContext {
   skillWeapons?: (skill: string) => readonly string[] | undefined;
   /** Tags of an active skill ("Ice Shot" -> attack, cold, projectile), for the damage mods that reach it. */
   skillTags?: (skill: string) => readonly string[] | undefined;
+  /** Highest value a mod template rolls (PoB data), to weigh a roll against a full one (see modMaxima). */
+  modMax?: (template: string) => number | undefined;
   /** PoB base type of any base ("Crude Bow" -> "Bow"), to know what the main hand holds. */
   classOf?: (baseType: string) => string | undefined;
   /** Add to PoB's resistances for the real values (campaign act penalty); null when unknown. See campaignResShift. */
@@ -254,6 +258,7 @@ function baseScore(item: Item, old: Item | undefined, ctx: VerdictContext, cls?:
   if (atk) s += 60 * Math.log(atk.r);
   const dmg = damageChange(item, old, ctx);
   if (dmg) s += 60 * Math.log(dmg.r);
+  s += ruleMods(item, ctx, cls).reduce((a, x) => a + x.v, 0) - ruleMods(old, ctx, cls).reduce((a, x) => a + x.v, 0);
   return s + guideBaseBonus(item, slot, ctx) - guideBaseBonus(old, slot, ctx);
 }
 
@@ -349,6 +354,45 @@ function damageChange(item: Item, old: Item | undefined, ctx: VerdictContext): {
   return { r, parts: parts.length ? [`for ${b.mainSkill}: ${parts.join(", ")}`] : [] };
 }
 
+/** A full roll of a weight-1 rule mod, on itemValue's scale (a top life roll is worth about 18). */
+const RULE_UNIT = 6;
+const WEAPON_LOCAL = [/^adds # to # (physical|fire|cold|lightning|chaos) damage$/, /^#% increased physical damage$/, /^#% increased attack speed$/, /^#% to critical hit chance$/, /^#% increased critical hit chance$/, /^#% to critical damage bonus$/];
+const FLAT_DEF = /^# to (armour|evasion rating|maximum energy shield)$/;
+const LOCAL_DEF = /^#% increased (armour|evasion rating|energy shield|maximum energy shield|armour and evasion|armour and energy shield|evasion and energy shield|armour, evasion and energy shield)$/;
+const ATTACK_GEAR = [/^adds # to # (physical|fire|cold|lightning|chaos) damage to attacks$/, /^#% increased attack speed$/, /^#% increased critical hit chance( for attacks)?$/, /^#% increased critical damage bonus( for attack damage)?$/];
+const SPELL_POWER = /^#% (increased spell damage|increased cast speed|more spell damage)$/;
+
+/**
+ * Every mod the specific models above don't count (stats, weapon DPS, defences, attack gear, spell power, skill
+ * damage), valued by the shared rule table (modRules.ts) for this build, scaled by how high it rolled.
+ */
+function ruleMods(item: Item | undefined, ctx: VerdictContext, cls?: string): { m: Mod; v: number }[] {
+  const b = ctx.stageBuild?.mainSkill ? ctx.stageBuild : ctx.character;
+  if (!item || !b) return [];
+  const k = new Set(buildKeywords(b, ctx));
+  const weapon = !!ctx.weaponBase?.(item.baseType);
+  const armour = !!ctx.defenceBase?.(item.baseType);
+  const caster = !!cls && CASTER.test(cls) && !weapon;
+  const atk = !weapon && !!attackHit(ctx);
+  const dmg = !!b.mainSkill && !!ctx.skillTags && !k.has("minion");
+  const out: { m: Mod; v: number }[] = [];
+  for (const m of item.mods) {
+    if (Object.keys(modContributions(m)).length) continue;
+    const t = lc(m);
+    if ((weapon && WEAPON_LOCAL.some((r) => r.test(t))) || FLAT_DEF.test(t) || (armour && LOCAL_DEF.test(t))) continue;
+    if ((atk && ATTACK_GEAR.some((r) => r.test(t))) || (caster && SPELL_POWER.test(t))) continue;
+    if (dmg && (SKILL_DAMAGE.some(([r]) => r.test(t)) || EXTRA_DAMAGE.test(t))) continue;
+    const w = modRuleWeight(m.template, k);
+    if (!w) continue;
+    const max = ctx.modMax?.(m.template);
+    const val = m.values[0];
+    // A roll against the mod's best roll; "reduced" lines have negative values, so they flip the weight's sign.
+    const frac = val === undefined ? 1 : max ? Math.max(-1.5, Math.min(1.5, val / max)) : Math.sign(val) || 1;
+    out.push({ m, v: RULE_UNIT * w * frac });
+  }
+  return out;
+}
+
 const ADDED_ATTACK = /^adds # to # (physical|fire|cold|lightning|chaos) damage to attacks$/;
 /** What gear other than the weapon adds to attacks (gloves, rings, amulets, quivers): flat damage per element, attack speed, crit. */
 function attackMods(item: Item | undefined, ctx: VerdictContext) {
@@ -428,6 +472,10 @@ function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls
     const sum = pct ? `~${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} attack damage` : "about the same attack damage";
     out.push({ w: Math.abs(60 * Math.log(atk.r)) * 3, line: `${atk.r >= 1 ? "+" : "-"} ${sum}: ${atk.parts.join(", ")}` });
   }
+  const was = new Set((old?.mods ?? []).map((m) => m.text));
+  const now = new Set(item.mods.map((m) => m.text));
+  for (const { m, v } of ruleMods(item, ctx, cls)) if (!was.has(m.text) && Math.abs(v) >= 1) out.push({ w: Math.abs(v) * 2, line: `${v > 0 ? "+" : "-"} ${m.text}` });
+  for (const { m, v } of ruleMods(old, ctx, cls)) if (!now.has(m.text) && Math.abs(v) >= 1) out.push({ w: Math.abs(v) * 2, line: `${v > 0 ? "- loses" : "+ drops"} ${m.text}` });
   const dmg = damageChange(item, old, ctx);
   if (dmg?.parts.length) {
     const pct = Math.round((dmg.r - 1) * 100);

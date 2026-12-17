@@ -167,6 +167,17 @@ describe("item verdicts", () => {
       it("flat evasion on a ring counts as defence", () => {
         expect(itemVerdict(ring("+100 to Evasion Rating\n"), ice()).reasons.some((r) => r.startsWith("+ adds 100 evasion"))).toBe(true);
       });
+      it("every other mod counts through the rule table: accuracy and leech for a bow attack, not for a fire spell", () => {
+        const mods = "+150 to Accuracy Rating\nLeeches 8% of Physical Damage as Life\n";
+        const v = itemVerdict(ring(mods), ice());
+        expect(v.verdict).toBe("Equip");
+        expect(v.reasons).toContain("+ +150 to Accuracy Rating");
+        const tags = (s: string) => (s === "Fireball" ? ["spell", "fire", "projectile"] : undefined);
+        expect(itemVerdict(ring(mods), { ...ice("Fireball"), skillTags: tags }).verdict).not.toBe("Equip");
+      });
+      it("'reduced' on a stat that hurts you counts as a gain", () => {
+        expect(itemVerdict(ring("30% reduced Freeze Duration on you\n"), ice()).reasons).toContain("+ 30% reduced Freeze Duration on you");
+      });
     });
     it("armour: computed for PoB items (base, flat, quality, %), read from the tooltip for copied ones", () => {
       const pobHelm = { ...item("Rarity: Magic\nRusted Greathelm\n", "Rusted Greathelm"), quality: 20, mods: [makeMod("+10 to Armour", "explicit"), makeMod("20% increased Armour", "explicit")] };
