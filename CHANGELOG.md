@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.13.2 (2026-12-17)
 
 - Overlay: the "Equip? Yes / No" card also shows for charm and flask upgrades.
 
