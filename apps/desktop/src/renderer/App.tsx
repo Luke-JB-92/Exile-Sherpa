@@ -1138,6 +1138,45 @@ function LootFilterTab({ s }: { s: ViewState }) {
   );
 }
 
+const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/** NeverSink's version in use, the update check and the way back to the app's own copy. */
+function NeverSinkVersion({ ns }: { ns: NonNullable<ViewState["lootFilter"]["neverSink"]> }) {
+  const from = ns.downloaded ? `downloaded ${new Date(ns.downloaded).toLocaleDateString([], { day: "numeric", month: "short" })}` : "comes with the app";
+  return (
+    <div className="row ns-version">
+      <span>
+        NeverSink's filter <b>{ns.version}</b>, {from}.{" "}
+        <span className={ns.error ? "bad" : "muted"}>
+          {ns.checking
+            ? "Checking GitHub..."
+            : ns.error
+              ? ns.error
+              : ns.latest
+                ? `Version ${ns.latest} is out.`
+                : ns.checked
+                  ? `Up to date (checked ${clock(ns.checked)}).`
+                  : ""}
+        </span>
+      </span>
+      {ns.latest && !ns.checking ? (
+        <button className="primary" onClick={() => send({ type: "filter:update" })}>
+          Update to {ns.latest}
+        </button>
+      ) : (
+        <button className="ghost" disabled={ns.checking} onClick={() => send({ type: "filter:check" })}>
+          Check for update
+        </button>
+      )}
+      {ns.downloaded && (
+        <button className="ghost" onClick={() => send({ type: "filter:bundled" })}>
+          Use the app's version ({ns.bundled})
+        </button>
+      )}
+    </div>
+  );
+}
+
 function LootFilterPanel({ s }: { s: ViewState }) {
   const lf = s.settings.lootFilter;
   const f = s.lootFilter;
@@ -1190,6 +1229,7 @@ function LootFilterPanel({ s }: { s: ViewState }) {
               <span className="muted">The campaign stays Regular. Stricter hides more of what your guide doesn't need; Augury's highlights always show.</span>
             </div>
           )}
+          {!lf.base && f.neverSink && <NeverSinkVersion ns={f.neverSink} />}
           {FILTER_RULES.map(([k, label]) => (
             <label className="check" key={k}>
               <input type="checkbox" checked={lf[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {label}
@@ -1200,7 +1240,7 @@ function LootFilterPanel({ s }: { s: ViewState }) {
             {f.error
               ? f.error
               : f.written
-                ? `Written at ${new Date(f.written).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} for ${f.stages} stage${f.stages === 1 ? "" : "s"}. In game, pick ExilesAugury once under Options > UI (scroll down to the item filter). After you load another guide or change these settings, press the reload button next to it.`
+                ? `Written at ${clock(f.written)} for ${f.stages} stage${f.stages === 1 ? "" : "s"}. In game, pick ExilesAugury once under Options > UI (scroll down to the item filter). After you load another guide or change these settings, press the reload button next to it.`
                 : s.guide.stages.length
                   ? "Writing..."
                   : "Load a guide first."}

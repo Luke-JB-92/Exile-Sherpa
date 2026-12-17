@@ -415,3 +415,6 @@ button.eslot:hover { background: #15161a; }
 .strictness { gap: 16px; align-items: flex-end; }
 .strictness label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
 .strictness .muted { flex: 1 1 240px; font-size: 12px; }
+.ns-version { gap: 12px; align-items: center; font-size: 13px; margin: 8px 0 4px; }
+.ns-version > span { flex: 1 1 auto; }
+.ns-version .bad { color: var(--red, #ef8a80); }

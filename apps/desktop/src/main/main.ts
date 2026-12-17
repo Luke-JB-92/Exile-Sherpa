@@ -1,5 +1,5 @@
 import { app, BrowserWindow, clipboard, desktopCapturer, dialog, globalShortcut, ipcMain, screen, shell, utilityProcess, type Display, type UtilityProcess } from "electron";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, unwatchFile, watchFile, writeFileSync, renameSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { autoUpdater } from "electron-updater";
 import { execFile } from "node:child_process";
@@ -8,7 +8,7 @@ import { MemoryCache, NinjaClient, type CacheEntry } from "@exile-sherpa/data";
 import { APP_VERSION, Engine, sanitizePersisted, type Persisted } from "./engine";
 import { LogTail, defaultLogPaths, resolveLogPath } from "./logTail";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { cellPrints, gridGeometry, lootFilterFile, STRICTNESS_NAME, validGrid } from "@exile-sherpa/core";
+import { cellPrints, compareVersions, gridGeometry, lootFilterFile, NEVERSINK_FILE, neverSinkVersion, STRICTNESS_NAME, validGrid, type Strictness } from "@exile-sherpa/core";
 import neverSinkRegular from "./neversink-regular.filter.txt";
 import neverSinkSemiStrict from "./neversink-semistrict.filter.txt";
 import neverSinkStrict from "./neversink-strict.filter.txt";
@@ -130,6 +130,85 @@ function readFilterBase(name: string): string | undefined {
   }
 }
 
+/** NeverSink's filters: the ones in the app, or an update downloaded from his GitHub repository into the app's folder. */
+type NeverSinkSet = { version: string; texts: Record<Strictness, string>; at?: number };
+const STRICTNESS = Object.keys(NEVERSINK_FILE) as Strictness[];
+const bundledSet: NeverSinkSet = {
+  version: neverSinkVersion(neverSinkRegular, "regular") ?? "?",
+  texts: { regular: neverSinkRegular, semistrict: neverSinkSemiStrict, strict: neverSinkStrict, verystrict: neverSinkVeryStrict },
+};
+let activeSet = bundledSet;
+let pendingSet: NeverSinkSet | undefined;
+const neverSinkDir = () => join(dataDir(), "neversink");
+
+function loadDownloadedSet(): NeverSinkSet | undefined {
+  try {
+    const meta = JSON.parse(readFileSync(join(neverSinkDir(), "version.json"), "utf8")) as { version: string; at: number };
+    const texts = Object.fromEntries(STRICTNESS.map((s) => [s, readFileSync(join(neverSinkDir(), `${s}.filter`), "utf8")])) as NeverSinkSet["texts"];
+    return STRICTNESS.every((s) => neverSinkVersion(texts[s], s)) ? { version: meta.version, at: meta.at, texts } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function useNeverSink(set: NeverSinkSet, info: Partial<NonNullable<ViewState["lootFilter"]["neverSink"]>> = {}) {
+  activeSet = set;
+  engine.bundledFilters = set.texts;
+  engine.setFilterInfo({ neverSink: { version: set.version, downloaded: set.at, bundled: bundledSet.version, ...info } });
+  engine.emit();
+}
+
+/** Downloads NeverSink's current filters and keeps them aside when they differ from the ones in use. */
+async function checkNeverSink() {
+  const now = engine.view().lootFilter.neverSink;
+  if (now?.checking) return;
+  const keep = { checked: now?.checked, latest: now?.latest };
+  useNeverSink(activeSet, { ...keep, checking: true });
+  try {
+    const texts = {} as NeverSinkSet["texts"];
+    for (const s of STRICTNESS) {
+      const res = await fetch(`https://raw.githubusercontent.com/NeverSinkDev/NeverSink-Filter-for-PoE2/main/${encodeURIComponent(NEVERSINK_FILE[s])}`, {
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+      const text = (await res.text()).replace(/\r/g, "");
+      if (!neverSinkVersion(text, s)) throw new Error(`${NEVERSINK_FILE[s]} on GitHub isn't a complete filter`);
+      texts[s] = text;
+    }
+    const same = STRICTNESS.every((s) => texts[s] === activeSet.texts[s]);
+    pendingSet = same ? undefined : { version: neverSinkVersion(texts.regular, "regular")!, texts };
+    useNeverSink(activeSet, { checked: Date.now(), latest: pendingSet?.version });
+  } catch (e) {
+    useNeverSink(activeSet, { ...keep, error: `Update check failed: ${(e as Error).message}` });
+  }
+}
+
+/** Keeps the checked filters in the app's folder and switches to them; the game file is rewritten right after. */
+function installNeverSink() {
+  if (!pendingSet) return;
+  const set = { ...pendingSet, at: Date.now() };
+  try {
+    const dir = neverSinkDir();
+    mkdirSync(dir, { recursive: true });
+    for (const s of STRICTNESS) writeFileSync(join(dir, `${s}.filter`), set.texts[s], "utf8");
+    writeFileSync(join(dir, "version.json"), JSON.stringify({ version: set.version, at: set.at }), "utf8"); // last: marks the set complete
+    pendingSet = undefined;
+    useNeverSink(set, { checked: Date.now() });
+  } catch (e) {
+    useNeverSink(activeSet, { error: `Couldn't save the update: ${(e as Error).message}` });
+  }
+}
+
+/** Back to the filters that came with the app. */
+function bundledNeverSink() {
+  try {
+    rmSync(neverSinkDir(), { recursive: true, force: true });
+  } catch (e) {
+    diag(`couldn't remove the downloaded filters: ${(e as Error).message}`);
+  }
+  useNeverSink(bundledSet);
+}
+
 /** Rewrites the filter when its content changed (guide, stage for maps, settings or base filter). */
 function syncFilter(s: ViewState) {
   const lf = s.settings.lootFilter;
@@ -143,7 +222,7 @@ function syncFilter(s: ViewState) {
     if (s.lootFilter.error?.startsWith(lf.base)) return;
     return set({ error: `${lf.base} can't be read: pick another base filter` });
   }
-  const ns = `NeverSink's filter 2 (bundled): Regular in the campaign, ${STRICTNESS_NAME[lf.mapsEarly]} in maps tier 1-10, ${STRICTNESS_NAME[lf.mapsLate]} from tier 11`;
+  const ns = `NeverSink's filter 2 version ${activeSet.version}${activeSet.at ? "" : " (bundled)"}: Regular in the campaign, ${STRICTNESS_NAME[lf.mapsEarly]} in maps tier 1-10, ${STRICTNESS_NAME[lf.mapsLate]} from tier 11`;
   const text = lootFilterFile(out.blocks, base, `${s.guide.name}, base ${lf.base || ns}`);
   if (text === filterWritten) return;
   if (!existsSync(folder)) {
@@ -689,6 +768,15 @@ async function handleCommand(cmd: SherpaCommand) {
     case "update:install":
       if (engine.update?.ready) autoUpdater.quitAndInstall();
       return;
+    case "filter:check":
+      await checkNeverSink();
+      return;
+    case "filter:update":
+      installNeverSink();
+      return;
+    case "filter:bundled":
+      bundledNeverSink();
+      return;
     case "demo:load":
       loadDemo();
       return;
@@ -929,7 +1017,9 @@ app.whenReady().then(() => {
   setInterval(listPobBuilds, 30_000);
   engine.setFilterInfo({ folder: filterFolder(), bases: listFilters() });
   engine.readFilterBase = readFilterBase;
-  engine.bundledFilters = { regular: neverSinkRegular, semistrict: neverSinkSemiStrict, strict: neverSinkStrict, verystrict: neverSinkVeryStrict };
+  // a downloaded update wins until an app update brings a newer version
+  const downloaded = loadDownloadedSet();
+  useNeverSink(downloaded && compareVersions(downloaded.version, bundledSet.version) >= 0 ? downloaded : bundledSet);
   setInterval(() => engine.setFilterInfo({ bases: listFilters() }), 30_000);
   watchPob();
   startLogTail();

@@ -388,8 +388,12 @@ export class Engine {
     base: (b) => bases[b],
     size: (b, cls) => itemSize(undefined, b, cls),
   };
-  /** NeverSink's filters shipped with the app, by strictness. Set by main. */
-  bundledFilters: Partial<Record<Strictness, string>> = {};
+  private nsFilters: Partial<Record<Strictness, string>> = {};
+  /** NeverSink's filters by strictness: the ones shipped with the app or a downloaded update. Set by main. */
+  set bundledFilters(t: Partial<Record<Strictness, string>>) {
+    this.nsFilters = t;
+    if (this.filterBase) this.filterBase.key = ""; // compose again, with a new version for the preview memo
+  }
   /** Reads a .filter file (a name, never a path) from the game's folder. Set by main. */
   readFilterBase: (name: string) => string | undefined = () => undefined;
   private filterBase?: { key: string; at: number; text?: string; blocks: FilterBlock[]; version: number };
@@ -400,7 +404,7 @@ export class Engine {
     const now = Date.now();
     // a user's file can change on disk: read it again at most every 30 s, parse only when the text changed
     if (this.filterBase?.key !== key || (lf.base && now - this.filterBase.at > 30_000)) {
-      const t = this.bundledFilters;
+      const t = this.nsFilters;
       const ns = (s: Strictness) => t[s] ?? t.regular ?? "";
       const text = lf.base
         ? this.readFilterBase(lf.base)

@@ -114,6 +114,9 @@ export interface ViewState {
     written?: number;
     stages: number;
     error?: string;
+    /** NeverSink's filters in use: their version, when they were downloaded (undefined: the ones that came with the app),
+     *  the app's own version of them, and the last update check (latest: a different version is ready to install). */
+    neverSink?: { version: string; downloaded?: number; bundled: string; checking?: boolean; checked?: number; latest?: string; error?: string };
     /** Sample drops at four points of the game as the whole filter file shows them (also while the filter is off). */
     preview: (PreviewStop & { stage?: string; drops: PreviewResult[] })[];
   };
@@ -162,6 +165,9 @@ export type SherpaCommand =
   | { type: "onboarding:dismiss" }
   /** Restart now and install the downloaded update (handled in main). */
   | { type: "update:install" }
+  | { type: "filter:check" }
+  | { type: "filter:update" }
+  | { type: "filter:bundled" }
   /** A campaign bonus ("Act 1: +30 Spirit (…)") the player has, ticked by hand for the current character. */
   | { type: "bonus:toggle"; label: string }
   | { type: "clipboard:paste" }

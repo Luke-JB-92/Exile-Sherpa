@@ -135,6 +135,12 @@ export function commonDrops(stop: PreviewStop, data: PreviewData, guideBases: Re
     ring ? gear(data, ring, "Rare", stop) : undefined,
     gear(data, droppable(data, "Two Hand Mace", a, (_, n) => !guideBases.has(n)) ?? "", "Rare", stop),
     gear(data, droppable(data, "Flask", a, (b) => b.subType === "Life") ?? "", "Normal", stop),
+    // most of what drops is plain white and blue gear: the stricter the filter, the more of it goes
+    gear(data, droppable(data, "Gloves", a, offType("Armour")) ?? "", "Magic", stop),
+    gear(data, droppable(data, "Helmet", a, offType("Energy Shield")) ?? "", "Normal", stop),
+    gear(data, droppable(data, "One Hand Mace", a, (_, n) => !guideBases.has(n)) ?? "", "Magic", stop),
+    gear(data, droppable(data, "Shield", a, (_, n) => !guideBases.has(n)) ?? "", "Normal", stop),
+    gear(data, droppable(data, "Belt", a, (_, n) => !guideBases.has(n)) ?? "", "Magic", stop),
   ];
   return out.filter((d): d is PreviewDrop => !!d);
 }

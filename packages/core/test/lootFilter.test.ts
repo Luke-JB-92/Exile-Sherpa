@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { evaluateFilter, parseFilter } from "../src/filterEval.js";
-import { DEFAULT_FILTER_RULES, filterBands, lootFilterBlocks, lootFilterFile, lootFilterRules, composeByArea, type Build, type Guide, type Item } from "../src/index.js";
+import { DEFAULT_FILTER_RULES, filterBands, lootFilterBlocks, lootFilterFile, lootFilterRules, composeByArea, neverSinkVersion, compareVersions, type Build, type Guide, type Item } from "../src/index.js";
 
 const item = (baseType: string, rarity: Item["rarity"] = "Rare") => ({ baseType, rarity, mods: [] }) as unknown as Item;
 const build = (items: Record<string, Item>, mainSkill?: string, gemLevel = 0) =>
@@ -111,6 +113,14 @@ Show
     const f = parseFilter(out);
     expect(evaluateFilter(f, { class: "Rings", baseType: "Iron Ring", rarity: "Normal", areaLevel: 70 }).shown).toBe(false);
     expect(evaluateFilter(f, { class: "Rings", baseType: "Iron Ring", rarity: "Normal", areaLevel: 20 }).shown).toBe(true);
+  });
+  it("neverSinkVersion accepts only a whole NeverSink filter of the right strictness", () => {
+    const ns = readFileSync(join(__dirname, "../../../apps/desktop/src/main/neversink-strict.filter.txt"), "utf8");
+    expect(neverSinkVersion(ns, "strict")).toMatch(/^\d+\.\d+/);
+    expect(neverSinkVersion(ns, "regular")).toBeUndefined();
+    expect(neverSinkVersion(ns.slice(0, 90_000), "strict")).toBeUndefined();
+    expect(neverSinkVersion("<html>404: Not Found</html>", "strict")).toBeUndefined();
+    expect([compareVersions("1.0.10", "1.0.9"), compareVersions("1.0.1a", "1.0.1b"), compareVersions("1.0.1", "1.0.1")]).toEqual([1, -1, 0]);
   });
   it("file: Augury's blocks go above the base filter", () => {
     const f = lootFilterFile("Show # x", "Show # base", "guide");

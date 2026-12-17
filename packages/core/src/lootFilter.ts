@@ -223,6 +223,26 @@ export function lootFilterFile(blocks: string, base: string, about: string): str
 
 export type Strictness = "regular" | "semistrict" | "strict" | "verystrict";
 export const STRICTNESS_NAME: Record<Strictness, string> = { regular: "Regular", semistrict: "Semi-Strict", strict: "Strict", verystrict: "Very Strict" };
+/** NeverSink's file for each strictness, in his PoE2 repository. */
+export const NEVERSINK_FILE: Record<Strictness, string> = {
+  regular: "NeverSink's filter 2 - 1-REGULAR.filter",
+  semistrict: "NeverSink's filter 2 - 2-SEMI-STRICT.filter",
+  strict: "NeverSink's filter 2 - 3-STRICT.filter",
+  verystrict: "NeverSink's filter 2 - 4-VERY-STRICT.filter",
+};
+
+/** The VERSION line of a NeverSink filter of this strictness; undefined when the text isn't one (wrong file, cut off, a web
+ *  error page). Downloaded text is checked with this before the app uses it. */
+export function neverSinkVersion(text: string, s: Strictness): string | undefined {
+  if (text.length < 100_000 || text.length > 5_000_000 || !text.includes("NeverSink's Indepth Loot Filter")) return undefined;
+  const type = /^# TYPE:\s*(\S+)/m.exec(text)?.[1];
+  if (!type || !NEVERSINK_FILE[s].endsWith(`${type}.filter`)) return undefined;
+  if ((text.match(/^(Show|Hide)\b/gm)?.length ?? 0) < 200) return undefined;
+  return /^# VERSION:\s*(\S+)/m.exec(text)?.[1];
+}
+
+/** Compares filter versions like 1.0.1a and 1.0.10 (numbers by value). */
+export const compareVersions = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
 /** Area levels a block can match, from its own AreaLevel lines. */
 function blockArea(lines: string[]): [number, number] {
