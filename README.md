@@ -6,7 +6,7 @@
 
 A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Augury compares your character with it. It tells you what to do next, which gear slot to fix first and what to do with any item you copy in game.
 
-**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.15.1 installer](https://www.virustotal.com/gui/file/439c05cafdb9c18ba3a76ad1a91d1e4d75acc7f8289b74b33870b2de0f2bdfc4)
+**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.15.2 installer](https://www.virustotal.com/gui/file/5da705e9243457540596284123409b023e0e26ea99cdcb5159c466a590348aea)
 
 ![Pressing Ctrl+C on items in game: a ring gets EQUIP because it adds 62% cold resistance, a plain Sapphire Ring gets CRAFT, a weak ring gets SALVAGE](docs/img/demo.gif)
 

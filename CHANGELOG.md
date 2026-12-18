@@ -2,9 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.15.2 (2026-12-18)
 
 - Loot filter: the game no longer rejects the filter when a guide gives a unique's own name as its base (for example "Hyrri's Ire"). Augury now writes only real base names.
+- Item verdicts: when both items have a stat, the line shows both totals, for example "loses 26% cold res (10% vs your 36%)". An all-resistances ring compared with a cold ring no longer looks like it only adds lightning.
 
 ## 0.15.1 (2026-12-18)
 
