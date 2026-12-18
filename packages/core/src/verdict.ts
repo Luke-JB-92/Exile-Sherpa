@@ -612,11 +612,14 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
       if (tl) note = ` (guide target ${tl}+)`;
     }
     const label = STAT_LABEL[k];
+    // Both items have the stat (e.g. all-res vs a cold ring): show both totals, so a net "-26% cold" is traceable.
+    const vs = a[k] && b[k] ? `${num(a[k]!)}${pct} vs your ${num(b[k]!)}${pct}` : "";
+    const both = !vs ? note : note.startsWith(" (") ? ` (${vs}, ${note.slice(2)}` : ` (${vs})${note}`;
     if (d > 0) {
-      const verb = RES_KEYS.includes(k) && note.includes("cap") && !note.includes("already") ? `fills ${label} gap (+${num(d)}${pct}${note})` : `adds ${num(d)}${pct} ${label}${note}`;
+      const verb = RES_KEYS.includes(k) && note.includes("cap") && !note.includes("already") ? `fills ${label} gap (+${num(d)}${pct}${note})` : `adds ${num(d)}${pct} ${label}${both}`;
       out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `+ ${verb}` });
     } else {
-      out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `- loses ${num(-d)}${pct} ${label}${note}` });
+      out.push({ w: Math.abs(d) * (STAT_WEIGHT_REASON[k] ?? 0.5), line: `- loses ${num(-d)}${pct} ${label}${both}` });
     }
   }
   out.push(...baseReasons(newItem, old, ctx, cls));

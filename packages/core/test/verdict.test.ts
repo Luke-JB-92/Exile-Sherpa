@@ -256,6 +256,13 @@ describe("item priority: guide stats weigh more, resistance drops are flagged", 
     expect(v.verdict).toBe("Equip");
     expect(v.reasons[0]).toBe("- takes fire res under the cap (75% → 55%): make it up on another item");
   });
+  it("all-res against a ring with more of one element shows both totals", () => {
+    const old = ring("+36% to Cold Resistance\n+14% to Fire Resistance");
+    const me = { ...character, stats: { ...character.stats }, items: { ...character.items, "Ring 1": old, "Ring 2": old } };
+    const v = itemVerdict(ring("+10% to all Elemental Resistances\n+44 to maximum Life"), { character: { ...me, stats: {} as typeof me.stats }, stageBuild: undefined });
+    expect(v.reasons.join("\n")).toContain("loses 26% cold res (10% vs your 36%");
+    expect(v.reasons.join("\n")).toContain("adds 10% lightning res");
+  });
   it("the stat the guide's item has wins a close call", () => {
     const old = ring("+10 to maximum Mana");
     const me = { ...character, items: { ...character.items, "Ring 1": old, "Ring 2": old } };
