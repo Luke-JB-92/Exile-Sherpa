@@ -947,7 +947,12 @@ function sameItem(a: Item, b: Item | undefined): boolean {
   if (!b || a.unidentified || a.rarity !== b.rarity || (a.name ?? a.baseType) !== (b.name ?? b.baseType)) return false;
   if (a.itemLevel && b.itemLevel && a.itemLevel !== b.itemLevel) return false;
   if (!/^(Ring|Amulet|Belt)/.test(a.itemClass ?? "") && (a.quality ?? 0) !== (b.quality ?? 0)) return false;
-  const rolls = (i: Item) => explicitMods(i).filter((m) => !/^Bonded:/.test(m.text)).map((m) => `${lc(m)} ${m.values.join(" ")}`).sort().join("\n");
+  // The game lists the same stat from two mods twice (+47 and +7 mana), PoB shows the total.
+  const rolls = (i: Item) => {
+    const sums: Record<string, number[]> = {};
+    for (const m of explicitMods(i)) if (!/^Bonded:/.test(m.text)) sums[lc(m)] = m.values.map((v, k) => v + (sums[lc(m)]?.[k] ?? 0));
+    return Object.entries(sums).map(([t, v]) => `${t} ${v.map((x) => x.toFixed(2)).join(" ")}`).sort().join("\n");
+  };
   const r = rolls(a);
   return r === rolls(b) && !!(r || (a.itemLevel && b.itemLevel)); // a plain item is only known by its item level
 }

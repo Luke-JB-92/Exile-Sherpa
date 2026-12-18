@@ -523,6 +523,33 @@ describe("fair comparison: runes, quality, both hands, spells, spirit, keystones
     expect(judge(helm(`${mods}\n+20 to maximum Life (rune)`, { name: "Miracle Peak", itemLevel: 40 }), "Boneshatter", worn)).toMatchObject({ verdict: "Equipped", headline: "EQUIPPED: Helmet", slot: "Helmet" });
     expect(judge(helm(mods.replace("90", "80"), { name: "Miracle Peak", itemLevel: 40 }), "Boneshatter", worn).verdict).not.toBe("Equipped");
     expect(judge(helm(mods, { name: "Miracle Peak", itemLevel: 41 }), "Boneshatter", worn).verdict).not.toBe("Equipped");
+    // the game lists both mana mods, PoB adds them up
+    const game = parseItemText(`Item Class: Helmets
+Rarity: Rare
+Miracle Peak
+Corsair Cap
+--------
+Quality: +5% (augmented)
+Evasion Rating: 247 (augmented)
+--------
+Requires: Level 45, 64 Dex
+--------
+Sockets: S 
+--------
+Item Level: 47
+--------
++14% to Lightning Resistance (rune)
+--------
+{ Prefix Modifier "Teal" (Tier: 7) — Mana }
++47(35-54) to maximum Mana
+{ Prefix Modifier "Nomad's" (Tier: 6) — Mana, Evasion }
+12(6-13)% increased Evasion Rating
++7(6-8) to maximum Mana
+{ Prefix Modifier "Stalwart" (Tier: 7) — Life }
++53(40-59) to maximum Life`);
+    const fromPob = (mana: number) => ({ Helmet: item("Helmets", "Corsair Cap", `12% increased Evasion Rating\n+53 to maximum Life\n+${mana} to maximum Mana\n+20 to maximum Mana (rune)`, { name: "Miracle Peak", quality: 5, itemLevel: 47 }) });
+    expect(judge(game, "Boneshatter", fromPob(54)).verdict).toBe("Equipped");
+    expect(judge(game, "Boneshatter", fromPob(47)).verdict).not.toBe("Equipped");
     // a magic item from PoB has its full name as the base; the game's text has both
     const magic = "Hale Rusted Greathelm";
     const pob = { ...helm("+17 to maximum Life", { rarity: "Magic", name: undefined }), baseType: magic };
