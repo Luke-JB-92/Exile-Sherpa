@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.16.0 (2026-12-18)
 
 - New look for every tab and the in-game overlay: an engraved star chart with gold frames. The gear grid now grows and shrinks with the window.
 - Prices in the gear grid. Each slot that needs work shows what closing the gap takes: a sure craft with its cost, a rough chance per orb, or the price to buy. Uniques use live poe.ninja prices. Rares have no public price feed, so you open the trade search and type in the cheapest one you saw, in the currency it was listed for. Its worth follows the live rates.

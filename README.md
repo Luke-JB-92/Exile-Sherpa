@@ -4,58 +4,62 @@
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 ![Windows](https://img.shields.io/badge/platform-Windows-lightgrey?style=flat-square)
 
-A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Augury compares your character with it. It tells you what to do next, which gear slot to fix first and what to do with any item you copy in game.
+A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Augury compares your character with it. It tells you what to do next, which gear slot to fix first, what that costs, and what to do with any item you copy in game.
 
-**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.15.2 installer](https://www.virustotal.com/gui/file/5da705e9243457540596284123409b023e0e26ea99cdcb5159c466a590348aea)
+**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.16.0 installer](https://www.virustotal.com/gui/file/0f49af3ca535e510db587ab0ffd9fe004e617623a3141bcccc9ae4cec458e756)
 
-![Pressing Ctrl+C on items in game: a ring gets EQUIP because it adds 62% cold resistance, a plain Sapphire Ring gets CRAFT, a weak ring gets SALVAGE](docs/img/demo.gif)
+![Pressing Ctrl+C on items in game: a ring gets Equip because it adds 62% cold resistance, a plain Sapphire Ring gets Craft, a weak ring gets Disenchant](docs/img/demo.gif)
 
 The only official download is this repo's [Releases](https://github.com/Luke-JB-92/Exiles-Augury/releases) page. Copies from anywhere else aren't official and may be malicious.
 
 ## Showcase
 
-![Main window: stage path, gear doll with each slot coloured against the guide, and the ranked to-do list](docs/img/augury.png)
+![Main window: the stage path, a gear grid with each slot coloured against the guide and priced, and the list of next steps](docs/img/augury.png)
 
-*The main window: where you are in the guide, your gear against it, and what to do before the next stage.*
+*The main window: where you are in the guide, your gear against it, what each gap costs to close, and what to do before the next stage.*
 
 | Crafting tab | Tree tab |
 | --- | --- |
-| ![Crafting tab: a ring drawn with its prefix and suffix tiers, and the next currency steps](docs/img/crafting.png) | ![Tree tab: the guide's passive path ticked off on the left, a map around the next node on the right](docs/img/tree.png) |
-| The item you're crafting, with its tiers and the next currency steps | The guide's passive path, ticked off as you allocate, and where your next node is |
+| ![Crafting tab: a ring with its prefix and suffix tiers, a price check, and the next currency steps with their odds](docs/img/crafting.png) | ![Tree tab: the guide's passive path ticked off on the left, a map around the next node on the right](docs/img/tree.png) |
+| The item you're crafting: what it's worth, what a finished one costs, and the next currency steps | The guide's passive path, ticked off as you allocate, and where your next node is |
 
 | Loot filter: drop preview | Loot filter: item looks |
 | --- | --- |
-| ![Loot filter tab: drops in the late endgame with their labels, beams and minimap icons](docs/img/lootfilter.png) | ![Item looks: Divine Orb selected, with its preview and its colours, size, minimap icon, beam and sound](docs/img/lootlooks.png) |
+| ![Loot filter tab: drops in the late endgame with their labels, beams and minimap icons](docs/img/lootfilter.png) | <img src="docs/img/lootlooks.png" width="330" alt="Item looks: Divine Orb selected, with its preview and its colours, size, minimap icon, beam and sound"> |
 | What drops look like at each point of the game, and which rule decides each look | Search any item and give it your own look, or hide it |
 
 | In-game overlay | Overlay on the passive map |
 | --- | --- |
-| ![Overlay: a town reminder, the next step and the best upgrade](docs/img/overlay.png) | ![Overlay switched to the passive map: the next node ringed, the path to take in gold](docs/img/overlay-map.png) |
-| Your next step and best upgrade on top of the game | Press the game's passive tree key and it shows where your next node is |
+| ![Overlay: a town reminder, the next step and the gear slot to fix first](docs/img/overlay.png) | ![Overlay switched to the passive map: the next node ringed, the path to take in gold](docs/img/overlay-map.png) |
+| Your next step and the gear slot to fix first, on top of the game | Press the game's passive tree key and it shows where your next node is |
 
 Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
 
-![Item pill: EQUIP, Storm Spiral to Ring 2, fills the cold resistance gap](docs/img/pill.png)
+![Item pill: Equip, Storm Spiral, Ring 2: fills the cold resistance gap and adds 68 life](docs/img/pill.png)
 
-*All screenshots use demo data, in offline mode (item pictures off). The passive path is synthetic.*
+*All screenshots use demo data in offline mode, so you see drawings where the app shows item pictures. The character, the passive path and the typed prices are made up.*
 
 ## Features
 
-- **Follows your guide.** Import a guide as Maxroll planner `.build` exports (one file per stage) or Path of Building codes. Augury picks the stage that fits your level and shows the path from one stage to the next.
-- **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (named by quest), ascendancy trials, missing skill and support gems, gem levels and passives. The most urgent comes first, with a short line on how to fix it. The game's log doesn't record stat rewards (resistances, Spirit, life), so you tick those off once and Augury remembers them per character.
-- **Shows your gear against the guide.** A gear doll, flasks and charms included, marks each slot as a survival gap, missing guide mods, or on target. For each slot you get a poe.ninja price or a prepared trade search.
+- **Follows your guide.** Import a guide as Maxroll planner `.build` exports (one file per stage) or Path of Building codes. Augury picks the stage that fits your level and shows the path from one stage to the next, with how much of the core build you have: passives, ascendancy, main skill and support gems.
+- **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (named by quest), ascendancy trials, missing skill and support gems, gem levels and passives. The next six steps are one list, gear included, with the most urgent first. The game's log doesn't record stat rewards (resistances, Spirit, life), so you tick those off once and Augury remembers them per character.
+- **Shows your gear against the guide.** A gear grid, flasks and charms included, marks each slot as a survival gap (red), missing guide mods (amber) or on target (green). It grows and shrinks with the window.
+- **Prices each gap.** A slot that needs work shows what closing the gap takes:
+  - the cost, when a craft works every time;
+  - a rough chance per orb ("1 in 19") when it takes luck. The game hides how common each mod is, so Augury counts every mod the same;
+  - the price to buy it. Uniques use live [poe.ninja](https://poe.ninja) prices. Rares have no public price feed, so Augury opens a trade search with the stats you need and you type in the cheapest one you saw, in the currency it was listed for. Its worth follows the live rates.
 - **Vendor search.** A search string with what this stage still misses: strict (only the guide's mods) or broad (any useful stat for levelling). Paste it into a vendor window's search box and matching items light up.
-- **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE**, **DISENCHANT**, **VENDOR** or **KEEP**, with the reasons:
+- **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **Equip**, **Sell**, **Craft**, **Salvage**, **Disenchant**, **Vendor** or **Keep**, with the reasons:
   - It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills.
   - It also recognises good bases to craft on.
   - Items you don't need get the vendor action that pays: salvage for sockets and quality, disenchant for magic, rare and unique items (with the shard you get), vendor for the rest.
   - Flasks and charms are judged on their own numbers.
   - On the overlay, an upgrade gets a green arrow and "Equip? Yes / No". Yes updates your gear in Augury without a new PoB export (you still equip it in game yourself).
   - Jewels are judged against the jewel your build wants. Guides don't name jewels, so Augury picks the colour and mods from your main skill, weapon and armour. It also compares them with the jewels you have socketed in Path of Building.
-- **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots. Items with rune sockets get the rune that helps your build most.
+- **Plans crafts and checks prices.** For the item you copied, the Crafting tab shows what it's worth now, what a finished one costs and how likely you are to craft it yourself, with one line on whether to buy or craft. Below that it lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots. Items with rune sockets get the rune that helps your build most.
 - **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it. Passives you took that the guide's stage doesn't use show red, so you know what to refund.
 - **Loot filter (optional, off by default).** Augury writes `ExilesAugury.filter` into the game's filter folder: [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) (included) or a filter you already use, with your guide's bases, uniques, flasks, gems, runes and jewel colour highlighted on top. Each campaign stage gets its own rules, and maps get a stricter filter by tier. A preview shows drops with their labels, beams and minimap icons at four points of the game, and names the rule behind each look. You can give any item your own look or hide it, and update the NeverSink filters from inside the app.
-- **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, your best upgrade and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
+- **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, the gear slot to fix first and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
 - **Inventory frames (experimental, off by default).** Mark your inventory grid once, and each item you Ctrl+C there gets a frame coloured by verdict while the inventory is open. No screen reading: Augury uses the cursor position at your key press.
 
 ## Fair play: what Augury reads and what it doesn't
@@ -71,7 +75,7 @@ Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 ## Getting started
 
 1. From [Releases](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest), download one of these:
-   - **Installer:** `Exiles-Augury-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall. It updates itself: new versions download in the background and install when you restart.
+   - **Installer:** `Exiles-Augury-Setup-<version>.exe`. It installs for your user only (no admin rights), adds Start menu and desktop shortcuts, and uninstalls from Windows Settings > Apps. Your settings stay when you uninstall. It updates itself: new versions download in the background and install when you restart. Settings > About checks for one right away.
    - **Portable:** `Exiles-Augury-<version>-win-x64.zip`. Unzip it anywhere and run `Exiles Augury.exe`. It tells you when a new version is out, but you download it yourself.
 2. In **Guide**, import your guide's `.build` files or PoB codes.
 3. In **Settings**, paste your character's PoB code, or point Augury at your saved PoB build so it updates whenever you save there.
@@ -83,7 +87,7 @@ Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 | Ctrl+C on an item | Item verdict |
 | Ctrl+Shift+S | Overlay on/off |
 | Ctrl+Shift+D | Open or close the overlay card |
-| Ctrl+Shift+G | Gear check: then Ctrl+C each equipped item to update the gear doll without PoB |
+| Ctrl+Shift+G | Gear check: then Ctrl+C each equipped item to update the gear grid without PoB |
 | Ctrl+1 to Ctrl+4 | Switch tabs in the main window |
 
 ## FAQ
