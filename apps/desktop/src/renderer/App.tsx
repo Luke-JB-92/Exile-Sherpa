@@ -1245,6 +1245,10 @@ const colourWord = (c: readonly number[]) => {
 const toHex = (c?: readonly number[]) => (c ? `#${c.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("")}` : "#000000");
 const fromHex = (h: string, alpha = 255): [number, number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)).concat(alpha) as [number, number, number, number];
 
+/** What NeverSink's PoE2 filter (v1.0.1a) plays sounds 1-6 for, read from its blocks' type and tier, so a sound means
+ *  something without hearing it. */
+const NEVERSINK_SOUND = ["valuable", "worth a look", "uniques and good rares", "waystones", "high waystones", "top drops"];
+
 /** A look in words, for the effects list and its search: "red text on white, red border, huge, red star icon, red beam, sound 6". */
 function lookWords(st: FilterStyle): string {
   const w: string[] = [];
@@ -1482,7 +1486,7 @@ function LooksPanel({ s, at }: { s: ViewState; at: number }) {
                 >
                   <option value="">none</option>
                   {st.sound && !/^\d+$/.test(st.sound.id) && <option value="own" disabled>{st.sound.id}</option>}
-                  {Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i + 1)}>sound {i + 1}</option>)}
+                  {Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i + 1)}>sound {i + 1}{NEVERSINK_SOUND[i] ? ` (NeverSink: ${NEVERSINK_SOUND[i]})` : ""}</option>)}
                 </select>
                 {st.sound && (
                   <span className="pair muted">
