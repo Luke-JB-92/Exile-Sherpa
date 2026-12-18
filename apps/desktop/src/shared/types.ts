@@ -188,6 +188,8 @@ export type SherpaCommand =
 /** What sellers list items for, with the short name the app shows. */
 export const CURRENCIES: Record<string, string> = {
   "Exalted Orb": "ex",
+  "Orb of Transmutation": "transmute",
+  "Orb of Augmentation": "aug",
   "Divine Orb": "div",
   "Chaos Orb": "chaos",
   "Orb of Annulment": "annul",

@@ -173,6 +173,11 @@ describe("desktop engine", () => {
     expect(slot("Ring 2").price!.text).toBe("24 ex");
     e.setPrices({ uniques: {}, currency: { "Exalted Orb": 1, "Chaos Orb": 20 }, exPerDivine: 254 });
     expect(slot("Ring 2").price!.text).toBe("40 ex");
+    // Early campaign: listed in Transmutation Orbs.
+    e.setPrices({ uniques: {}, currency: { "Exalted Orb": 1, "Chaos Orb": 20, "Orb of Transmutation": 0.3 } });
+    e.command({ type: "price:seen", key: ring.key!, price: { n: 3, cur: "Orb of Transmutation" } });
+    expect(slot("Ring 2").price!.text).toBe("0.9 ex");
+    e.command({ type: "price:seen", key: ring.key!, price: { n: 2, cur: "Chaos Orb" } });
     e.setPrices({ uniques: {}, currency: {} });
     expect(slot("Ring 2").price).toMatchObject({ text: "2 chaos", advice: { pick: "look" } });
     e.command({ type: "price:seen", key: ring.key! });

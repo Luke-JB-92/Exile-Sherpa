@@ -83,6 +83,8 @@ button.node:hover::before { background: #ffffff14; }
 .link:hover { text-decoration: underline; }
 input, textarea, select { border: 1px solid var(--line2); background: #0007; color: var(--ink); padding: 8px 10px; min-height: 40px; min-width: 0; border-radius: 0; }
 select option { background: #15120e; }
+.inp option { font-weight: 400; }
+.inp option[value="Exalted Orb"] { font-weight: 700; color: var(--gold); }
 textarea { display: block; width: 100%; resize: vertical; margin-top: 12px; }
 ::placeholder { color: var(--dim); }
 input[type="number"]::-webkit-inner-spin-button, input[type="search"]::-webkit-search-cancel-button { appearance: none; }
