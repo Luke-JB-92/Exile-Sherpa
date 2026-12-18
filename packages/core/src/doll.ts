@@ -4,8 +4,8 @@ import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, makeMod, modContributions, modLabel, type StatKey } from "./mods.js";
 import { craftKind, craftSteps } from "./craft.js";
 import { wantName, type CraftWant } from "./craftPlan.js";
-import { buildTradeUrl, filterForMod, resFilter, type TradeFilter } from "./trade.js";
-import { findStatMod, formatEx, meetsTarget, type Gap, type RankContext, type Recommendation } from "./rank.js";
+import { buildTradeUrl, filterForMod, needed, resFilter, USEFUL_ROLL, type TradeFilter } from "./trade.js";
+import { findStatMod, formatEx, meetsTarget, wearerLevel, type Gap, type RankContext, type Recommendation } from "./rank.js";
 import { priorityMod } from "./maxroll.js";
 
 /** Doll order, 3x3: Helmet, Amulet, Weapon / Body, Ring 1, Ring 2 / Gloves, Belt, Boots. */
@@ -114,8 +114,12 @@ function finishedItem(ctx: RankContext, slot: string, survival: Gap[]): DollSlot
   for (const m of target?.mods ?? [])
     if (m.kind === "explicit" || m.kind === "crafted" || m.kind === "pseudo") add(wantName(m), filterForMod(m, ctx.tradeStats ?? {}), m.template.includes("%") ? "%" : "");
   // A stat the guide's item for this slot doesn't carry: any useful roll of it.
-  for (const k of survival.flatMap((g) => g.stats ?? [])) add(wantName({ stat: k }), resFilter(k, k.endsWith("Res") ? 20 : 40), k.endsWith("Res") ? "%" : "");
-  return filters.length ? { text: cap(text.slice(0, 6).join(", ")), url: buildTradeUrl({ league, slot, filters }) } : undefined;
+  for (const k of survival.flatMap((g) => g.stats ?? [])) add(wantName({ stat: k }), resFilter(k, k.endsWith("Res") ? USEFUL_ROLL.res : USEFUL_ROLL.pool), k.endsWith("Res") ? "%" : "");
+  if (!filters.length) return undefined;
+  const shown = text.slice(0, 6);
+  const need = needed(shown.length);
+  const url = buildTradeUrl({ league, slot, filters, category: target && ctx.tradeCategory?.(target.baseType), maxLevel: wearerLevel(ctx) });
+  return { text: need < shown.length ? `At least ${need} of: ${shown.join(", ")}` : cap(shown.join(", ")), url };
 }
 
 export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]): DollSlot[] {

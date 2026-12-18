@@ -86,7 +86,7 @@ import {
   type PreviewData,
   DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeCategory, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import { CURRENCIES, type PriceCheck, type SeenPrice, type SeenView, type SherpaCommand, type Settings, type SlotPrice, type ViewState } from "../shared/types";
 
 /** Best roll of every mod template, to weigh a copied mod against a full roll. */
@@ -663,6 +663,7 @@ export class Engine {
         act: this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined,
         tree: treeInfo,
         tradeStats,
+        tradeCategory,
         prices: this.prices,
         thresholds: s.thresholds,
         league: s.league,
@@ -809,7 +810,7 @@ export class Engine {
     const league = this.p.settings.league;
     const live = this.uniquePrice(item);
     const key = item.rarity === "Unique" ? undefined : `${league}|item|${item.name ?? item.baseType}|${textKey(item.mods.map((m) => m.text).join("\n"))}`;
-    const now = { live: live !== undefined ? this.money(live) : undefined, key, seen: this.seen(key).view, url: similarItemUrl(item, league, slot, tradeStats) };
+    const now = { live: live !== undefined ? this.money(live) : undefined, key, seen: this.seen(key).view, url: similarItemUrl(item, { league, slot, category: tradeCategory(item.baseType), baseType: resolveBase(item.baseType) ?? item.baseType }, tradeStats) };
     const d = doll?.find((x) => x.slot === slot);
     if (item.rarity === "Unique" || !plan.aims.length || plan.blocked) return { now };
     const fin = d?.finished ?? undefined;

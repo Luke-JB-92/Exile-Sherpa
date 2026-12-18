@@ -186,6 +186,7 @@ function Steps({ c }: { c: CraftView }) {
           return (
             <li key={i}>
               <em>{i + 1}</em>
+              <span className="orb">{p?.icon && <img src={p.icon} alt="" onError={(e) => (e.currentTarget.style.display = "none")} />}</span>
               <div>
                 <b>
                   {st.currency}

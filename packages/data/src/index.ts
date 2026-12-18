@@ -137,6 +137,16 @@ export function craftBase(baseType: string): CraftBase {
   return { type: bases[n]?.type, subType: bases[n]?.subType, tags: (craftingJson.baseTags as Record<string, string[]>)[n] ?? [] };
 }
 
+const TRADE_WEAPONS = ["Bow", "Crossbow", "Spear", "Talisman", "Dagger", "Wand", "Claw", "Flail", "Sceptre", "Staff", "One Hand Mace", "One Hand Sword", "One Hand Axe", "Two Hand Mace", "Two Hand Sword", "Two Hand Axe"];
+/** Trade site category of a weapon or off-hand base ("weapon.bow", "armour.quiver"); undefined for everything else. */
+export function tradeCategory(baseType: string): string | undefined {
+  const { type = "", subType } = craftBase(baseType);
+  if (subType === "Warstaff") return "weapon.warstaff";
+  if (TRADE_WEAPONS.includes(type)) return `weapon.${type.toLowerCase().replace(/^(one|two) hand /, "$1")}`;
+  if (type === "Shield") return subType === "Evasion" ? "armour.buckler" : "armour.shield";
+  return type === "Quiver" || type === "Focus" ? `armour.${type.toLowerCase()}` : undefined;
+}
+
 /** PoB base "type" ("Ring", "Body Armour", ...) for an item base, used when item text has no Item Class. */
 export function baseClass(baseType: string): string | undefined {
   return bases[baseType]?.type;

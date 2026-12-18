@@ -2,7 +2,7 @@ import type { JewelTarget } from "./jewel.js";
 import type { Build, GuideStage, Item, Mod, PriceIndex, Thresholds, TreeInfo } from "./types.js";
 import { DEFAULT_THRESHOLDS } from "./types.js";
 import { STAT_LABEL, itemContributions, modContributions, modLabel, sameStat, type StatKey } from "./mods.js";
-import { buildTradeUrl, filterForMod, resFilter, type TradeFilter, type TradeStatMap } from "./trade.js";
+import { buildTradeUrl, filterForMod, resFilter, USEFUL_ROLL, type TradeFilter, type TradeStatMap } from "./trade.js";
 
 export type Tier = 1 | 2 | 3 | 4 | 5;
 export type Panel = "activity" | "gear";
@@ -79,6 +79,8 @@ export interface RankContext {
   tree?: TreeInfo;
   prices?: PriceIndex;
   tradeStats?: TradeStatMap;
+  /** Trade category of a base ("weapon.bow"), for weapon and off-hand searches. */
+  tradeCategory?: (baseType: string) => string | undefined;
   thresholds?: Partial<Thresholds>;
   league?: string;
   /** Campaign permanent bonuses: received vs expected so far, only when the log covers the whole campaign. */
@@ -195,7 +197,7 @@ export function detectGaps(ctx: RankContext): Gap[] {
       cost: 2,
       stats: [key],
       reason: target < t.resCap ? `${STAT_LABEL[key]} ${fmt(missing)}% below guide (${fmt(target)}%)` : `${STAT_LABEL[key]} ${fmt(missing)}% under cap`,
-      filters: [resFilter(key, missing)].filter(Boolean) as TradeFilter[],
+      filters: [resFilter(key, Math.min(missing, USEFUL_ROLL.res))].filter(Boolean) as TradeFilter[],
     });
   }
   for (const pool of ["life", "energyShield"] as const) {
@@ -214,7 +216,7 @@ export function detectGaps(ctx: RankContext): Gap[] {
       cost: 3,
       stats: [pool],
       reason: `${pool === "life" ? "life" : "energy shield"} ${fmt(frac * 100)}% below guide (${fmt(have)} vs ${fmt(want)})`,
-      filters: [resFilter(pool, Math.max(30, (want - have) / 3))].filter(Boolean) as TradeFilter[],
+      filters: [resFilter(pool, Math.min(USEFUL_ROLL.pool, (want - have) / 3))].filter(Boolean) as TradeFilter[],
     });
   }
 
@@ -466,7 +468,7 @@ export function rank(ctx: RankContext): RankResult {
       const filters = dedupeFilters(list.flatMap((g) => g.filters ?? []));
       priceEx = t.rareUpgradeEstimateEx ?? undefined;
       how = `Trade search${priceEx !== undefined ? `, ~${formatEx(priceEx)}` : ""}`;
-      url = buildTradeUrl({ league, slot, filters });
+      url = buildTradeUrl({ league, slot, filters, category: target && ctx.tradeCategory?.(target.baseType), maxLevel: wearerLevel(ctx) });
       if (target && mine && (mine.baseType === target.baseType || mine.rarity === "Normal" || mine.rarity === "Magic")) {
         how += `, or craft on your ${mine.baseType} (craft paths come later)`;
       } else if (target && !mine) {
@@ -507,6 +509,9 @@ export function rank(ctx: RankContext): RankResult {
   activities.sort((a, b) => a.tier - b.tier || b.score - a.score);
   return { activities: activities.slice(0, max), gear: topGear, gaps };
 }
+
+/** The character's level, for "only what I can wear" searches. */
+export const wearerLevel = (ctx: RankContext) => Math.max(ctx.character.level, ctx.liveLevel ?? 0) || undefined;
 
 function dedupeFilters(filters: TradeFilter[]): TradeFilter[] {
   const m = new Map<string, TradeFilter>();

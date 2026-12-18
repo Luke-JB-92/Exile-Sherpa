@@ -285,8 +285,9 @@ aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .r .btn { min-width: 128px; }
 .verdict { margin-top: 6px; }
 .verdict b { color: var(--okt); }
-.steps li { display: grid; grid-template-columns: 30px 1fr auto; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
+.steps li { display: grid; grid-template-columns: 30px auto 1fr auto; gap: 12px; padding: 10px 0; border-top: 1px solid var(--hair); }
 .steps li:first-child { border: 0; }
+.orb img { display: block; width: 42px; height: 42px; object-fit: contain; }
 .steps em { font: 400 22px/1.1 var(--disp); color: var(--gold); }
 .steps p, .risk { color: var(--dim); font-size: 15px; }
 .risk { margin-left: 10px; }

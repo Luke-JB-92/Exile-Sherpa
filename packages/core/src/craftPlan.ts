@@ -540,7 +540,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       step(b, `Adds a hidden desecrated mod in an open slot. Reveal it at the Well of Souls and pick the best of 3${budget === "best" ? " (Omen of Abyssal Echoes first lets you reroll the 3 once)" : ""}.`, "gamble");
       open--;
     }
-    if (open > 0 && budget === "cheap") plan.notes.push(`${open} slot${open > 1 ? "s stay" : " stays"} open: filling them takes Exalted Orbs, which are rare in the campaign. Keep them for trades or later.`);
+    if (open > 0 && budget === "cheap") plan.notes.push(`${open} slot${open > 1 ? "s stay" : " stays"} open: a random mod isn't worth an Exalted Orb in the campaign. Keep those for trades or later.`);
     else if (open >= 2 && budget === "best") {
       const pairs = Math.floor(open / 2);
       step("Omen of Greater Exaltation", `Right-click it before an Exalted Orb: that orb adds two random mods.`, "safe", pairs);

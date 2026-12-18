@@ -13,6 +13,8 @@ for line in open(src):
         for k in ('explicit','implicit','pseudo'):
             if k in ids: e[k]=ids[k][0]
         if e and s not in out: out[s]=e
+        # Same wording, second id: one is for mods local to the item (armour's own evasion), the other for the rest.
+        elif e.get('explicit') and out[s].get('explicit') not in (None,e['explicit']): out[s].setdefault('alt',e['explicit'])
 json.dump(out,open(dst,'w'),separators=(',',':'),sort_keys=True)
 print(len(out))
 for k in ['# to maximum Energy Shield','#% increased Movement Speed','# to Spirit','# to all Attributes','#% increased maximum Life']:
