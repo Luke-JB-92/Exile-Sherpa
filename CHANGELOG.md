@@ -19,6 +19,7 @@ All notable changes. Design decisions behind each one are numbered in [docs/BUIL
 - **Loot filter:** quarterstaff builds no longer get caster staves highlighted, and the other way round.
 - **Leech** of physical damage counts less for skills that convert it to another type.
 - **Close calls** say Keep instead of Disenchant. An upgrade you're too low level for says "Upgrade later", with no Equip prompt.
+- **Town reminder:** a button in the app and on the overlay brings Path of Building to the front, or starts it. After the refresh the message goes away by itself after 15 seconds.
 
 ## 0.16.1 (2026-12-18)
 

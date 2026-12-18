@@ -101,6 +101,8 @@ export interface ViewState {
   /** Last copied items' verdicts, newest first (max 4). */
   recentVerdicts: (Verdict & { itemName: string; at: number })[];
   hint?: string;
+  /** The hint is the town reminder: offer to bring Path of Building to the front. */
+  hintPob?: boolean;
   /** In town or hideout since the last character refresh: remind to save in PoB. pobLevel/level when they differ. */
   town?: { viaFile: boolean; pobLevel?: number; level?: number };
   log: { path?: string; found: boolean; activeChar?: string; lastZone?: string };
@@ -149,6 +151,8 @@ export type SherpaCommand =
   /** Close the overlay's Equip? marker (main process). */
   | { type: "mark:close" }
   | { type: "hint:dismiss" }
+  /** Bring Path of Building to the front, or start it (main process). */
+  | { type: "pob:show" }
   | { type: "prices:refresh" }
   | { type: "demo:load" }
   | { type: "logpath:browse" }

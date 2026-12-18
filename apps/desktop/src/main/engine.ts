@@ -251,6 +251,9 @@ export class Engine {
   /** Text of the last copied item, for "verdict:equip". */
   private lastItemText?: string;
   private hint?: string;
+  private hintTimer?: ReturnType<typeof setTimeout>;
+  /** The hint's text when it is the town reminder. */
+  private townHint?: string;
   /** Entered town or hideout and the character wasn't refreshed since. */
   private inTown = false;
   private log: LogSummary = { levels: {}, bonuses: {}, fullHistory: {}, highestAct: 0 };
@@ -356,9 +359,27 @@ export class Engine {
     return itemMarks(free, this.tints).map((i) => ({ col: i % 12, row: Math.floor(i / 12) }));
   }
 
+  /** A hint that says something is done: it goes away by itself. */
+  private doneHint(text: string) {
+    this.hint = text;
+    clearTimeout(this.hintTimer);
+    this.hintTimer = setTimeout(() => {
+      if (this.hint !== text) return;
+      this.hint = undefined;
+      this.emit();
+    }, 15_000);
+  }
+
+  /** For main.ts: something it did that the user should know. */
+  setHint(text: string) {
+    this.hint = text;
+    this.emit();
+  }
+
   /** A new character snapshot from PoB (code or saved file) replaces any gear-check items. */
   private setCharacter(code: string, b: Build) {
     this.inTown = false; // refreshed: the town reminder is done
+    if (this.hint && this.hint === this.townHint) this.doneHint("Character updated.");
     this.p.characterCode = code;
     this.p.characterAt = Date.now();
     this.livePassives.clear();
@@ -382,10 +403,16 @@ export class Engine {
     const warning = missing.length
       ? `${fileName} has no ${missing.join(" and no ")}. In PoB: Import/Export → Character import → import passive tree, then items and skills → Ctrl+S.`
       : undefined;
-    if (code !== this.p.characterCode) {
+    const isNew = code !== this.p.characterCode;
+    if (isNew) {
       this.setCharacter(code, b);
-      this.hint = warning ?? `Character updated from Path of Building (${fileName}).`;
       this.persist();
+    }
+    // Saved in town with nothing changed: that is a refresh too.
+    if (isNew || this.inTown) {
+      this.inTown = false;
+      if (warning) this.hint = warning;
+      else this.doneHint(`Character updated from Path of Building (${fileName}).`);
     }
     this.pobInfo = { ...this.pobInfo, lastRead: Date.now(), error: undefined, warning };
     this.emit();
@@ -727,6 +754,7 @@ export class Engine {
       verdict: this.verdicts[0],
       recentVerdicts: this.verdicts,
       hint: this.hint,
+      hintPob: (this.inTown && !!this.hint && this.hint === this.townHint) || undefined,
       town: this.inTown
         ? { viaFile: !!this.p.settings.pobBuildFile, ...(this.character && (this.liveLevel() ?? 0) > this.character.level ? { pobLevel: this.character.level, level: this.liveLevel() } : {}) }
         : undefined,
@@ -1036,7 +1064,7 @@ export class Engine {
         const lvl = this.liveLevel();
         const stale = lvl && this.character ? ` Your saved character is level ${this.character.level}, you are level ${lvl}.` : "";
         const how = this.p.settings.pobBuildFile ? "re-import in Path of Building and press Ctrl+S" : "re-import in Path of Building, copy the code";
-        this.hint = `In ${e.isHideout ? "your hideout" : "town"}: refresh your character (${how}).${stale}`;
+        this.hint = this.townHint = `In ${e.isHideout ? "your hideout" : "town"}: refresh your character (${how}).${stale}`;
         changed = true;
       }
     }

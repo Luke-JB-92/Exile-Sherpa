@@ -25,7 +25,9 @@ kbd { font: 13px/18px var(--body); color: var(--dim); border: 1px solid var(--li
 .link:hover { color: var(--ink); }
 
 .body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
-.strip { flex: none; padding: 6px 12px; color: var(--gold); border-bottom: 1px solid var(--hair); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip { flex: none; display: flex; align-items: center; padding: 6px 12px; color: var(--gold); border-bottom: 1px solid var(--hair); }
+.strip p { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strip .link { flex: none; text-decoration: underline; }
 .strip span { color: var(--dim); }
 .ov dl { display: grid; grid-template-columns: 56px minmax(0, 1fr); }
 .ov :is(dt, dd) { padding: 7px 0; border-top: 1px solid transparent; }

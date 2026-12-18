@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { vi, describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodePobCode } from "@exile-sherpa/core";
@@ -99,5 +99,34 @@ describe("item pictures", () => {
     expect(ring.icon!.url).toMatch(/^https:\/\/web\.poecdn\.com\/gen\/image\//);
     e.command({ type: "settings:update", settings: { offline: true } });
     expect(e.view().doll!.every((d) => !d.icon)).toBe(true);
+  });
+  it("town reminder: offers Path of Building; after the refresh the banner goes away in 15 seconds, a warning stays", () => {
+    vi.useFakeTimers();
+    try {
+      const e = new Engine(emptyPersisted(), { save: () => {}, emit: () => {} });
+      const town = () => e.onLogEvents([{ type: "zone", zoneId: "G1_town", areaLevel: 15, isTown: true, isHideout: false }], true);
+      const xml = decodePobCode(demo("character.txt"));
+      e.usePobXml(xml, "main.xml");
+      expect(e.view().hintPob).toBeUndefined();
+      vi.advanceTimersByTime(10_000);
+      town();
+      vi.advanceTimersByTime(60_000);
+      expect(e.view()).toMatchObject({ hintPob: true, hint: expect.stringContaining("In town") }); // the reminder itself stays
+      e.usePobXml(xml, "main.xml"); // saved without changes: refreshed all the same
+      expect(e.view()).toMatchObject({ town: undefined, hintPob: undefined, hint: "Character updated from Path of Building (main.xml)." });
+      vi.advanceTimersByTime(14_000);
+      expect(e.view().hint).toBeDefined();
+      vi.advanceTimersByTime(1_000);
+      expect(e.view().hint).toBeUndefined();
+      town();
+      e.useCode(demo("character.txt"), "character");
+      expect(e.view().hint).toBe("Character updated.");
+      town();
+      e.usePobXml(xml.replace(/<Items[\s\S]*<\/Items>/, "<Items></Items>"), "main.xml");
+      vi.advanceTimersByTime(60_000);
+      expect(e.view().hint).toContain("has no items");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

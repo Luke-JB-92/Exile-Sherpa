@@ -822,6 +822,15 @@ async function handleCommand(cmd: SherpaCommand) {
       if (!r.canceled && r.filePaths[0]) engine.command({ type: "settings:update", settings: { pobBuildFile: r.filePaths[0] } });
       break;
     }
+    case "pob:show": {
+      overlay?.setIgnoreMouseEvents(true, { forward: true }); // the pointer may leave the button without the overlay noticing
+      const found = await gameWin.showPob();
+      if (found) return;
+      const exe = join(app.getPath("appData"), "Path of Building Community (PoE2)", "Path of Building-PoE2.exe");
+      if (found === false && existsSync(exe)) void shell.openPath(exe);
+      else engine.setHint("Path of Building isn't open. Start it, then import your character there.");
+      return;
+    }
     case "mark:close":
       mark?.hide();
       return;

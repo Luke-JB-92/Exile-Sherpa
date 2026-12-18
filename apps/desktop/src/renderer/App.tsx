@@ -263,6 +263,11 @@ function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goC
       {s.hint && (
         <div className="banner">
           <span>{s.hint}</span>
+          {s.hintPob && (
+            <button className="btn main" onClick={() => send({ type: "pob:show" })}>
+              Open Path of Building
+            </button>
+          )}
           <button className="x" aria-label="Close" onClick={() => send({ type: "hint:dismiss" })}>
             ✕
           </button>

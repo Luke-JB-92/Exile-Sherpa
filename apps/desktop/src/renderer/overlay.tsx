@@ -76,6 +76,11 @@ function Overlay() {
       {o.card && (t.gaps === 1 ? " gap" : " gaps")}
     </span>
   );
+  const openPob = t.town && !t.notice && (
+    <button className="link" title="Bring Path of Building to the front" {...hot} onClick={() => send({ type: "pob:show" })}>
+      Open PoB
+    </button>
+  );
   const strip = t.notice ? { text: `${t.notice.title}: ${t.notice.text}`, more: t.notice.more } : t.town;
   return (
     <div className={`ov${busy ? " busy" : ""}${o.card ? " open" : ""}${(o.opacity ?? 100) < 100 ? " see" : ""}`} style={{ "--bg-a": `${o.opacity ?? 100}%` } as CSSProperties}>
@@ -87,7 +92,8 @@ function Overlay() {
             <span className="who">{t.who || "Exile's Augury"}</span>
           ) : (
             <>
-              {(t.notice || t.town) && <span className="gold">{t.notice?.title ?? "Save PoB"}</span>}
+              {t.notice && <span className="gold">{t.notice.title}</span>}
+              {openPob}
               <button className="who main" title="Show more" {...hot} onClick={toggle}>
                 {t.next.text}
               </button>
@@ -108,10 +114,13 @@ function Overlay() {
         {o.card && (
           <div className="body">
             {strip && !treeOn && (
-              <p className="strip">
-                {strip.text}
-                {strip.more && <span>, {strip.more}</span>}
-              </p>
+              <div className="strip">
+                <p>
+                  {strip.text}
+                  {strip.more && <span>, {strip.more}</span>}
+                </p>
+                {openPob}
+              </div>
             )}
             {treeOn ? (
               <FindIt s={s} />
