@@ -1209,7 +1209,7 @@ function LootFilterTab({ s }: { s: ViewState }) {
             <p className="drop-detail">{focus && dropWhy(focus, craftMin)}</p>
             <div className="row">
               <label className="check">
-                <input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} /> Show hidden drops ({hidden.length})
+                <input type="checkbox" checked={showHidden} disabled={!hidden.length} onChange={(e) => setShowHidden(e.target.checked)} /> {hidden.length ? `Also show the ${hidden.length} item${hidden.length === 1 ? "" : "s"} the filter hides here` : "The filter hides none of these items here"}
               </label>
             </div>
             <p className="muted">
