@@ -5,6 +5,7 @@ import tradeStatsJson from "../generated/trade-stats.json";
 import campaignJson from "../generated/campaign-bonuses.json";
 import gemsJson from "../generated/gems.json";
 import skillWeaponsJson from "../generated/skill-weapons.json";
+import skillLevelsJson from "../generated/skill-levels.json";
 import iconsJson from "../generated/icons.json";
 import craftingJson from "../generated/crafting.json";
 import type { CraftBase, CraftData, TreeInfo, TradeStatMap } from "@exile-sherpa/core";
@@ -207,6 +208,17 @@ export function skillWeapons(skill: string): readonly string[] | undefined {
 }
 
 const gemTags: Record<string, string[]> = (gemsJson as { tags: Record<string, string[]> }).tags;
+const skillLevels = skillLevelsJson as unknown as { levels: Record<string, number[]>; convert: Record<string, number> };
+/** Relative damage of a skill at a gem level (Ice Shot: 1.99 at 11, 2.23 at 13), from PoB; undefined for minions, buffs and unknown skills. */
+export function skillDamage(skill: string, level: number): number | undefined {
+  const l = skillLevels.levels[skill];
+  return l?.[Math.max(1, Math.min(l.length, Math.round(level))) - 1];
+}
+/** Percent of physical damage the skill itself converts to another type (Ice Shot: 80), from PoB. */
+export function skillConvert(skill: string): number {
+  return skillLevels.convert[skill] ?? 0;
+}
+
 /** Tags of an active skill ("Ice Shot" -> ["attack", "cold", "projectile"]), from PoB. */
 export function skillTags(skill: string): readonly string[] | undefined {
   return gemTags[skill];

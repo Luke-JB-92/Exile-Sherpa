@@ -2,6 +2,13 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## Unreleased
+
+- **Item verdicts weigh "+ to Level" mods by the real damage your main skill gains**, from Path of Building's data. Levels of skills your main skill isn't don't count. Mods your guide names without a number now count extra, as the ones with a number already did.
+- **Runes:** an item without runes is compared with your worn one without its runes, and the verdict says so. A rune no longer counts twice for a mod your guide wants.
+- **Leech** of physical damage counts less for skills that convert it to another type.
+- **Close calls** say Keep instead of Disenchant. An upgrade you're too low level for says "Upgrade later", with no Equip prompt.
+
 ## 0.16.1 (2026-12-18)
 
 - **Trade searches find more.** They now include instant buyout listings; before, they only showed sellers who were online for in-person trades. With 4 or more wanted mods an item needs most of them, not all. Searches for gear you want to wear leave out items above your level. Weapons and off hands search their own category.

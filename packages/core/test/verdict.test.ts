@@ -320,3 +320,62 @@ describe("craft bases: good starting points, not only the guide's exact base", (
     expect(ask(hood("Felt Cap", 9), 15, "Shabby Hood").verdict).not.toBe("Craft base");
   });
 });
+
+describe("bows: skill levels, runes, leech and close calls", () => {
+  const mods = (s: string) => s.split("\n").map((l) => makeMod(l, "explicit"));
+  const bow = (name: string, explicit: string, rune?: string) =>
+    ({ rarity: "Rare", name, baseType: "Test Bow", itemClass: "Bows", properties: {}, mods: [...mods(explicit), ...(rune ? [makeMod(rune, "rune")] : [])], corrupted: false, unidentified: false }) as unknown as Parameters<typeof itemVerdict>[0];
+  const damage: Record<string, (l: number) => number> = { "Ice Shot": (l) => 1.06 ** l };
+  const judge = (item: ReturnType<typeof bow>, worn: ReturnType<typeof bow>, guideMods: string[] = [], convert = 80, level = 50) => {
+    const gems = [{ name: "Ice Shot", level: 11, enabled: true, support: false }];
+    const me = { ...character, level, mainSkill: "Ice Shot", skills: [{ enabled: true, gems }], items: { "Weapon 1": worn } } as unknown as typeof character;
+    const guide = guideMods.length ? ({ ...me, items: { "Weapon 1": { ...bow("Guide", "x"), mods: guideMods.map((m) => ({ ...makeMod(m, "explicit"), values: [] })) } } } as unknown as typeof character) : undefined;
+    return itemVerdict(item, {
+      character: me, stageBuild: guide, baseClass: "Bow", weaponBase: () => [20, 40, 0, 0, 1.2, 5], skillWeapons: () => ["Bow"], skillTags: () => ["attack", "cold", "projectile"],
+      skillDamage: (s, l) => damage[s]?.(l), skillConvert: () => convert, modMax: () => 8,
+    });
+  };
+  const worn = bow("Worn", "100% increased Physical Damage");
+
+  it("weighs levels by what the main skill gains from them, and only levels that reach it", () => {
+    const v = judge(bow("New", "95% increased Physical Damage\n+2 to Level of all Projectile Skills"), worn);
+    expect(v.headline).toBe("UPGRADE: Weapon 1");
+    expect(v.reasons).toContain("+ adds 2 skill levels (~12% more Ice Shot damage)");
+    expect(judge(bow("New", "95% increased Physical Damage\n+2 to Level of all Minion Skills"), worn).verdict).not.toBe("Equip");
+    // 12% more skill damage doesn't make up for a third less weapon damage.
+    expect(judge(bow("New", "30% increased Physical Damage\n+2 to Level of all Projectile Skills"), worn).verdict).toBe("Disenchant");
+  });
+  it("counts levels the guide wants extra, also when it names no number", () => {
+    const item = bow("New", "80% increased Physical Damage\n+2 to Level of all Projectile Skills");
+    expect(judge(item, worn).verdict).not.toBe("Equip");
+    expect(judge(item, worn, ["+2 to Level of all Projectile Skills"]).verdict).toBe("Equip");
+    expect(judge(item, worn, ["+2 to Level of all Minion Skills"]).verdict).not.toBe("Equip");
+  });
+  it("counts a mod the guide wants once, not again for a rune with the same line", () => {
+    const cold = bow("Cold", "Adds 5 to 10 Cold Damage");
+    const same = bow("Both", "Adds 5 to 10 Cold Damage", "Adds 0 to 0 Cold Damage");
+    const runed = bow("New", "Adds 5 to 10 Cold Damage", "Adds 0 to 0 Cold Damage");
+    expect(judge(cold, same, ["Adds 5 to 10 Cold Damage"]).verdict).toBe("Keep");
+    expect(judge(runed, cold, ["Adds 5 to 10 Cold Damage"]).verdict).toBe("Keep");
+  });
+  it("compares without the worn item's runes when the new one can take the same", () => {
+    const runed = bow("Runed", "100% increased Physical Damage", "Adds 6 to 10 Cold Damage");
+    const next = bow("New", "115% increased Physical Damage");
+    const v = judge(next, runed);
+    expect(v.verdict).toBe("Equip");
+    expect(v.reasons.at(-1)).toBe("Compared without the runes in your Runed: this one needs a socket (Artificer's Orb) and the same runes");
+    // Corrupted without a socket: it can never take the rune.
+    expect(judge({ ...next, corrupted: true }, runed).verdict).not.toBe("Equip");
+  });
+  it("leech of physical damage counts less when the skill converts it", () => {
+    const leech = bow("Leech", "100% increased Physical Damage\nLeeches 8% of Physical Damage as Life");
+    const plain = bow("New", "104% increased Physical Damage");
+    expect(judge(plain, leech, [], 80).verdict).toBe("Keep");
+    expect(judge(plain, leech, [], 0).verdict).toBe("Disenchant");
+  });
+  it("keeps a close call and says when the level is still missing", () => {
+    expect(judge(bow("New", "99% increased Physical Damage"), worn)).toMatchObject({ verdict: "Keep", headline: "KEEP: close to your Weapon 1" });
+    const later = { ...bow("New", "140% increased Physical Damage"), requiredLevel: 50 };
+    expect(judge(later, worn, [], 80, 46)).toMatchObject({ headline: "UPGRADE LATER: Weapon 1", reasons: expect.arrayContaining(["Requires level 50 (you are 46)"]) });
+  });
+});

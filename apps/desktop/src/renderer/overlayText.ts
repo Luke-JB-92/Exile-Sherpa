@@ -54,7 +54,7 @@ export function overlayText(s: ViewState): OverlayText {
     const [kind, tone] = KIND[v.verdict];
     const plus = v.reasons.filter((r) => r.startsWith("+")).slice(0, 2).map((r) => r.replace(/^\+\s*/, ""));
     const sells = v.headline.match(/^SELL: ~(.*)$/)?.[1];
-    const why = v.verdict === "Equip" && plus.length ? plus.join(", ") : sells ? `${sells} on poe.ninja` : v.reasons[0]?.replace(/^[+-]\s*/, "");
+    const why = v.verdict === "Equip" && plus.length && !v.headline.startsWith("UPGRADE LATER") ? plus.join(", ") : sells ? `${sells} on poe.ninja` : v.reasons[0]?.replace(/^[+-]\s*/, "");
     item = { kind, tone, name: v.itemName, why: v.verdict === "Equip" && v.slot ? [v.slot, why].filter(Boolean).join(": ") : why };
   }
   const town = s.town && {

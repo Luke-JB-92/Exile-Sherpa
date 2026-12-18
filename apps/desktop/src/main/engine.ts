@@ -86,7 +86,7 @@ import {
   type PreviewData,
   DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeCategory, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
+import { ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillConvert, skillDamage, skillTags, skillWeapons, tradeCategory, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import { CURRENCIES, type PriceCheck, type SeenPrice, type SeenView, type SherpaCommand, type Settings, type SlotPrice, type ViewState } from "../shared/types";
 
 /** Best roll of every mod template, to weigh a copied mod against a full roll. */
@@ -952,6 +952,8 @@ export class Engine {
       flaskBase,
       skillWeapons,
       skillTags,
+      skillDamage,
+      skillConvert,
       classOf: baseClass,
       modMax: (t) => MOD_MAX[t],
       resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,
@@ -964,7 +966,7 @@ export class Engine {
       const level = Math.max(this.character?.level ?? 1, this.liveLevel() ?? 0);
       const stage = pickStage(this.p.guide, level, this.p.settings.stageOverride);
       const sb = stage ? this.stageBuild(stage, level) : undefined;
-      const v = itemVerdict(item, { ...this.verdictCtx(item, sb), stageLabel: stage?.label });
+      const v = itemVerdict(item, { ...this.verdictCtx(item, sb), character: this.character && { ...this.character, level }, stageLabel: stage?.label });
       if (v.verdict === "Equip" || v.verdict === "Craft base") {
         const steps = this.planLines(item, this.wantsFor(item, v.slot, sb));
         if (steps.length) v.craft = steps;

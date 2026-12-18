@@ -57,6 +57,10 @@ export interface VerdictContext {
   skillWeapons?: (skill: string) => readonly string[] | undefined;
   /** Tags of an active skill ("Ice Shot" -> attack, cold, projectile), for the damage mods that reach it. */
   skillTags?: (skill: string) => readonly string[] | undefined;
+  /** Relative damage of a skill at a gem level, to weigh "+# to Level" mods; undefined when unknown (minions, buffs). */
+  skillDamage?: (skill: string, level: number) => number | undefined;
+  /** Percent of physical damage a skill converts to another type (that part isn't leeched as physical). */
+  skillConvert?: (skill: string) => number;
   /** Highest value a mod template rolls (PoB data), to weigh a roll against a full one (see modMaxima). */
   modMax?: (template: string) => number | undefined;
   /** PoB base type of any base ("Crude Bow" -> "Bow"), to know what the main hand holds. */
@@ -372,6 +376,32 @@ function damageChange(item: Item, old: Item | undefined, ctx: VerdictContext): {
   return { r, parts: parts.length ? [`for ${b.mainSkill}: ${parts.join(", ")}`] : [] };
 }
 
+const LEVEL_MOD = /^# to Level of all (?:(.*) )?Skills$/;
+/** Does a "+# to Level of all ... Skills" mod reach this skill: by name, by its tags, or because it says all skills? */
+function reachesSkill(m: Mod, skill: string, ctx: VerdictContext): boolean {
+  const kind = LEVEL_MOD.exec(m.template)?.[1];
+  if (!kind || kind === skill) return true;
+  const tags = ctx.skillTags?.(skill) ?? [];
+  return kind.toLowerCase().split(" ").every((w) => (w === "elemental" ? ELEMENTAL.some((e) => tags.includes(e)) : tags.includes(w)));
+}
+/** Skill levels an item adds to the build's main skill (all of them while the skill or its tags are unknown). */
+function mainLevels(item: Item | undefined, ctx: VerdictContext): number {
+  const skill = ctx.stageBuild?.mainSkill ?? ctx.character?.mainSkill;
+  return (item?.mods ?? []).reduce((s, m) => s + (LEVEL_MOD.test(m.template) && (!skill || !ctx.skillTags?.(skill) || reachesSkill(m, skill, ctx)) ? (m.values[0] ?? 0) : 0), 0);
+}
+/** Points per skill level when the skill's own numbers are unknown: about what one level gives a spell. */
+const LEVEL_POINTS = 8;
+/**
+ * Damage the main skill gains from n more levels, as a ratio, from its gem level in the character's build.
+ * shortcut: levels from the other gear aren't added to the gem level; each level is worth about the same there.
+ */
+function levelDamage(n: number, ctx: VerdictContext): { r: number; skill: string } | undefined {
+  const skill = ctx.stageBuild?.mainSkill ?? ctx.character?.mainSkill;
+  const have = Math.max(0, ...(ctx.character?.skills ?? []).flatMap((g) => g.gems.filter((x) => x.name === skill && x.enabled).map((x) => x.level)));
+  const now = skill && have ? ctx.skillDamage?.(skill, have) : undefined;
+  return skill && now ? { r: ctx.skillDamage!(skill, have + n)! / now, skill } : undefined;
+}
+
 /** A full roll of a weight-1 rule mod, on itemValue's scale (a top life roll is worth about 18). */
 const RULE_UNIT = 6;
 const WEAPON_LOCAL = [/^adds # to # (physical|fire|cold|lightning|chaos) damage$/, /^#% increased physical damage$/, /^#% increased attack speed$/, /^#% to critical hit chance$/, /^#% increased critical hit chance$/, /^#% to critical damage bonus$/];
@@ -406,7 +436,9 @@ function ruleMods(item: Item | undefined, ctx: VerdictContext, cls?: string): { 
     const val = m.values[0];
     // A roll against the mod's best roll; "reduced" lines have negative values, so they flip the weight's sign.
     const frac = val === undefined ? 1 : max ? Math.max(-1.5, Math.min(1.5, val / max)) : Math.sign(val) || 1;
-    out.push({ m, v: RULE_UNIT * w * frac });
+    // Physical damage the skill turns into another type isn't leeched as physical.
+    const left = /^leech(es)? #% of physical/.test(t) && b.mainSkill ? 1 - (ctx.skillConvert?.(b.mainSkill) ?? 0) / 100 : 1;
+    out.push({ m, v: RULE_UNIT * w * frac * left });
   }
   return out;
 }
@@ -503,10 +535,11 @@ function baseReasons(item: Item, old: Item | undefined, ctx: VerdictContext, cls
   return out;
 }
 
-/** Mod stats, without the energy shield of armour pieces: that is counted with their defences. */
+/** Mod stats, without the energy shield of armour pieces (counted with their defences) and levels of skills the build's main skill isn't. */
 function contributions(item: Item | undefined, ctx: VerdictContext) {
   const c = itemContributions(item);
   if (item && ctx.defenceBase?.(item.baseType)) delete c.energyShield;
+  if (c.skillLevels !== undefined) c.skillLevels = mainLevels(item, ctx);
   return c;
 }
 
@@ -555,7 +588,7 @@ function uncapped(ch: Build, k: StatKey, ctx: VerdictContext): number | undefine
 
 /** Score per point of each stat; life is 0.12, so 1% resistance (0.5) is worth about 4 life. */
 const VALUE_WEIGHT: Partial<Record<StatKey, number>> = {
-  life: 0.12, energyShield: 0.08, mana: 0.03, spirit: 0.3, movementSpeed: 1.5, skillLevels: 8, lifePct: 1, esPct: 1,
+  life: 0.12, energyShield: 0.08, mana: 0.03, spirit: 0.3, movementSpeed: 1.5, lifePct: 1, esPct: 1,
   strength: 0.1, dexterity: 0.1, intelligence: 0.1,
   lifeRegen: 0.6, lifeOnHit: 0.4, lifeOnKill: 0.2, manaOnKill: 0.1, thorns: 0.05, rarityPct: 0.1,
 };
@@ -575,16 +608,20 @@ function itemValue(item: Item | undefined, ch: Build | undefined, target: Item |
       useful = Math.max(0, Math.min(val, cap - others));
       v += (val - useful) * 0.1; // overcap is worth a little
     }
-    // Stats the guide's item for this slot has count half again as much: the guide built around them.
-    const w = (VALUE_WEIGHT[k] ?? 0.5) * (guideStats[k] ? GUIDE_STAT : 1); // resistances: 0.5
-    v += useful * w;
+    // Stats the guide's item for this slot has count half again as much: the guide built around them. A .build guide names
+    // them without a number (0 here).
+    const guide = k === "skillLevels" ? target?.mods.some((t) => item.mods.some((m) => LEVEL_MOD.test(m.template) && sameStat(t, m))) : k in guideStats;
+    const lv = k === "skillLevels" ? levelDamage(val, ctx) : undefined;
+    const points = k === "skillLevels" ? (lv ? 60 * Math.log(lv.r) : val * LEVEL_POINTS) : useful * (VALUE_WEIGHT[k] ?? 0.5); // resistances: 0.5
+    v += points * (guide ? GUIDE_STAT : 1);
   }
-  // Mods the guide target wants that have no stat mapping: flat bonus per match.
-  if (target) {
-    for (const m of item.mods) {
-      if (Object.keys(modContributions(m)).length) continue;
-      if (target.mods.some((t) => sameStat(t, m))) v += 6 * modWeight(m);
-    }
+  // Mods the guide target wants that have no stat mapping: flat bonus per match, once (a rune and a mod can be the same line).
+  const seen = new Set<string>();
+  for (const t of target?.mods ?? []) {
+    if (seen.has(t.template) || Object.keys(modContributions(t)).length) continue;
+    seen.add(t.template);
+    const m = item.mods.find((x) => !Object.keys(modContributions(x)).length && sameStat(t, x));
+    if (m) v += 6 * modWeight(m);
   }
   if (target?.rarity === "Unique" && item.name === target.name) v += 50;
   return v;
@@ -611,7 +648,12 @@ function diffReasons(newItem: Item, old: Item | undefined, ch: Build | undefined
       const tl = itemContributions(target).life;
       if (tl) note = ` (guide target ${tl}+)`;
     }
-    const label = STAT_LABEL[k];
+    if (k === "skillLevels") {
+      const lv = levelDamage(a[k] ?? 0, ctx);
+      const pct = lv && Math.round((lv.r / levelDamage(b[k] ?? 0, ctx)!.r - 1) * 100);
+      if (lv && pct) note = ` (~${Math.abs(pct)}% ${pct > 0 ? "more" : "less"} ${lv.skill} damage)`;
+    }
+    const label = k === "skillLevels" && Math.abs(d) === 1 ? "skill level" : STAT_LABEL[k];
     // Both items have the stat (e.g. all-res vs a cold ring): show both totals, so a net "-26% cold" is traceable.
     const vs = a[k] && b[k] ? `${num(a[k]!)}${pct} vs your ${num(b[k]!)}${pct}` : "";
     const both = !vs ? note : note.startsWith(" (") ? ` (${vs}, ${note.slice(2)}` : ` (${vs})${note}`;
@@ -645,6 +687,13 @@ function attrShort(item: Item, old: Item | undefined, ch: Build | undefined): st
     if (have < need) return `- needs ${need} ${a}, you'd have ${have}: get ${need - have} more first`;
   }
   return undefined;
+}
+
+/** The worn item without its runes when the new one has none yet but can take them: you'd put the same runes in. Else undefined. */
+function withoutRunes(item: Item, old: Item | undefined): Item | undefined {
+  const isRune = (m: Mod) => m.kind === "rune";
+  if (!old?.mods.some(isRune) || item.mods.some(isRune) || (item.corrupted && !item.sockets)) return undefined;
+  return { ...old, mods: old.mods.filter((m) => !isRune(m)) };
 }
 
 export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
@@ -704,10 +753,11 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   // Pick the slot to compare: the one where the new item gains the most.
   let best: { slot: string; gain: number; newV: number; oldV: number } | undefined;
   for (const slot of slots) {
-    const old = ch?.items[slot];
+    const worn = ch?.items[slot];
+    const old = withoutRunes(item, worn) ?? worn;
     const target = gd?.items[slot];
-    const oldV = itemValue(old, ch, target, t.resCap, old, ctx);
-    const newV = itemValue(item, ch, target, t.resCap, old, ctx);
+    const oldV = itemValue(old, ch, target, t.resCap, worn, ctx);
+    const newV = itemValue(item, ch, target, t.resCap, worn, ctx);
     const gain = newV - oldV + baseScore(item, old, ctx, ctx.baseClass, slot);
     if (!best || gain > best.gain) best = { slot, gain, newV, oldV };
   }
@@ -728,11 +778,16 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   }
 
   const wrong = wrongWeapon(item, ctx);
+  const worn = best && ch?.items[best.slot];
+  const bare = fk ? undefined : withoutRunes(item, worn);
+  const runeNote = bare ? [`Compared without the runes in your ${worn!.name ?? worn!.baseType}: this one needs ${item.sockets ? "the same runes" : "a socket (Artificer's Orb) and the same runes"}`] : [];
+  // How much better an item must be to count as an upgrade; as close the other way, it is worth keeping.
+  const margin = Math.max(2, (best?.oldV ?? 0) * 0.05);
   if (fk && ch && fk.gain > 2) return { verdict: "Equip", slot: fk.slot, headline: `UPGRADE: ${fk.slot}`, reasons: reqNote ? [...fk.reasons, reqNote] : fk.reasons, priceEx: totalPrice };
-  if (best && ch && !wrong && !fk && best.gain > Math.max(2, best.oldV * 0.05)) {
+  if (best && ch && !wrong && !fk && best.gain > margin) {
     const old = ch.items[best.slot];
     const target = gd?.items[best.slot];
-    const reasons = diffReasons(item, old, ch, target, t.resCap, ctx, ctx.baseClass);
+    const reasons = diffReasons(item, bare ?? old, ch, target, t.resCap, ctx, ctx.baseClass);
     if (target?.rarity === "Unique" && item.name === target.name) reasons.unshift(`+ guide target unique for ${best.slot}`);
     if (!old) reasons.unshift(`+ fills an empty ${best.slot} slot`);
     reasons.unshift(...resDrops(item, old, ch, gd, t.resCap, ctx));
@@ -741,9 +796,9 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     const names = (ks: Iterable<keyof Defences>) => [...ks].map((k) => DEF_LABEL[k]).join("/");
     if (g && types?.length && !types.some((k) => g.has(k))) reasons.unshift(`Not the guide's base (${names(types)} instead of ${names(g)}), but its mods outweigh that`);
     else if (target && target.rarity !== "Unique" && target.baseType === item.baseType) reasons.unshift(`+ guide base (${item.baseType})`);
-    if (reqNote) reasons.push(reqNote);
+    reasons.push(...runeNote);
     reasons.unshift(...otherSkillsCant(item, ctx));
-    const short = attrShort(item, old, ch);
+    const short = reqNote ?? attrShort(item, old, ch);
     if (short) return { verdict: "Equip", slot: best.slot, headline: `UPGRADE LATER: ${best.slot}`, reasons: [short, ...reasons], priceEx: totalPrice };
     return { verdict: "Equip", slot: best.slot, headline: `UPGRADE: ${best.slot}`, reasons: reasons.length ? reasons : ["+ better for your build overall"], priceEx: totalPrice };
   }
@@ -757,10 +812,10 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   } else if (best && ch) {
     const old = ch.items[best.slot];
     // The two biggest losses, then the two biggest gains, so it shows what was weighed against them.
-    const all = diffReasons(item, old, ch, gd?.items[best.slot], t.resCap, ctx, ctx.baseClass, 99);
+    const all = diffReasons(item, bare ?? old, ch, gd?.items[best.slot], t.resCap, ctx, ctx.baseClass, 99);
     const diff = [...all.filter((l) => l.startsWith("-")).slice(0, 2), ...all.filter((l) => l.startsWith("+")).slice(0, 2)];
     reasons.push(`Not an upgrade over your ${best.slot}${old ? ` (${old.name ?? old.baseType})` : ""}`);
-    reasons.push(...diff);
+    reasons.push(...diff, ...runeNote);
   } else if (!ch) {
     reasons.push("No character loaded: copy your PoB code to compare");
   }
@@ -781,6 +836,10 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
 
   const start = craftStart(item, best?.slot, ctx, t);
   if (start) return { verdict: "Craft base", slot: start.slot, headline: `CRAFT BASE: ${start.slot}`, reasons: [...start.reasons, ...reasons.slice(0, 1)] };
+
+  if (best && worn && !wrong && !fk && best.gain > -margin && item.rarity !== "Normal") {
+    return { verdict: "Keep", slot: best.slot, headline: `KEEP: close to your ${best.slot}`, reasons: [`About as good as your ${best.slot} (${worn.name ?? worn.baseType})`, ...reasons.slice(1), ...(reqNote ? [reqNote] : [])], priceEx: totalPrice };
+  }
 
   if (totalPrice !== undefined) reasons.push(`Worth about ${formatEx(totalPrice, ctx.prices?.exPerDivine)} (under your sell threshold)`);
   const d = disposal(item);

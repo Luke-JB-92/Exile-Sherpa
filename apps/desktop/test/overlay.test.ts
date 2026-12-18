@@ -32,6 +32,8 @@ describe("overlay text", () => {
     expect(t.rows[2]).toEqual({ label: "Skill", text: "Get Lightning Penetration", sub: "support gem for Lightning Arrow" });
     // the copied item goes to the item pill
     expect(t.item).toEqual({ kind: "Equip", name: "Storm Spiral", why: "Ring 2: fills cold res gap (+62%, cap reached), adds 68 life (guide target 70+)", tone: "green" });
+    const later = { ...v, verdict: { ...v.verdict!, headline: "UPGRADE LATER: Ring 2", reasons: ["Requires level 60 (you are 58)", "+ adds 68 life"] } };
+    expect(overlayText(later).item!.why).toBe("Ring 2: Requires level 60 (you are 58)");
     expect(t.who).toBe("Level 58 of 65");
   });
   it("gear titles: two missing stats by name, more as a count", () => {

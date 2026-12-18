@@ -1,9 +1,24 @@
-# Active skill name -> weapon types it needs, from Path of Building PoE2 (MIT), src/Data/Skills/act_*.lua.
+# Active skill name -> weapon types it needs, its damage at each level and how much physical damage it converts, from Path of Building PoE2 (MIT), src/Data/Skills/act_*.lua.
 # Usage: python scripts/extract_skill_weapons.py "<PoB PoE2 Data folder>" packages/data/generated/skill-weapons.json
 # Weapon type names match PoB base "type" values (Bow, Crossbow, One Hand Mace, Staff, ...).
 import re, sys, json, os, glob
 src, out = sys.argv[1], sys.argv[2]
-skills = {}
+skills, levels, convert = {}, {}, {}
+
+def damage(block):
+    """Damage per gem level, relative: the attack's damage multiplier, else the spell's average base damage."""
+    head = block.split('\n\tstatSets = {')[0]
+    mult = [float(x) for x in re.findall(r'\n\t\t\[\d+\] = \{[^\n]*?baseMultiplier = ([\d.]+)', head)]
+    if len(mult) >= 20:
+        return mult
+    for part in re.split(r'\n\t\t\[\d+\] = \{\n', block)[1:]:
+        st = re.search(r'\n\t\t\tstats = \{(.*?)\n\t\t\t\}', part, re.S)
+        names = re.findall(r'"([^"]+)"', st.group(1)) if st else []
+        at = [i for i, n in enumerate(names) if re.fullmatch(r'spell_(minimum|maximum)_base_\w+_damage|base_\w+_damage_to_deal_per_minute', n)]
+        rows = [[float(x) for x in re.findall(r'(?<![\w.])-?[\d.]+(?=, )', r.split('statInterpolation')[0])] for r in re.findall(r'\n\t\t\t\t\[\d+\] = \{ ([^\n]*)', part)]
+        if at and len(rows) >= 20 and all(len(r) > max(at) for r in rows):
+            return [sum(r[i] for i in at) / len(at) for r in rows]
+
 for path in sorted(glob.glob(os.path.join(src, "Skills", "act_*.lua"))):
     text = open(path, encoding="utf-8").read()
     for block in re.split(r'\nskills\["', text)[1:]:
@@ -13,6 +28,18 @@ for path in sorted(glob.glob(os.path.join(src, "Skills", "act_*.lua"))):
             types = sorted(set(re.findall(r'\["([^"]+)"\] = true', wt.group(1))))
             prev = skills.get(name.group(1), [])
             skills[name.group(1)] = sorted(set(prev) | set(types))
+        if not name or name.group(1) in levels:
+            continue
+        d = damage(block)
+        if d and d[0] > 0:
+            levels[name.group(1)] = [float(f"{x:.4g}") for x in d[:40]]
+            conv = sum(int(x) for x in re.findall(r'"active_skill_base_physical_damage_%_to_convert_to_\w+", (\d+)', block.split('\n\t\t[2] = {\n')[0]))
+            if conv:
+                convert[name.group(1)] = min(100, conv)
 assert skills.get("Lightning Arrow") == ["Bow"], skills.get("Lightning Arrow")
-json.dump({"source": "Path of Building Community (PoE2), MIT licence", "skills": skills}, open(out, "w", encoding="utf-8"), indent=0, sort_keys=True)
-print(len(skills), "skills with weapon types")
+assert levels["Ice Shot"][10] == 1.99 and convert["Ice Shot"] == 80, (levels["Ice Shot"], convert.get("Ice Shot"))
+with open(out, "w", encoding="utf-8") as f:
+    json.dump({"source": "Path of Building Community (PoE2), MIT licence", "skills": skills}, f, indent=0, sort_keys=True)
+with open(os.path.join(os.path.dirname(out), "skill-levels.json"), "w", encoding="utf-8") as f:
+    json.dump({"source": "Path of Building Community (PoE2), MIT licence", "levels": levels, "convert": convert}, f, separators=(",", ":"), sort_keys=True)
+print(len(skills), "skills with weapon types", len(levels), "with damage per level", len(convert), "converting")
