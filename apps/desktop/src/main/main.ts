@@ -828,7 +828,7 @@ async function handleCommand(cmd: SherpaCommand) {
       if (found) return;
       const exe = join(app.getPath("appData"), "Path of Building Community (PoE2)", "Path of Building-PoE2.exe");
       if (found === false && existsSync(exe)) void shell.openPath(exe);
-      else engine.setHint("Path of Building isn't open. Start it, then import your character there.");
+      else engine.setHint(found === false ? "Path of Building isn't open. Start it, then import your character there." : "Couldn't switch to Path of Building. Open it from the taskbar.");
       return;
     }
     case "mark:close":
