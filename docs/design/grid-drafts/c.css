@@ -1,0 +1,14 @@
+.C{--str:#c9a45c;--bg:#080a10;--bar:#0a0d14;--card:#0d111a;--inset:#0a0d14;--ink:#ece7da;--dim:#9ba3b4;--line:#232a38;--line2:#4c4630;--hair:#1c2230;--gold:#e6c684;--red:#ff9080;--amber:#f0b660;--ok:#6fae93;--okt:#8fd0b2;--trough:#1c2331;--fill:#c9a45c;--onfill:#0d0a04;--btn:transparent;--lab:#c9a45c;--disp:Marcellus,serif;--body:"Alegreya Sans",sans-serif;--is:#c9a45c;--il:#c9a45caa;--ih:#0c1018}
+.C nav a.on{border-bottom-color:var(--gold)}.C .stagebar h1{color:var(--gold)}
+.C .chart{position:absolute;inset:0;width:100%;height:100%}.C .equip{box-shadow:0 20px 60px #000c}
+.C .ico path{stroke-width:1.2}.C .ok .ico{opacity:.55}
+.C .well{background:#0a0d15f0}.C .rim{border:1.5cqw solid;border-image:CORNER_GOLD 30 stretch}.C .small .rim{border-width:1.25cqw}.C .ok .rim{opacity:.55}
+.C .red .rim{border-image-source:CORNER_RED;inset:-.2cqw}.C .red .well{background:radial-gradient(#3a1216,#0f0a10)}.C .amber .rim{border-image-source:CORNER_AMBER}
+.C .slot:hover .well{background:#161c2a}.C .on .well{box-shadow:0 0 0 .28cqw #fff8e4}
+.C .gem{display:none}.C .price{left:0;right:0;bottom:.45em;justify-content:center;color:#fff0c9;font:400 1.2em/1 var(--disp)}.C .price b{font-weight:400}.C .price .pi{color:#c9a45c}.C .small .price{font-size:1.08em;bottom:.4em}
+.C .miss{left:0;right:0;top:.55em;text-align:center;color:var(--dim);font-size:.9em}.C .red .ico,.C .amber .ico{inset:17% 17% 27%;width:66%;height:56%}.C .small.red .ico,.C .small.amber .ico{inset:9% 18% 33%;width:64%;height:58%}
+.C .card{border:14px solid;border-image:CORNER_DIM 30 stretch;background:var(--card);padding:8px 12px}.C .way{border-color:#2b3346}.C .best{border-color:#8d7748}
+.C .item{border:16px solid;border-image:CORNER_GOLD 30 stretch;background:#0a0d15}.C .ihead{border-bottom:1px solid #8d7748;margin:0 14px}
+.C hr{background:linear-gradient(90deg,transparent,#c9a45c,transparent)}
+.C .ov{border:13px solid;border-image:CORNER_GOLD 30 stretch;background:#0a0d15ee;filter:drop-shadow(0 6px 14px #000a)}.C .ovin{margin:-6px}.C .open .bar{border-bottom:1px solid #4c4630}.C .ov dt{border-color:transparent}
+.C .pill{border:1px solid #c9a45c;background:#0a0d15;box-shadow:0 4px 10px #0009}

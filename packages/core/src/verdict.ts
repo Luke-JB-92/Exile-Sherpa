@@ -662,10 +662,10 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
 
   // Currency is crafting material and money: never vendor it. Surplus goes to the Currency Exchange.
   if (item.rarity === "Currency" && !slotsForItem(item, ctx.baseClass).length) {
-    const worth = totalPrice !== undefined ? `Worth about ${formatEx(totalPrice)}${stack > 1 ? ` for ${stack}` : ""} (poe.ninja).` : `No price known${ctx.prices ? "" : " (offline)"}.`;
+    const worth = totalPrice !== undefined ? `Worth about ${formatEx(totalPrice, ctx.prices?.exPerDivine)}${stack > 1 ? ` for ${stack}` : ""} (poe.ninja).` : `No price known${ctx.prices ? "" : " (offline)"}.`;
     return {
       verdict: "Keep",
-      headline: totalPrice !== undefined ? `KEEP: ~${formatEx(totalPrice)}` : "KEEP",
+      headline: totalPrice !== undefined ? `KEEP: ~${formatEx(totalPrice, ctx.prices?.exPerDivine)}` : "KEEP",
       reasons: [`Crafting currency: the Crafting tab plans with it. ${worth}`, "Trade surplus at the Currency Exchange; a vendor pays almost nothing for it."],
       priceEx: totalPrice,
     };
@@ -688,9 +688,9 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     const slots0 = slotsForItem(item, ctx.baseClass);
     if (!slots0.length) {
       if (totalPrice !== undefined && totalPrice >= t.sellMinEx)
-        return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice)}`, reasons: [`${item.baseType}${stack > 1 ? ` x${stack}` : ""} is worth about ${formatEx(totalPrice)} (poe.ninja)`], priceEx: totalPrice };
+        return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice, ctx.prices?.exPerDivine)}`, reasons: [`${item.baseType}${stack > 1 ? ` x${stack}` : ""} is worth about ${formatEx(totalPrice, ctx.prices?.exPerDivine)} (poe.ninja)`], priceEx: totalPrice };
       if (totalPrice !== undefined)
-        return { verdict: "Keep", headline: "KEEP: low value", reasons: [`Worth about ${formatEx(totalPrice)}, under your sell threshold of ${formatEx(t.sellMinEx)}: use it or keep it`], priceEx: totalPrice };
+        return { verdict: "Keep", headline: "KEEP: low value", reasons: [`Worth about ${formatEx(totalPrice, ctx.prices?.exPerDivine)}, under your sell threshold of ${formatEx(t.sellMinEx)}: use it or keep it`], priceEx: totalPrice };
       return { verdict: "Sell", headline: "SELL OR KEEP", reasons: [`Not gear; no price known${ctx.prices ? "" : " (offline)"}. Check its value before vendoring.`] };
     }
   }
@@ -722,7 +722,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
     if (guideBaseSlot && (item.itemLevel ?? 0) >= t.craftBaseMinItemLevel)
       return { verdict: "Craft base", slot: guideBaseSlot, headline: `CRAFT BASE: ${guideBaseSlot}`, reasons: [`${item.baseType} is the guide's base for ${guideBaseSlot}`, `Item level ${item.itemLevel}; identify it first, it may already be good`] };
     if (totalPrice !== undefined && totalPrice >= t.sellMinEx)
-      return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice)}`, reasons: [`${item.name ?? item.baseType} sells for about ${formatEx(totalPrice)} (poe.ninja)`], priceEx: totalPrice };
+      return { verdict: "Sell", headline: `SELL: ~${formatEx(totalPrice, ctx.prices?.exPerDivine)}`, reasons: [`${item.name ?? item.baseType} sells for about ${formatEx(totalPrice, ctx.prices?.exPerDivine)} (poe.ninja)`], priceEx: totalPrice };
     const d = disposal(item);
     return { verdict: d.verdict, headline: "IDENTIFY, THEN DECIDE", reasons: ["Unidentified: mods unknown. Identify it and copy it again for a real verdict.", `If you don't want to identify it: ${d.note[0].toLowerCase()}${d.note.slice(1)}`] };
   }
@@ -766,7 +766,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   }
 
   if (totalPrice !== undefined && totalPrice >= t.sellMinEx) {
-    return { verdict: "Sell", slot: best?.slot, headline: `SELL: ~${formatEx(totalPrice)}`, reasons: [...reasons, `${item.name} sells for about ${formatEx(totalPrice)} (poe.ninja)`], priceEx: totalPrice };
+    return { verdict: "Sell", slot: best?.slot, headline: `SELL: ~${formatEx(totalPrice, ctx.prices?.exPerDivine)}`, reasons: [...reasons, `${item.name} sells for about ${formatEx(totalPrice, ctx.prices?.exPerDivine)} (poe.ninja)`], priceEx: totalPrice };
   }
 
   const valuable = item.mods.filter((m) => m.kind !== "implicit" && m.kind !== "rune" && modWeight(m) >= 1);
@@ -782,7 +782,7 @@ export function itemVerdict(item: Item, ctx: VerdictContext): Verdict {
   const start = craftStart(item, best?.slot, ctx, t);
   if (start) return { verdict: "Craft base", slot: start.slot, headline: `CRAFT BASE: ${start.slot}`, reasons: [...start.reasons, ...reasons.slice(0, 1)] };
 
-  if (totalPrice !== undefined) reasons.push(`Worth about ${formatEx(totalPrice)} (under your sell threshold)`);
+  if (totalPrice !== undefined) reasons.push(`Worth about ${formatEx(totalPrice, ctx.prices?.exPerDivine)} (under your sell threshold)`);
   const d = disposal(item);
   return { verdict: d.verdict, slot: best?.slot, headline: d.verdict.toUpperCase(), reasons: [...reasons, d.note] };
 }
@@ -794,10 +794,10 @@ function jewelVerdict(item: Item, ctx: VerdictContext, t: Thresholds, price: num
   if (item.rarity === "Unique" && item.name && j?.uniques.includes(item.name))
     return { verdict: "Equip", headline: "EQUIP: your guide's jewel", reasons: [`Your guide socketed ${item.name} in its passive tree`], priceEx: price };
   if (price !== undefined && price >= t.sellMinEx)
-    return { verdict: "Sell", headline: `SELL: ~${formatEx(price)}`, reasons: [`${name} sells for about ${formatEx(price)} (poe.ninja)`], priceEx: price };
+    return { verdict: "Sell", headline: `SELL: ~${formatEx(price, ctx.prices?.exPerDivine)}`, reasons: [`${name} sells for about ${formatEx(price, ctx.prices?.exPerDivine)} (poe.ninja)`], priceEx: price };
   if (item.rarity === "Unique")
     return price !== undefined
-      ? { verdict: "Disenchant", headline: "DISENCHANT", reasons: [`Worth about ${formatEx(price)} (under your sell threshold) and your guide doesn't use it`, disposal(item).note], priceEx: price }
+      ? { verdict: "Disenchant", headline: "DISENCHANT", reasons: [`Worth about ${formatEx(price, ctx.prices?.exPerDivine)} (under your sell threshold) and your guide doesn't use it`, disposal(item).note], priceEx: price }
       : { verdict: "Keep", headline: "KEEP: price-check it", reasons: ["Unique jewel with no known price: check it on trade before you vendor it"] };
   // shortcut: Time-Lost jewels add mods to the passives around their socket; judging that needs the socket's surroundings. Later: tree map radius.
   if (/^Time-Lost/.test(item.baseType))

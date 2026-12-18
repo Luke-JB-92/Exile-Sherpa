@@ -15,7 +15,8 @@ import type { PriceIndex } from "@exile-sherpa/core";
 export const NINJA_BASE = "https://poe.ninja";
 export const MIN_INTERVAL_MS = 10 * 60 * 1000;
 export const UNIQUE_TYPES = ["UniqueWeapons", "UniqueArmours", "UniqueAccessories", "UniqueFlasks", "UniqueCharms", "UniqueJewels"];
-export const EXCHANGE_TYPES = ["Currency"];
+/** Orbs, then what craft steps use: essences, omens, bones, catalysts, runes. */
+export const EXCHANGE_TYPES = ["Currency", "Essences", "Ritual", "Abyss", "Breach", "Runes"];
 
 export interface CacheEntry {
   fetchedAt: number;

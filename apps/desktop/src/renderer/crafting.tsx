@@ -1,206 +1,275 @@
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import type { CraftSlot } from "@exile-sherpa/core";
 import type { CraftView, SherpaCommand, ViewState } from "../shared/types";
+import { SlotPic } from "./art";
 import { PANEL, box } from "./panel";
+import { PriceInput } from "./price";
 
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
-const RARITY: Record<string, string> = { Normal: "r-normal", Magic: "r-magic", Rare: "r-rare", Unique: "r-unique" };
-/** Labels for the mini doll's small slots (full name on hover). */
-const SHORT: Record<string, string> = { "Weapon 1": "Main", "Weapon 2": "Off", "Flask 1": "F1", "Flask 2": "F2", Amulet: "Amu", "Ring 1": "R1", "Ring 2": "R2", "Charm 1": "C1", "Charm 2": "C2", "Charm 3": "C3", "Body Armour": "Body" };
 const RISK = { safe: "no risk", gamble: "random", risky: "can remove a good mod" } as const;
+const BUDGET = {
+  cheap: ["Cheap", "Campaign currency only: no Greater essences, no omens."],
+  safe: ["Safe", "Essences where they exist, no omens."],
+  best: ["Best", "Adds omens that steer the Exalted and Chaos Orbs."],
+} as const;
 
 export function CraftingTab({ s }: { s: ViewState }) {
   const c = s.craft;
-  const level = s.character?.liveLevel ?? s.character?.codeLevel ?? 1;
-  const equipped = (s.doll ?? []).filter((d) => d.item);
+  const more = (
+    <div className="more">
+      <PickWorn s={s} />
+      <Stash c={c} />
+    </div>
+  );
   return (
-    <div className="craft-page">
-      <div className="craft-top">
-        <aside className="craft-side">
-          <div className="card craft-live">
-            <span className="craft-live-title">
-              <span className={c?.source === "copied" ? "dot on" : "dot"} />
-              Live from your stash
-            </span>
-            <span className="muted">
-              Put the item in the middle slot of your Currency tab. After each orb, hover it and press Ctrl+C: the board updates and ticks the step off.
-            </span>
-            {c?.copiedAt && <span className="small muted">Last copy {new Date(c.copiedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>}
-            {c?.change && <span className="small craft-change">{c.change}</span>}
-          </div>
-          {equipped.length > 0 && (
-            <div className="card craft-pick">
-              <span className="small muted">Or plan an item you wear</span>
-              <div className="equip mini">
-                {(s.doll ?? []).map((d) => {
-                  const at = PANEL[d.slot];
-                  if (!at) return null;
-                  const on = c?.source === "equipped" && c.slot === d.slot;
-                  return (
-                    <button
-                      key={d.slot}
-                      className={`eslot st-${d.state}${on ? " on" : ""}`}
-                      style={box(at)}
-                      title={d.slot}
-                      aria-pressed={on}
-                      disabled={!d.item}
-                      onClick={() => void send({ type: "craft:pick", slot: d.slot })}
-                    >
-                      {d.icon && <img className="eslot-icon" src={d.icon.url} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />}
-                      <span className="mini-cap">{SHORT[d.slot] ?? d.slot}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {c?.source === "equipped" && c.slot && <span className="small muted">Planning: {c.slot}</span>}
-            </div>
-          )}
-          <div className="card craft-pick">
-            <span className="small muted">Budget</span>
-            <div className="seg">
-              {(["cheap", "safe", "best"] as const).map((b) => (
-                <button key={b} className={(c?.budget ?? "safe") === b ? "on" : ""} onClick={() => void send({ type: "craft:budget", budget: b })}>
-                  {b === "cheap" ? "Cheap" : b === "safe" ? "Safe" : "Best"}
-                </button>
-              ))}
-            </div>
-            <span className="small muted">
-              {(c?.budget ?? "safe") === "cheap" ? "Campaign currency only: no Greater essences, no omens." : (c?.budget ?? "safe") === "safe" ? "Essences where they exist, no omens." : "Adds omens that steer the Exalted and Chaos Orbs."}
-            </span>
-          </div>
-          <div className="card craft-pick">
-            <span className="small muted">Tiers</span>
-            <span className="small">T1 is the best roll, like in game. Ctrl+Alt+C copies the game's own tiers; with plain Ctrl+C Augury works them out from the value.</span>
-          </div>
-        </aside>
-        <section className="craft-main">
+    <>
+      <div className="craft">
+        <div className="col">
           {c ? (
             <>
-              <ItemTooltip c={c} />
-              {c.plan.blocked ? (
-                <div className="card muted">{c.plan.blocked}</div>
-              ) : (
-                <>
-                  <CurrencyPath c={c} />
-                  <ol className="craft-steps">
-                    {c.plan.steps.map((st, i) => (
-                      <li key={i} className={i === 0 ? "card first" : "card"}>
-                        <span className="craft-num">{i + 1}</span>
-                        <div>
-                          <div className="craft-step-head">
-                            <b>
-                              {st.currency}
-                              {st.count > 1 ? ` ×${st.count}` : ""}
-                            </b>
-                            <span className={`craft-risk ${st.risk}`}>{RISK[st.risk]}</span>
-                          </div>
-                          <div className="soft">{st.text}</div>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                  {c.plan.notes.map((n) => (
-                    <div key={n} className="small muted">
-                      {n}
-                    </div>
-                  ))}
-                </>
-              )}
+              <ItemCard c={c} />
+              {more}
             </>
           ) : (
-            <div className="card craft-empty">
-              <b>Ctrl+C an item in game</b>
-              <span className="muted">Its prefixes, suffixes and tiers show here, with the orbs that get it to what your guide wants.</span>
-            </div>
+            <section className="item empty">
+              <h1>Copy an item in game with Ctrl+C</h1>
+              <p className="sub">Its prefixes, suffixes and tiers show here, with what it is worth and the orbs that get it to what your guide wants.</p>
+            </section>
           )}
-        </section>
+        </div>
+        <div className="col">
+          {c ? (
+            <>
+              <PriceCheck c={c} />
+              <Steps c={c} />
+            </>
+          ) : (
+            more
+          )}
+        </div>
       </div>
-      <CraftTutorial level={level} />
-    </div>
+      <CraftTutorial level={s.character?.liveLevel ?? s.character?.codeLevel ?? 1} />
+    </>
   );
 }
 
-/** The item drawn like the game's Ctrl+Alt+C tooltip (our own CSS, no game art), with the planned and open slots added. */
-function ItemTooltip({ c }: { c: CraftView }) {
+/** The item as the game's Ctrl+Alt+C tooltip lists it (own CSS, no game art), with the planned and open slots added. */
+function ItemCard({ c }: { c: CraftView }) {
   const it = c.item;
-  const row = (label: string, s: CraftSlot, i: number) => (
-    <div key={label + i} className={`tt-row ${s.state}${s.state === "have" && s.step ? " target" : ""}`}>
-      <span className="tt-label">{i === 0 ? label : ""}</span>
-      <span className="tt-text">
-        {s.state === "open" ? `open ${label.toLowerCase()}` : s.text}
-        {s.kind && <span className="tt-kind">{s.kind}</span>}
-        {s.state === "have" && s.step && <span className="tt-kind tt-step">step {s.step}</span>}
-      </span>
-      <span className="tt-tier" title={s.best && s.tier && s.best < s.tier ? `Item level ${it.itemLevel} allows up to T${s.best}` : s.name}>
-        {s.state === "planned" ? `step ${s.step ?? "?"}` : s.tier ? `T${s.tier}` : ""}
-      </span>
-    </div>
-  );
+  const row = (side: string, s: CraftSlot, i: number) => {
+    const low = s.state === "have" && !!s.step;
+    return (
+      <li key={side + i} className={low ? "low" : s.state === "planned" ? "plan" : s.state === "open" ? "open" : undefined}>
+        <span className="side">{side}</span>
+        <span className="t" title={s.best && s.tier && s.best < s.tier ? `Item level ${it.itemLevel} allows up to T${s.best}` : s.name}>
+          {s.state === "have" && s.tier ? `T${s.tier}` : ""}
+        </span>
+        <span className="m">
+          {s.state === "open" ? "open" : s.text}
+          {s.kind && <span className="side"> {s.kind}</span>}
+        </span>
+        <span className="st">{low || s.state === "planned" ? `step ${s.step ?? "?"}` : s.state === "have" && c.plan.steps.length ? "keep" : ""}</span>
+      </li>
+    );
+  };
+  const groups = [c.plan.prefixes.map((s, i) => row("Prefix", s, i)), c.plan.suffixes.map((s, i) => row("Suffix", s, i))];
   return (
-    <div className="tt">
-      <div className={`tt-head ${RARITY[it.rarity] ?? "r-normal"}`}>
-        {it.name && <div>{it.name}</div>}
-        <div>{it.baseType}</div>
+    <section className="item">
+      <div className={`ihead r-${it.rarity.toLowerCase()}`}>
+        <h1>{it.name ?? it.baseType}</h1>
+        {it.name && <span>{it.baseType}</span>}
       </div>
-      <div className="tt-props">
-        <div>
-          <span className="tt-key">{c.slot ?? it.itemClass ?? "Item"}</span>: Item Level {it.itemLevel ?? "?"}
-        </div>
-        <div>
-          <span className="tt-key">Quality</span>: +{it.quality ?? 0}%
-        </div>
+      <div className="ibody">
+        {it.implicits.map((t) => (
+          <p key={t} className="impl">
+            {t}
+          </p>
+        ))}
+        {!!it.uniqueMods?.length && (
+          <>
+            {it.implicits.length > 0 && <hr />}
+            {it.uniqueMods.map((m, i) => (
+              <p key={m.text + i} className="impl">
+                {m.text}
+                {m.roll !== undefined && (
+                  <span className="side" title="Where it rolled in its range (Ctrl+Alt+C)">
+                    {" "}
+                    {Math.round(m.roll * 100)}%
+                  </span>
+                )}
+              </p>
+            ))}
+          </>
+        )}
+        {groups.map(
+          (g, i) =>
+            g.length > 0 && (
+              <div key={i}>
+                {(i > 0 || it.implicits.length > 0) && <hr />}
+                <ul className="rolls">{g}</ul>
+              </div>
+            ),
+        )}
+        <p className="sub foot">
+          Item level {it.itemLevel ?? "?"}
+          {it.quality ? `, quality +${it.quality}%` : ""}
+          {it.corrupted && <span className="bad">, corrupted</span>}.{it.rarity !== "Unique" && " T1 is the best roll."}
+        </p>
       </div>
-      <div className="tt-sep" />
-      {it.implicits.map((t, i) => (
-        <div key={t} className="tt-row have">
-          <span className="tt-label">{i === 0 ? "Implicit" : ""}</span>
-          <span className="tt-text">{t}</span>
-          <span className="tt-tier" />
-        </div>
-      ))}
-      {it.uniqueMods?.map((m, i) => (
-            <div key={m.text + i} className="tt-row have unique">
-              <span className="tt-label" />
-              <span className="tt-text">{m.text}</span>
-              <span className="tt-tier" title="Where it rolled in its range (Ctrl+Alt+C)">{m.roll !== undefined ? `${Math.round(m.roll * 100)}%` : ""}</span>
-            </div>
-          ))}
-      {c.plan.prefixes.map((s, i) => row("Prefix", s, i))}
-      {c.plan.suffixes.map((s, i) => row("Suffix", s, i))}
-      {it.corrupted && <div className="tt-corrupted">Corrupted</div>}
-      {c.plan.prefixes.concat(c.plan.suffixes).some((s) => s.state === "planned") && (
-        <div className="tt-legend">
-          <span className="tt-key-planned">Gold</span>: what your guide still wants, and the step that adds it
-        </div>
-      )}
-    </div>
+    </section>
   );
 }
 
-/** The currencies in the order to use them, with your counted stacks. */
-function CurrencyPath({ c }: { c: CraftView }) {
-  if (!c.path.length) return null;
+/** What the item is worth, what a finished one costs, and what crafting it takes. */
+function PriceCheck({ c }: { c: CraftView }) {
+  const { now, finished, craft, advice } = c.check;
+  const search = (label: string, url: string) => (
+    <button className="btn" onClick={() => void send({ type: "open:url", url })}>
+      {label}
+    </button>
+  );
+  const unique = c.item.rarity === "Unique";
+  return (
+    <section className="card">
+      <h2>Price check</h2>
+      <div className="rows">
+        <div className="r">
+          <div>
+            <h3>Worth now</h3>
+            <p>{unique ? (now.live ? "Live from poe.ninja" : "No price on poe.ninja yet") : `${c.item.rarity === "Normal" ? "Bases" : `${c.item.rarity}s`} have no public price feed. Look up ${c.item.itemClass?.toLowerCase() ?? "items"} with these mods.`}</p>
+          </div>
+          {now.live ? <strong>{now.live}</strong> : now.key && <PriceInput after label="you saw" k={now.key} seen={now.seen} />}
+          {search("Search similar", now.url)}
+        </div>
+        {finished && (
+          <div className="r">
+            <div>
+              <h3>Finished one</h3>
+              <p>{finished.text}</p>
+            </div>
+            {finished.live ? <strong>{finished.live}</strong> : finished.key && <PriceInput after label="you saw" k={finished.key} seen={finished.seen} />}
+            {search("Search finished", finished.url)}
+          </div>
+        )}
+        {craft && (
+          <div className="r">
+            <div>
+              <h3>Craft it yourself</h3>
+              <p>{craft.text}</p>
+            </div>
+            <strong>{craft.title}</strong>
+          </div>
+        )}
+      </div>
+      {advice && (
+        <p className="verdict">
+          <b>{advice.head}</b> {advice.text}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The orbs in the order to use them: rough odds, price of one try, and whether your counted stacks cover it. */
+function Steps({ c }: { c: CraftView }) {
+  const { steps, notes, blocked } = c.plan;
   const used: Record<string, number> = {};
   return (
-    <div className="craft-path">
-      {c.path.map((p, i) => {
-        const need = (used[p.currency] = (used[p.currency] ?? 0) + p.count);
-        const short = p.have !== undefined && p.have < need;
-        return (
-          <Fragment key={i}>
-            {i > 0 && <span className="muted craft-arrow">→</span>}
-            <div className="craft-path-item">
-              <div className={i === 0 ? "craft-orb first" : "craft-orb"} title={p.currency}>
-                {p.icon ? <img src={p.icon} alt={p.currency} /> : <span>{p.currency.split(" ").slice(-1)[0].slice(0, 3)}</span>}
-                {p.count > 1 && <em>×{p.count}</em>}
+    <section className="card steps">
+      <h2>{c.check.advice?.pick === "buy" && steps.length ? "Steps, if you craft anyway" : "Steps"}</h2>
+      {blocked && <p className="sub">{blocked}</p>}
+      {!blocked && !steps.length && <p className="sub">Nothing left to craft: it has what your guide asks for.</p>}
+      <ol>
+        {steps.map((st, i) => {
+          const p = c.path[i];
+          const need = (used[st.currency] = (used[st.currency] ?? 0) + st.count);
+          return (
+            <li key={i}>
+              <em>{i + 1}</em>
+              <div>
+                <b>
+                  {st.currency}
+                  {st.count > 1 ? ` ×${st.count}` : ""}
+                </b>
+                <span className="risk">{RISK[st.risk]}</span>
+                <p>{st.text}</p>
               </div>
-              <span className={short ? "small red" : "small muted"}>{p.have === undefined ? "?" : short ? `have ${p.have}, need ${need}` : `have ${p.have}`}</span>
-            </div>
-          </Fragment>
-        );
-      })}
-      <span className="small muted craft-path-tip">Ctrl+C a stack in your Currency tab to count it</span>
-    </div>
+              <div className="odds">
+                <strong>{st.risk === "safe" ? "sure" : st.oneIn ? `1 in ${Math.round(st.oneIn).toLocaleString("en-US")}` : ""}</strong>
+                {p?.price && <span>{p.price}</span>}
+                {p?.have !== undefined && <span className={p.have < need ? "bad" : undefined}>{p.have < need ? `have ${p.have}, need ${need}` : `have ${p.have}`}</span>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {steps.some((st) => st.oneIn) && <p className="note">Rough odds: the game hides how common each mod is, so every mod counts the same here.</p>}
+      {notes.map((n) => (
+        <p key={n} className="note">
+          {n}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+/** The worn gear as a small grid: pick an item to plan. */
+function PickWorn({ s }: { s: ViewState }) {
+  const c = s.craft;
+  const doll = s.doll ?? [];
+  return (
+    <section className="card">
+      <h2>Plan an item you wear</h2>
+      {doll.some((d) => d.item) ? (
+        <div className="equip mini">
+          {doll.map((d) => {
+            const at = PANEL[d.slot];
+            if (!at) return null;
+            const on = c?.source === "equipped" && c.slot === d.slot;
+            return (
+              <button
+                key={d.slot}
+                className={["slot", d.state, at[2] < 150 && "small", on && "on"].filter(Boolean).join(" ")}
+                style={box(at)}
+                title={d.slot}
+                aria-label={d.slot}
+                aria-pressed={on}
+                disabled={!d.item || d.item === "Empty"}
+                onClick={() => void send({ type: "craft:pick", slot: d.slot })}
+              >
+                <span className="well" />
+                <SlotPic d={d} doll={doll} />
+                <span className="rim" />
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="sub">Load your character first.</p>
+      )}
+    </section>
+  );
+}
+
+function Stash({ c }: { c?: CraftView }) {
+  const budget = c?.budget ?? "safe";
+  return (
+    <section className="card">
+      <h2>Live from your stash</h2>
+      <p className="sub">
+        Put the item in the middle slot of your Currency tab. After each orb, hover it and press Ctrl+C: this page follows. Ctrl+C a stack of orbs to count it.
+      </p>
+      {c?.change && <p className="good">{c.change}</p>}
+      {c?.copiedAt && <p className="sub">Last copy {new Date(c.copiedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>}
+      <div className="seg" role="group" aria-label="Budget">
+        {(["cheap", "safe", "best"] as const).map((b) => (
+          <button key={b} className={budget === b ? "on" : undefined} aria-pressed={budget === b} onClick={() => void send({ type: "craft:budget", budget: b })}>
+            {BUDGET[b][0]}
+          </button>
+        ))}
+      </div>
+      <p className="sub">{BUDGET[budget][1]}</p>
+    </section>
   );
 }
 
@@ -319,29 +388,28 @@ function CraftTutorial({ level }: { level: number }) {
   const here = level >= 80 ? "endgame" : level >= 65 ? "maps" : "campaign";
   const t = LOOKUP[tab];
   return (
-    <section className="craft-tut">
+    <section className="card">
       <h2>How to craft at your stage</h2>
-      <div className="craft-stages">
+      <div className="ages">
         {STAGES.map((st) => (
-          <div key={st.id} className={st.id === here ? "card here" : "card"}>
-            <div className="craft-stage-head">
-              <b>{st.name}</b>
-              {st.id === here && <span className="gold small">you are here</span>}
-            </div>
-            <span className="soft">{st.text}</span>
-            <span className="small muted">{st.keep}</span>
+          <div key={st.id} className={st.id === here ? "now" : undefined}>
+            <h3>
+              {st.name}
+              {st.id === here && <span className="sub gold"> you are here</span>}
+            </h3>
+            <p>{st.text}</p>
+            <p className="sub">{st.keep}</p>
           </div>
         ))}
       </div>
-      <div className="craft-lookup-tabs">
-        <span className="small muted">Look up</span>
+      <div className="seg" role="group" aria-label="Look up">
         {Object.keys(LOOKUP).map((k) => (
-          <button key={k} className={k === tab ? "chip on" : "chip"} onClick={() => setTab(k)}>
+          <button key={k} className={k === tab ? "on" : undefined} aria-pressed={k === tab} onClick={() => setTab(k)}>
             {k}
           </button>
         ))}
       </div>
-      <table className="craft-table">
+      <table className="lookup">
         <thead>
           <tr>
             {t.cols.map((h) => (
@@ -353,14 +421,12 @@ function CraftTutorial({ level }: { level: number }) {
         </thead>
         <tbody>
           {t.rows.map((r) => (
-            <tr key={r[0]}>
-              {r.map((v, i) => (i === 0 ? <th key={i} scope="row">{v}</th> : <td key={i}>{v}</td>))}
-            </tr>
+            <tr key={r[0]}>{r.map((v, i) => (i === 0 ? <th key={i} scope="row">{v}</th> : <td key={i}>{v}</td>))}</tr>
           ))}
         </tbody>
       </table>
-      {t.note && <p className="small muted">{t.note}</p>}
-      <p className="small muted">PoE2 1.0 rules, checked against patch notes, poe2db and 1.0 guides (December 2026). Mod tiers from Path of Building's game data.</p>
+      {t.note && <p className="note">{t.note}</p>}
+      <p className="note">PoE2 1.0 rules, checked against patch notes, poe2db and 1.0 guides (December 2026). Mod tiers from Path of Building's game data.</p>
     </section>
   );
 }

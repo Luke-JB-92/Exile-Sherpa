@@ -1,9 +1,12 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { SherpaCommand, Settings, ViewState } from "../shared/types";
-import type { LootFilterRules, Strictness } from "@exile-sherpa/core";
+import type { LootFilterRules, Recommendation, Strictness } from "@exile-sherpa/core";
 import logoUrl from "../../branding/logo.svg";
+import { Gradients, Mark, SlotPic, Sun } from "./art";
 import { CraftingTab } from "./crafting";
+import { KIND, SLOT_NAME, gearTitle, keyLabel } from "./overlayText";
 import { PANEL, box } from "./panel";
+import { PriceInput } from "./price";
 import { TreeTab } from "./tree";
 
 type Tab = "coach" | "craft" | "tree" | "guide" | "filter" | "settings";
@@ -37,7 +40,13 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  if (!state) return <div className="loading">Loading…</div>;
+  if (!state) return <div className="app loading">Loading…</div>;
+  const s = state;
+  const tabButton = (t: Tab) => (
+    <button key={t} className={tab === t ? "on" : undefined} aria-current={tab === t ? "page" : undefined} title={`Ctrl+${TABS.indexOf(t) + 1}`} onClick={() => setTab(t)}>
+      {TAB_NAME[t]}
+    </button>
+  );
   return (
     <div
       className="app"
@@ -47,123 +56,185 @@ export function App() {
         void importBuildFiles(e.dataTransfer.files);
       }}
     >
-      <header className="top">
-        <span className="brand">
-          <img className="logo" src={logoUrl} alt="" width={28} height={28} />
+      <Gradients />
+      <header>
+        <div className="brand">
+          <img src={logoUrl} alt="" />
           Exile's Augury
-        </span>
+        </div>
         <span
-          className="who"
+          className="char"
           title={
             [
-              state.character?.liveLevel && `Level from Client.txt. Your Path of Building build says level ${state.character.codeLevel}.`,
-              state.character?.livePassives && `${state.character.livePassives} passive change(s) from Client.txt since your last Path of Building save are counted.`,
+              s.character?.summary,
+              s.character?.liveLevel && `Level from Client.txt. Your Path of Building build says level ${s.character.codeLevel}.`,
+              s.character?.livePassives && `${s.character.livePassives} passive change(s) from Client.txt since your last Path of Building save are counted.`,
             ]
               .filter(Boolean)
-              .join(" ") || undefined
+              .join("\n") || undefined
           }
         >
-          {whoLine(state)}
+          {whoLine(s)}
         </span>
         <nav>
-          <div className="tabs-main">
-            {TABS.slice(0, 3).map((t, i) => (
-              <button key={t} className={tab === t ? "tab main active" : "tab main"} title={`Ctrl+${i + 1}`} onClick={() => setTab(t)}>
-                {TAB_NAME[t]}
-              </button>
-            ))}
-          </div>
-          {TABS.slice(3).map((t, i) => (
-            <button key={t} className={tab === t ? "tab active" : "tab"} title={`Ctrl+${i + 4}`} onClick={() => setTab(t)}>
-              {TAB_NAME[t]}
-            </button>
-          ))}
+          <div className="main3">{TABS.slice(0, 3).map(tabButton)}</div>
+          {TABS.slice(3).map(tabButton)}
         </nav>
       </header>
-      {state.update && (state.update.ready || !state.update.installed) && laterFor !== state.update.version && (
-        <div className="update-bar" role="status">
-          <span>
-            {state.update.ready ? `Exile's Augury ${state.update.version} is ready to install.` : `Exile's Augury ${state.update.version} is out.`}
-          </span>
-          {state.update.ready ? (
-            <button className="primary" onClick={() => send({ type: "update:install" })}>Restart now</button>
-          ) : (
-            <button className="primary" onClick={() => send({ type: "open:url", url: "https://github.com/Luke-JB-92/Exiles-Augury/releases/latest" })}>Download ↗</button>
-          )}
-          <button className="ghost" onClick={() => setLaterFor(state.update!.version)}>Later</button>
+      {s.update && (s.update.ready || !s.update.installed) && laterFor !== s.update.version && (
+        <div className="banner update-bar" role="status">
+          <span>{s.update.ready ? `Exile's Augury ${s.update.version} is ready to install.` : `Exile's Augury ${s.update.version} is out.`}</span>
+          <UpdateButton u={s.update} />
+          <button className="btn quiet" onClick={() => setLaterFor(s.update!.version)}>
+            Later
+          </button>
         </div>
       )}
-      <main className={tab === "coach" ? "main-coach" : "main-page"}>
-        {state.pendingPob && <PobPrompt summary={state.pendingPob.summary} />}
-        {state.errors.length > 0 && (
+      <main className={tab === "craft" ? "craftmain" : undefined}>
+        {s.pendingPob && <PobPrompt summary={s.pendingPob.summary} />}
+        {s.errors.length > 0 && (
           <div className="banner error">
-            {state.errors.map((e, i) => (
-              <div key={i}>{e}</div>
-            ))}
+            <div>
+              {s.errors.map((e, i) => (
+                <div key={i}>{e}</div>
+              ))}
+            </div>
           </div>
         )}
-        {tab === "coach" && <Coach s={state} goGuide={() => setTab("guide")} goCraft={() => setTab("craft")} />}
-        {tab === "craft" && <CraftingTab s={state} />}
-        {tab === "tree" && <TreeTab s={state} />}
-        {tab === "guide" && <GuideTab s={state} />}
-        {tab === "filter" && <LootFilterTab s={state} />}
-        {tab === "settings" && <SettingsTab s={state} />}
+        {TABS.indexOf(tab) < 3 && s.guide.stages.length > 0 && <Band s={s} />}
+        {tab === "coach" && <Coach s={s} goGuide={() => setTab("guide")} goCraft={() => setTab("craft")} />}
+        {tab === "craft" && <CraftingTab s={s} />}
+        {tab === "tree" && <TreeTab s={s} />}
+        {tab === "guide" && <GuideTab s={s} />}
+        {tab === "filter" && <LootFilterTab s={s} />}
+        {tab === "settings" && <SettingsTab s={s} />}
       </main>
-      <footer className="notice">
+      <footer>
         <span>Fan-made, read-only tool. Not affiliated with or endorsed by Grinding Gear Games.</span>
-        <span className="status-line">
-          Prices: {priceLabel(state)} · Client.txt: {state.log.found ? `watching${state.log.activeChar ? ` (${state.log.activeChar})` : ""}` : "not found"}
-          {state.hotkeyError && <span className="warn"> · {state.hotkeyError}</span>}
-          {state.keyListenError && <span className="warn"> · {state.keyListenError}</span>}
+        <span>
+          {!s.log.found && <span className="warn">Client.txt not found. </span>}
+          {s.hotkeyError && <span className="warn">{s.hotkeyError} </span>}
+          {s.keyListenError && <span className="warn">{s.keyListenError} </span>}
+          {priceLabel(s)}
         </span>
       </footer>
     </div>
   );
 }
 
-/** Header line, with the live level from Client.txt first when it is higher than PoB's. */
+const UpdateButton = ({ u }: { u: NonNullable<ViewState["update"]> }) =>
+  u.ready ? (
+    <button className="btn main" onClick={() => send({ type: "update:install" })}>
+      Restart now
+    </button>
+  ) : (
+    <button className="btn main" onClick={() => send({ type: "open:url", url: "https://github.com/Luke-JB-92/Exiles-Augury/releases/latest" })}>
+      Download
+    </button>
+  );
+
+/** "Level 58 Deadeye", with the live level from Client.txt when it is higher than PoB's. */
 function whoLine(s: ViewState): string {
   const c = s.character;
   if (!c) return "No character yet";
-  const sum = c.liveLevel ? c.summary.replace(/^Level \d+/, `Level ${c.liveLevel}`) : c.summary;
-  return sum.replace(/ \((.*)\)$/, " · $1") + (c.liveLevel ? " · live" : "");
+  return c.summary.replace(/^Level \d+/, `Level ${c.liveLevel ?? c.codeLevel}`).replace(/ \(.*\)$/, "");
+}
+
+/** "poe.ninja prices, 2 min old. 1 div = 250 ex" */
+function priceLabel(s: ViewState): string {
+  const p = s.prices;
+  if (p.status === "offline") return "Live prices are off";
+  if (p.status === "none") return "No prices yet";
+  const age = p.fetchedAt ? Math.round((Date.now() - p.fetchedAt) / 60000) : undefined;
+  const old = age === undefined ? "" : age < 120 ? `, ${age} min old` : `, ${Math.round(age / 60)} h old`;
+  return `poe.ninja prices${old}.${p.exPerDivine ? ` 1 div = ${Math.round(p.exPerDivine)} ex` : ""}`;
+}
+
+/** Stage path and core build: the same band on Augury, Crafting and Tree. Click a stage to pin it. */
+function Band({ s }: { s: ViewState }) {
+  const stages = s.guide.stages;
+  const cur = stages.findIndex((st) => st.id === s.stage?.id);
+  const lvl = s.character ? (s.character.liveLevel ?? s.character.codeLevel) : undefined;
+  const pin = (stageOverride: string | null) => void send({ type: "settings:update", settings: { stageOverride } });
+  return (
+    <div className="band">
+      <ol className="path" aria-label="Build stages">
+        {stages.map((st, i) => {
+          const here = i === cur;
+          const until = st.source === "maxroll" ? stages[i + 1]?.level : st.level;
+          const sub = here && lvl !== undefined ? `You: Lv ${lvl}${until && until > lvl ? ` of ${until}` : ""}` : `Lv ${st.level}${i < cur ? ", done" : ""}`;
+          return (
+            <li key={st.id} className={here ? "here" : i < cur ? "done" : undefined} aria-current={here ? "step" : undefined}>
+              <button className="node" aria-label={`${st.label}, ${sub}`} title={here ? "Current stage" : "Use this stage"} onClick={() => !here && pin(st.id)}>
+                {here && <Sun />}
+                <b>{i < cur ? "✓" : i + 1}</b>
+              </button>
+              <span className="pn" title={st.label}>
+                {st.label}
+              </span>
+              <small>
+                {sub}
+                {here && s.settings.stageOverride && (
+                  <>
+                    {", "}
+                    <button className="link" title="You picked this stage. Follow your level again" onClick={() => pin(null)}>
+                      auto
+                    </button>
+                  </>
+                )}
+              </small>
+            </li>
+          );
+        })}
+      </ol>
+      {!!s.core?.length && (
+        <section className="core" aria-label="Core build">
+          {s.core.map((c) => (
+            <div key={c.label}>
+              <span title={c.label}>{c.label}</span>
+              <b>
+                {c.have} of {c.want}
+              </b>
+              <i>
+                <u style={{ width: `${Math.min(100, (c.have / c.want) * 100)}%` }} />
+              </i>
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
 }
 
 function PobPrompt({ summary }: { summary: string }) {
   const [label, setLabel] = useState("");
   return (
-    <div className="banner prompt">
-      <div className="prompt-title">Path of Building code copied</div>
-      <div className="muted">{summary}</div>
-      <div className="row">
-        <button className="primary" onClick={() => send({ type: "pob:use", as: "character" })}>
-          Use as character
-        </button>
-        <input placeholder="Stage label (optional)" value={label} onChange={(e) => setLabel(e.target.value)} />
-        <button onClick={() => send({ type: "pob:use", as: "stage", label })}>Add as guide stage</button>
-        <button className="ghost" onClick={() => send({ type: "pob:dismiss" })} title="Ignore">
-          ✕
-        </button>
+    <div className="banner">
+      <div>
+        <b className="gold">Path of Building code copied</b>
+        <p className="sub">{summary}</p>
       </div>
+      <button className="btn main" onClick={() => send({ type: "pob:use", as: "character" })}>
+        Use as character
+      </button>
+      <input placeholder="Stage label (optional)" aria-label="Stage label" value={label} onChange={(e) => setLabel(e.target.value)} />
+      <button className="btn" onClick={() => send({ type: "pob:use", as: "stage", label })}>
+        Add as stage
+      </button>
+      <button className="x" onClick={() => send({ type: "pob:dismiss" })} aria-label="Ignore">
+        ✕
+      </button>
     </div>
   );
 }
 
-const SLOT_NAME: Record<string, string> = { "Weapon 1": "Weapon", "Weapon 2": "Off hand", "Body Armour": "Body" };
 const STATE_TEXT = { survival: "survival gap", mods: "guide mods missing", ok: "on target" } as const;
-const TIER_TAG: Record<number, [string, string]> = {
-  1: ["SURVIVAL", "red"],
-  2: ["PERMANENT", "orange"],
-  3: ["CORE BUILD", "blue"],
-  4: ["GEAR", "green"],
-  5: ["NEXT STAGE", "gold"],
-};
-const KIND: Record<string, [string, string]> = { Equip: ["EQUIP", "green"], Sell: ["SELL", "yellow"], "Craft base": ["CRAFT", "blue"], Salvage: ["SALVAGE", "salvage"], Disenchant: ["DISENCHANT", "salvage"], Vendor: ["VENDOR", "salvage"], Keep: ["KEEP", "blue"] };
 type V = ViewState["recentVerdicts"][number];
+type Slot = NonNullable<ViewState["doll"]>[number];
 
 function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goCraft: () => void }) {
   const doll = s.doll;
-  const firstGap = doll?.find((d) => d.state !== "ok")?.slot ?? "Helmet";
+  const firstGap = (doll?.find((d) => d.state === "survival") ?? doll?.find((d) => d.state !== "ok"))?.slot ?? "Helmet";
   const [slot, setSlot] = useState<string>();
   const [picked, setPicked] = useState(0);
   const newest = s.recentVerdicts[0];
@@ -174,29 +245,46 @@ function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goC
   }, [newest?.at]);
   const cur = doll?.find((d) => d.slot === (slot ?? firstGap));
   const ready = !!(s.character && s.guide.stages.length && doll && cur);
+  const inventory = (
+    <Inventory
+      verdicts={s.recentVerdicts}
+      picked={Math.min(picked, Math.max(0, s.recentVerdicts.length - 1))}
+      pick={(i) => {
+        setPicked(i);
+        const v = s.recentVerdicts[i];
+        if (v?.slot && doll?.some((d) => d.slot === v.slot)) setSlot(v.slot);
+      }}
+      goCraft={goCraft}
+    />
+  );
   return (
-    <div className="coach">
+    <>
       {s.hint && (
-        <div className="banner hint">
+        <div className="banner">
           <span>{s.hint}</span>
-          <button className="ghost" onClick={() => send({ type: "hint:dismiss" })}>
+          <button className="x" aria-label="Close" onClick={() => send({ type: "hint:dismiss" })}>
             ✕
           </button>
         </div>
       )}
-      {s.guide.stages.length > 0 && <StagePath s={s} />}
+      {(!ready || !s.settings.onboardingDone) && <GettingStarted s={s} goGuide={goGuide} canHide={ready} />}
       {ready ? (
         <div className="board">
-          <div className="gear-col">
-            <section className="card equip-card">
-              <EquipPanel s={s} cur={cur!.slot} pick={setSlot} />
-              <div className="legend">
-                <span><i className="sw red" /> survival gap</span>
-                <span><i className="sw orange" /> guide mods missing</span>
-                <span><i className="sw green" /> on target</span>
-              </div>
-              <GearCheckBar s={s} />
-            </section>
+          <div className="gridwrap">
+            <EquipPanel s={s} cur={cur!.slot} pick={setSlot} />
+            <div className="legend">
+              <span><em className="k" />survival gap</span>
+              <span><em className="k mods" />guide mods missing</span>
+              <span><em className="k ok" />on target</span>
+              <span><Mark how="craft" />sure craft</span>
+              <span><Mark how="chance" />rough chance per orb</span>
+              <span><Mark how="buy" />price to buy</span>
+            </div>
+            <GearCheckBar s={s} />
+            {inventory}
+          </div>
+          <aside>
+            <Todo s={s} pickSlot={setSlot} />
             <SlotDetail
               d={cur!}
               onCraft={() => {
@@ -204,63 +292,47 @@ function Coach({ s, goGuide, goCraft }: { s: ViewState; goGuide: () => void; goC
                 goCraft();
               }}
             />
-          </div>
-          <div className="side-col">
-            <Todo s={s} pickSlot={setSlot} />
-            <VendorBar v={s.vendor} />
-          </div>
+            <VendorSearch v={s.vendor} />
+          </aside>
         </div>
-      ) : null}
-      {(!ready || !s.settings.onboardingDone) && <GettingStarted s={s} goGuide={goGuide} canHide={ready} />}
-      <Inventory
-        verdicts={s.recentVerdicts}
-        picked={Math.min(picked, Math.max(0, s.recentVerdicts.length - 1))}
-        pick={(i) => {
-          setPicked(i);
-          const v = s.recentVerdicts[i];
-          if (v?.slot && doll?.some((d) => d.slot === v.slot)) setSlot(v.slot);
-        }}
-        goCraft={goCraft}
-      />
-    </div>
+      ) : (
+        inventory
+      )}
+    </>
   );
 }
 
-/**
- * Where each slot sits in the game's equipment panel, in % of the panel (measured on a 1263 x 967
- * screenshot of it). Drawn with CSS only, no game art.
- */
-
-/** "2 missing" for slots too small for the mod names. */
-function missingCount(d: NonNullable<ViewState["doll"]>[number]) {
-  const n = d.bars.length + d.checks.filter((c) => !c.met && !c.optional).length;
-  return n ? `${n} missing` : d.short;
-}
-
-/** The equipment panel as in game: each slot in its place, its border coloured by what the guide still wants. */
+/** The equipment panel as in game: each slot in its place, framed by what the guide still wants, with what closing the gap costs. */
 function EquipPanel({ s, cur, pick }: { s: ViewState; cur: string; pick: (slot: string) => void }) {
   return (
     <div className="equip">
       {s.doll!.map((d) => {
         const at = PANEL[d.slot];
         if (!at) return null;
-        const tipSide = at[0] > 600 ? " tip-left" : "";
-        const tipUp = at[1] > 450 ? " tip-up" : "";
+        const name = SLOT_NAME[d.slot] ?? d.slot;
+        const n = d.missing?.length ?? 0;
+        const miss = d.state === "ok" ? undefined : n > 1 ? `${n} missing` : (d.missing?.[0] ?? d.short);
+        const cls = ["slot", d.state, at[2] < 150 && "small", d.slot === "Belt" && "belt", d.slot === cur && "on", at[0] > 600 && "tip-left", at[1] > 450 && "tip-up"];
         return (
           <button
             key={d.slot}
-            className={`eslot st-${d.state}${d.slot === cur ? " on" : ""}${tipSide}${tipUp}`}
+            className={cls.filter(Boolean).join(" ")}
             style={box(at)}
             aria-pressed={d.slot === cur}
-            aria-label={`${SLOT_NAME[d.slot] ?? d.slot}: ${d.short}`}
+            aria-label={[`${name}: ${STATE_TEXT[d.state]}`, miss, d.price && `${d.price.how} ${d.price.text}`].filter(Boolean).join(", ")}
             onClick={() => pick(d.slot)}
           >
-            {d.icon && (
-              <img className={`eslot-icon${d.icon.target ? " target" : ""}`} src={d.icon.url} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.display = "none")} />
+            <span className="well" />
+            <SlotPic d={d} doll={s.doll!} />
+            <span className="rim" />
+            {miss && <span className="miss">{miss}</span>}
+            {d.price && (
+              <span className="price">
+                <Mark how={d.price.how} />
+                <b>{d.price.text}</b>
+              </span>
             )}
-            {!d.icon && <span className="eslot-empty">{SLOT_NAME[d.slot] ?? d.slot}</span>}
-            {d.state !== "ok" && <span className="eslot-cap">{at[2] < 150 ? missingCount(d) : d.short}</span>}
-            {s.gearCheck.equipped.includes(d.slot) && <span className="tile-flag" title="From your gear check (Ctrl+C), not from Path of Building">Ctrl+C</span>}
+            {s.gearCheck.equipped.includes(d.slot) && <span className="flag" title="From your gear check (Ctrl+C), not from Path of Building" />}
             {d.tooltip && <ItemTooltip t={d.tooltip} />}
           </button>
         );
@@ -270,24 +342,25 @@ function EquipPanel({ s, cur, pick }: { s: ViewState; cur: string; pick: (slot: 
 }
 
 /** Vendor search: what this stage still misses, as a search for vendor windows; two versions. */
-function VendorBar({ v }: { v?: ViewState["vendor"] }) {
+function VendorSearch({ v }: { v?: ViewState["vendor"] }) {
   const [mode, setMode] = useState<"levelling" | "key">("levelling");
   const [copied, setCopied] = useState(false);
   const text = v?.[mode] ?? "";
   return (
-    <section className="card vendor">
-      <div className="vendor-head">
-        <h2>Vendor search</h2>
+    <section className="card">
+      <h2>Vendor search</h2>
+      <p className="sub">{mode === "levelling" ? "Any useful stat for levelling." : "Only what this stage's guide asks for."} Paste it into a vendor's search box: matching items light up.</p>
+      {text ? <code className="vendor-str">{text}</code> : <p className="sub">Nothing missing for this stage.</p>}
+      <div className="rowb">
         <div className="seg" role="group" aria-label="Search version">
-          <button className={mode === "levelling" ? "on" : ""} aria-pressed={mode === "levelling"} onClick={() => setMode("levelling")}>
-            Levelling
-          </button>
-          <button className={mode === "key" ? "on" : ""} aria-pressed={mode === "key"} onClick={() => setMode("key")}>
-            Key upgrades
-          </button>
+          {(["levelling", "key"] as const).map((m) => (
+            <button key={m} className={mode === m ? "on" : undefined} aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {m === "key" ? "Key upgrades" : "Levelling"}
+            </button>
+          ))}
         </div>
         <button
-          className="primary"
+          className="btn"
           disabled={!text}
           onClick={() =>
             void navigator.clipboard.writeText(text).then(() => {
@@ -299,104 +372,98 @@ function VendorBar({ v }: { v?: ViewState["vendor"] }) {
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      {text ? <code className="vendor-str">{text}</code> : <span className="muted">Nothing missing for this stage.</span>}
-      <span className="muted small-text">
-        {mode === "levelling" ? "Broad: any useful stat for levelling." : "Strict: only what this stage's guide asks for."} Paste it into a vendor window's search box; matching items light up.
-      </span>
     </section>
   );
 }
 
-const RARITY_CLASS: Record<string, string> = { Unique: "r-unique", Rare: "r-rare", Magic: "r-magic" };
-
 /** The equipped item as the game shows it, on hover. */
-function ItemTooltip({ t }: { t: NonNullable<NonNullable<ViewState["doll"]>[number]["tooltip"]> }) {
-  const groups = ["enchant", "rune", "implicit", "explicit", "crafted"].map((k) => t.lines.filter((l) => l.kind === k)).filter((g) => g.length);
-  const other = t.lines.filter((l) => !["enchant", "rune", "implicit", "explicit", "crafted"].includes(l.kind));
+function ItemTooltip({ t }: { t: NonNullable<Slot["tooltip"]> }) {
+  const kinds = ["enchant", "rune", "implicit", "explicit", "crafted"];
+  const groups = [...kinds.map((k) => t.lines.filter((l) => l.kind === k)), t.lines.filter((l) => !kinds.includes(l.kind))].filter((g) => g.length);
   return (
     <span className="tip" role="tooltip">
-      <span className={`tip-name ${RARITY_CLASS[t.rarity] ?? ""}`}>{t.name}</span>
-      {[...groups, ...(other.length ? [other] : [])].map((g, i) => (
-        <span key={i} className="tip-group">
+      <b className={`r-${t.rarity.toLowerCase()}`}>{t.name}</b>
+      {groups.map((g, i) => (
+        <span key={i} className="g">
           {g.map((l, j) => (
-            <span key={j} className={`tip-line k-${l.kind}`}>
-              {l.text}
-            </span>
+            <span key={j}>{l.text}</span>
           ))}
         </span>
       ))}
-      {!t.lines.length && <span className="tip-line muted">No mods</span>}
+      {!t.lines.length && <span className="sub">No mods</span>}
     </span>
   );
 }
 
 function GearCheckBar({ s }: { s: ViewState }) {
   const gc = s.gearCheck;
-  const key = s.settings.gearHotkey.replace("CommandOrControl", "Ctrl");
   return (
     <div className="gearcheck">
       {gc.active ? (
-        <span className="gc-on">
-          Gear check on: hover each equipped item in game and press Ctrl+C{gc.captured.length ? ` (${gc.captured.length} so far)` : ""}.
-        </span>
+        <span className="gold">Gear check on: hover each equipped item in game and press Ctrl+C{gc.captured.length ? ` (${gc.captured.length} so far)` : ""}.</span>
       ) : (
-        <span className="muted">
-          Changed gear? {key} in game, then Ctrl+C each equipped item.
+        <span>
+          Changed gear? Press {keyLabel(s.settings.gearHotkey)} in game, then Ctrl+C each equipped item.
           {gc.equipped.length > 0 && ` ${gc.equipped.length} slot${gc.equipped.length === 1 ? "" : "s"} from Ctrl+C.`}
         </span>
       )}
-      <span className="row">
-        <button onClick={() => send({ type: "gear:toggle" })}>{gc.active ? "Finish gear check" : "Start gear check"}</button>
-        {!gc.active && gc.equipped.length > 0 && (
-          <button className="ghost" title="Go back to the items from Path of Building" onClick={() => send({ type: "gear:clear" })}>
-            Undo
-          </button>
-        )}
-      </span>
+      <button className="link" onClick={() => send({ type: "gear:toggle" })}>
+        {gc.active ? "Finish gear check" : "Start gear check"}
+      </button>
+      {!gc.active && gc.equipped.length > 0 && (
+        <button className="link" title="Go back to the items from Path of Building" onClick={() => send({ type: "gear:clear" })}>
+          Undo
+        </button>
+      )}
     </div>
   );
 }
 
-/** Activities and gear upgrades in one list, most urgent first, each with how to do it. */
+const TIER = ["", "Survival", "Permanent", "Core build", "Gear", "Next stage"];
+
+/** Activities and gear upgrades in one list, most urgent first. A gear line opens its slot, the others open how to do it. */
 function Todo({ s, pickSlot }: { s: ViewState; pickSlot: (slot: string) => void }) {
-  const items = [...(s.ranking?.activities ?? []), ...(s.ranking?.gear ?? [])].sort((a, b) => a.tier - b.tier || b.score - a.score).slice(0, 6);
+  const [open, setOpen] = useState<string>();
+  const items = [...(s.ranking?.activities ?? []).slice(0, 4), ...(s.ranking?.gear ?? [])].sort((a, b) => a.tier - b.tier || b.score - a.score).slice(0, 6);
+  const next = s.guide.stages[s.guide.stages.findIndex((st) => st.id === s.stage?.id) + 1];
+  const line = (a: Recommendation) => {
+    const p = a.slot ? s.doll?.find((d) => d.slot === a.slot)?.price : undefined;
+    // the orb or essence that closes it, out of "per Exalted Orb (1 ex), ..." or "Greater Essence of ... (0.9 ex), ..."
+    const orb = p && p.how !== "buy" ? p.craft?.text.replace(/^per /, "").split(/ \(|, | brings /)[0] : undefined;
+    return { price: p?.text, small: [TIER[a.tier], a.slot ? orb : a.note].filter(Boolean).join(", ") };
+  };
   return (
     <section className="card todo">
-      <h2>Before the next stage, do</h2>
-      <div className="todo-list">
-        {items.map((a, i) => {
-          const [tag, tone] = TIER_TAG[a.tier];
+      <h2>{next ? `Before ${next.label}, do` : "Still to do"}</h2>
+      <ol>
+        {items.map((a) => {
+          const { price, small } = line(a);
+          const key = a.slot ?? a.title;
+          const isOpen = open === key || !!a.checklist;
           return (
-            <div key={i} className={`todo-card t-${tone}`}>
-              <div className={`tag ${tone}`}>
-                {i + 1} · {tag}
-              </div>
-              <div className="todo-title">{a.title}</div>
-              {a.how && <div className="todo-how">{a.how}</div>}
-              {a.checklist && (
-                <ul className="todo-check">
-                  {a.checklist.map((l) => (
-                    <li key={l}>
-                      <label>
-                        <input type="checkbox" onChange={() => send({ type: "bonus:toggle", label: l })} /> {l}
-                      </label>
-                    </li>
+            <li key={key} className={`t${a.tier}`}>
+              <em />
+              <button aria-expanded={a.slot ? undefined : isOpen} onClick={() => (a.slot ? pickSlot(a.slot) : setOpen(open === key ? undefined : key))}>
+                {a.slot ? gearTitle(a, s.doll) : a.title}
+                <small>{small}</small>
+              </button>
+              <b>{price}</b>
+              {!a.slot && isOpen && (a.how || a.checklist) && (
+                <div className="how">
+                  {a.how}
+                  {a.checklist?.map((l) => (
+                    <label key={l} className="check">
+                      <input type="checkbox" onChange={() => send({ type: "bonus:toggle", label: l })} />
+                      <span>{l}</span>
+                    </label>
                   ))}
-                </ul>
-              )}
-              {(a.slot || a.url) && (
-                <div className="row">
-                  {a.slot && (
-                    <a onClick={() => pickSlot(a.slot!)}>Show {a.slot}</a>
-                  )}
-                  {a.url && <a onClick={() => send({ type: "open:url", url: a.url! })}>Trade search ↗</a>}
                 </div>
               )}
-            </div>
+            </li>
           );
         })}
-        {!items.length && <div className="muted">Nothing left to do for this stage.</div>}
-      </div>
+      </ol>
+      {!items.length && <p className="sub">Nothing left to do for this stage.</p>}
     </section>
   );
 }
@@ -405,8 +472,7 @@ const POB_RELEASES = "https://github.com/PathOfBuildingCommunity/PathOfBuilding-
 
 /** First-run checklist; each step ticks itself off from the app state. */
 function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => void; canHide: boolean }) {
-  const k = (x: string) => x.replace("CommandOrControl", "Ctrl");
-  const steps: { done: boolean; title: string; body: React.ReactNode }[] = [
+  const steps: { done: boolean; title: string; body: ReactNode }[] = [
     {
       done: s.guide.stages.length > 0,
       title: "Import your guide",
@@ -421,9 +487,9 @@ function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => 
       title: "Save your character in Path of Building (PoE2)",
       body: (
         <>
-          <a onClick={() => send({ type: "open:url", url: POB_RELEASES })}>Install Path of Building PoE2 ↗</a>. Import/Export → enter your account as <code>Name#1234</code> →
-          pick your character → import tree and items. In the top bar, switch the level from Auto to your level. Set Configuration → Elemental Resistance penalty to
-          your act. Save with Ctrl+S.
+          <a onClick={() => send({ type: "open:url", url: POB_RELEASES })}>Install Path of Building PoE2</a>. Open Import/Export, enter your account as <code>Name#1234</code>, pick
+          your character and import tree and items. In the top bar, switch the level from Auto to your level. Under Configuration, set the Elemental Resistance penalty
+          to your act. Save with Ctrl+S.
         </>
       ),
     },
@@ -436,48 +502,45 @@ function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => 
       done: !!s.character,
       title: "Character loaded",
       body: s.character ? (
-        <>{s.character.summary}</>
+        s.character.summary
       ) : (
         <>
-          Appears after step 3. Or in PoB: Generate → Copy, then <a onClick={() => send({ type: "clipboard:paste" })}>paste the code here</a>.
+          Appears after step 3. Or in PoB: Generate, Copy, then <a onClick={() => send({ type: "clipboard:paste" })}>paste the code here</a>.
         </>
       ),
     },
     {
       done: s.log.found,
       title: "Client.txt found (live level and zones)",
-      body: s.log.found ? <>{s.log.path}</> : <>Set the path in Settings: your PoE2 install folder → logs → Client.txt.</>,
+      body: s.log.found ? s.log.path : "Set the path in Settings: your PoE2 install folder, then logs, then Client.txt.",
     },
     {
       done: false,
       title: "In game",
-      body: (
-        <>
-          {k(s.settings.cardHotkey)} opens the overlay card, {k(s.settings.gearHotkey)} starts a gear check, {k(s.settings.hotkey)} hides the overlay. After a
-          re-import in PoB, Ctrl+S is enough: Augury updates by itself.
-        </>
-      ),
+      body: `${keyLabel(s.settings.cardHotkey)} opens the overlay card, ${keyLabel(s.settings.gearHotkey)} starts a gear check, ${keyLabel(s.settings.hotkey)} hides the overlay. After a re-import in PoB, Ctrl+S is enough: Augury updates by itself.`,
     },
   ];
   return (
-    <section className="onboard">
-      <div className="onboard-head">
-        <h2>Getting started</h2>
-        <span className="row">
-          {!canHide && <button onClick={() => send({ type: "demo:load" })}>Load demo data</button>}
-          <button className="ghost" onClick={() => send({ type: "onboarding:dismiss" })}>
-            Hide
+    <section className="card">
+      <div className="dh">
+        <h2 className="grow">Getting started</h2>
+        {!canHide && (
+          <button className="btn" onClick={() => send({ type: "demo:load" })}>
+            Load demo data
           </button>
-        </span>
+        )}
+        <button className="btn quiet" onClick={() => send({ type: "onboarding:dismiss" })}>
+          Hide
+        </button>
       </div>
-      <ol className="steps">
+      <ol className="start">
         {steps.map((st, i) => (
-          <li key={i} className={st.done ? "done" : ""}>
-            <span className="step-mark">{st.done ? "✓" : i + 1}</span>
-            <span className="step-body">
+          <li key={i} className={st.done ? "done" : undefined}>
+            <em>{st.done ? "✓" : i + 1}</em>
+            <div>
               <b>{st.title}</b>
-              <span className="muted">{st.body}</span>
-            </span>
+              <div className="sub">{st.body}</div>
+            </div>
           </li>
         ))}
       </ol>
@@ -489,10 +552,19 @@ function GettingStarted({ s, goGuide, canHide }: { s: ViewState; goGuide: () => 
 function PobPicker({ s }: { s: ViewState }) {
   const cur = s.settings.pobBuildFile;
   const inList = s.pob.builds.includes(cur);
+  const [tone, text] = s.pob.error
+    ? ["warn", s.pob.error]
+    : cur && s.pob.warning
+      ? ["warn", s.pob.warning]
+      : cur && s.pob.lastRead
+        ? ["good", `Read at ${clock(s.pob.lastRead)}. Save in PoB (Ctrl+S) to update.`]
+        : !s.pob.builds.length
+          ? ["sub", `No saved builds found${s.pob.folder ? ` in ${s.pob.folder}` : ""}.`]
+          : ["", ""];
   return (
-    <span className="pob-picker">
-      <span className="row">
-        <select value={inList ? cur : cur ? "__other" : ""} onChange={(e) => e.target.value !== "__other" && send({ type: "settings:update", settings: { pobBuildFile: e.target.value } })}>
+    <>
+      <span className="fr">
+        <select aria-label="Path of Building build to follow" value={inList ? cur : cur ? "__other" : ""} onChange={(e) => e.target.value !== "__other" && send({ type: "settings:update", settings: { pobBuildFile: e.target.value } })}>
           <option value="">Off (copy codes by hand)</option>
           {s.pob.builds.map((b) => (
             <option key={b} value={b}>
@@ -501,141 +573,84 @@ function PobPicker({ s }: { s: ViewState }) {
           ))}
           {cur && !inList && <option value="__other">{cur}</option>}
         </select>
-        <button onClick={() => send({ type: "pob:browse" })}>Browse…</button>
+        <button className="btn" onClick={() => send({ type: "pob:browse" })}>
+          Browse
+        </button>
       </span>
-      {s.pob.error ? (
-        <span className="warn">{s.pob.error}</span>
-      ) : cur && s.pob.warning ? (
-        <span className="warn">{s.pob.warning}</span>
-      ) : cur && s.pob.lastRead ? (
-        <span className="ok">Following it: read {new Date(s.pob.lastRead).toLocaleTimeString()}. Save in PoB (Ctrl+S) to update.</span>
-      ) : !s.pob.builds.length ? (
-        <span className="muted"> No saved builds found{s.pob.folder ? ` in ${s.pob.folder}` : ""}.</span>
-      ) : null}
-    </span>
+      {text && <span className={`state-line ${tone}`}>{text}</span>}
+    </>
   );
 }
 
-function StagePath({ s }: { s: ViewState }) {
-  const stages = s.guide.stages;
-  const cur = stages.findIndex((st) => st.id === s.stage?.id);
-  const lvl = s.character ? (s.character.liveLevel ?? s.character.codeLevel) : undefined;
-  const pinned = !!s.settings.stageOverride;
-  return (
-    <div className="path">
-      {stages.map((st, i) => {
-        const done = i < cur;
-        const here = i === cur;
-        const until = st.source === "maxroll" ? stages[i + 1]?.level : st.level;
-        const sub = here && lvl !== undefined ? `You: Lv ${lvl}${until && until > lvl ? ` of ${until}` : ""}` : done ? `Lv ${st.level} · done` : `Lv ${st.level}`;
-        return (
-          <div key={st.id} className="path-step">
-            <button
-              className={`dot${done ? " done" : here ? " here" : ""}`}
-              title={here ? "Current stage" : "Use this stage"}
-              onClick={() => !here && send({ type: "settings:update", settings: { stageOverride: st.id } })}
-            >
-              {done ? "✓" : i + 1}
-            </button>
-            <div className="path-label">{st.label}</div>
-            <div className="path-sub">
-              {sub}
-              {here && pinned && (
-                <>
-                  {" · "}
-                  <a onClick={() => send({ type: "settings:update", settings: { stageOverride: null } })}>auto</a>
-                </>
-              )}
-            </div>
-            {i < stages.length - 1 && <div className={`path-line${done ? " done" : ""}`} />}
-          </div>
-        );
-      })}
-    </div>
+/** The picked slot: how far off it is, and what buying or crafting the fix costs. */
+function SlotDetail({ d, onCraft }: { d: Slot; onCraft: () => void }) {
+  const p = d.price;
+  const url = d.buy?.url;
+  const search = url && (
+    <button className="btn" onClick={() => send({ type: "open:url", url })}>
+      Trade search
+    </button>
   );
-}
-
-function SlotDetail({ d, onCraft }: { d: NonNullable<ViewState["doll"]>[number]; onCraft: () => void }) {
+  const short = (label: string) => d.missing?.includes(label.toLowerCase().replace(/, total$/, "")) ?? d.state !== "ok";
   return (
-    <section className="card detail">
-      <div className="detail-head">
-        <span className="detail-name">{SLOT_NAME[d.slot] ?? d.slot}</span>
-        <span className={`detail-state st-${d.state}`}>{STATE_TEXT[d.state]}</span>
+    <section className="card">
+      <div className="dh">
+        <h2>{SLOT_NAME[d.slot] ?? d.slot}</h2>
+        <span className={`state ${d.state}`}>{STATE_TEXT[d.state]}</span>
       </div>
-      <div className="muted">
+      <p className="sub">
         {d.item}
-        {d.target ? ` · guide: ${d.target}` : " · no guide target for this slot"}
-      </div>
-      <div className="detail-body">
-        {d.bars.map((b, i) => (
-          <div key={i} className="bar">
-            <div className="bar-head">
+        {d.target && d.target !== d.item.split(", ").at(-1) ? `. Guide: ${d.target}` : ""}
+      </p>
+      {(d.bars.length > 0 || d.checks.length > 0) && (
+        <ul className={`needs ${d.state}`}>
+          {d.bars.map((b, i) => (
+            <li key={i} className={short(b.label) ? undefined : "met"}>
               <span>{b.label}</span>
-              <span className="muted">{b.vals}</span>
-            </div>
-            <div className="bar-track">
-              <div className={`bar-fill st-${d.state}`} style={{ width: `${Math.max(2, b.pct)}%` }} />
-            </div>
-          </div>
-        ))}
-        {d.checks.length > 0 && (
-          <ul className="checks">
-            {d.checks.map((c, i) => (
-              <li key={i} className={`${c.met ? "met" : "miss"}${c.optional ? " opt" : ""}`}>
-                <span className="mark">{c.met ? "✓" : c.optional ? "·" : "✗"}</span>
-                {c.text}
-                {c.optional && <span className="muted"> (optional)</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-        {d.notes && <div className="notes">{d.notes}</div>}
-        {d.state === "ok" && !d.bars.length && !d.checks.length && <div className="muted">Matches the guide target for this stage.</div>}
-      </div>
-      {(d.buy || d.craft) && (
-        <div className="row">
-          {d.buy && (
-            <button className="primary big" onClick={() => send({ type: "open:url", url: d.buy!.url })}>
-              {d.buy.label} ↗
-            </button>
-          )}
-          {d.craft && !d.craftSteps?.length && <span className="muted">{d.craft}</span>}
-        </div>
-      )}
-      {!!d.craftSteps?.length && <CraftSteps title={`Or craft your ${d.item.split(", ").at(-1)}`} steps={d.craftSteps} open={onCraft} />}
-    </section>
-  );
-}
-
-/** Crafting assistant: the next currency steps, first one highlighted. */
-function CraftSteps({ title, steps, open }: { title: string; steps: string[]; open?: () => void }) {
-  return (
-    <div className="craft">
-      <span className="craft-title">
-        {title}
-        {open && (
-          <button className="link-btn" onClick={open}>
-            Open in Crafting →
-          </button>
-        )}
-      </span>
-      <ol>
-        {steps.map((t, i) => {
-          const [orb, ...rest] = t.split(": ");
-          return (
-            <li key={i}>
-              {rest.length ? (
-                <>
-                  <b>{orb}</b>: {rest.join(": ")}
-                </>
-              ) : (
-                t
-              )}
+              <i>
+                <u style={{ width: `${b.pct}%` }} />
+              </i>
+              <b>{b.vals}</b>
             </li>
-          );
-        })}
-      </ol>
-    </div>
+          ))}
+          {d.checks.map((c, i) => (
+            <li key={`c${i}`} className="chk">
+              <span>{c.text}</span>
+              <b className={c.met ? "good" : c.optional ? undefined : "bad"}>{c.met ? "has it" : c.optional ? "optional" : "missing"}</b>
+            </li>
+          ))}
+        </ul>
+      )}
+      {p ? (
+        <div className="ways">
+          <div className={p.advice.pick === "craft" ? "way" : "way best"}>
+            <h3>Buy it</h3>
+            {p.key ? <PriceInput label="Cheapest you saw" k={p.key} seen={p.seen} /> : <strong>{p.live ?? "?"}</strong>}
+            {!p.key && <p className="sub">{p.live ? "live from poe.ninja" : "no price on poe.ninja yet"}</p>}
+            {search}
+          </div>
+          <div className={p.advice.pick === "craft" ? "way best" : "way"}>
+            <h3>Craft it</h3>
+            {p.craft && <strong>{p.craft.title}</strong>}
+            <p className="sub">{p.craft ? p.craft.text : p.key ? "Orbs can't bring what is missing." : "A unique can't be crafted."}</p>
+            {p.key && !!d.craftSteps?.length && (
+              <button className="btn" onClick={onCraft}>
+                See the steps
+              </button>
+            )}
+          </div>
+        </div>
+      ) : (
+        d.state !== "ok" && search
+      )}
+      {p && (
+        <p className="note">
+          <b className="say">{p.advice.head}</b> {p.advice.text}
+        </p>
+      )}
+      {d.notes && <p className="notes">{d.notes}</p>}
+      {d.state === "ok" && !d.bars.length && !d.checks.length && <p className="note">{d.target ? "Matches the guide for this stage." : "The guide names nothing for this slot."}</p>}
+    </section>
   );
 }
 
@@ -643,317 +658,392 @@ function Inventory({ verdicts, picked, pick, goCraft }: { verdicts: V[]; picked:
   const v = verdicts[picked];
   const [kind, tone] = v ? KIND[v.verdict] : ["", ""];
   return (
-    <div className="inventory">
-      <div className="inv-left">
-        <h2>From your inventory</h2>
-        <div className="muted small-text">Ctrl+C an item in game.</div>
-        <div className="chips">
+    <section className="card inv">
+      <h2>From your inventory</h2>
+      {!v && <p className="sub">Copy an item in game with Ctrl+C. Its verdict shows here: equip, sell, craft, salvage, disenchant or vendor.</p>}
+      {verdicts.length > 1 && (
+        <div className="rowb">
           {verdicts.map((x, i) => (
-            <button key={x.at} className={`chip${i === picked ? " on" : ""}`} aria-pressed={i === picked} onClick={() => pick(i)} title={x.itemName}>
-              <i className={`sw ${KIND[x.verdict][1]}`} /> {x.itemName}
+            <button key={x.at} className={`pick${i === picked ? " on" : ""}`} aria-pressed={i === picked} onClick={() => pick(i)} title={x.itemName}>
+              {x.itemName}
             </button>
           ))}
         </div>
-      </div>
-      {v ? (
-        <div className={`verdict-card ${tone}`}>
-          <span className={`kind ${tone}`}>{kind}</span>
-          <div className="verdict-body">
-            <div className="verdict-title">
-              {v.itemName}
-              {v.verdict === "Equip" && v.slot ? ` → ${v.slot}` : ""}
-            </div>
-            {v.verdict !== "Equip" && <div className="muted small-text">{v.headline}</div>}
-            {v.reasons.map((r, i) => (
-              <div key={i} className={r.startsWith("+") ? "plus" : r.startsWith("-") ? "minus" : ""}>
-                {r.replace(/^- /, "− ")}
-              </div>
-            ))}
-            {!!v.craft?.length && <CraftSteps title="Craft it next" steps={v.craft} open={goCraft} />}
-          </div>
-          <div className="verdict-side">
-            <button className="ghost" title="Clear" onClick={() => send({ type: "verdict:dismiss" })}>
-              ✕
-            </button>
-            <span className="muted small-text">{v.slot ? `Compared with your ${v.slot}` : "No gear slot"}</span>
-          </div>
-        </div>
-      ) : (
-        <div className="verdict-card empty-card muted">Copy an item in game with Ctrl+C: its verdict (equip, sell, craft, salvage, disenchant or vendor) shows here.</div>
       )}
-    </div>
+      {v && (
+        <div className="verdict-card">
+          <span className={`kind ${tone}`}>{kind}</span>
+          <div>
+            <h3>
+              {v.itemName}
+              {v.slot && <span className="sub"> {v.verdict === "Equip" ? `for ${v.slot}` : `against your ${v.slot}`}</span>}
+            </h3>
+            {v.verdict !== "Equip" && <p className="sub">{v.headline}</p>}
+            <ul>
+              {v.reasons.map((r, i) => (
+                <li key={i} className={r.startsWith("+") ? "plus" : r.startsWith("-") ? "minus" : undefined}>
+                  {r.replace(/^- /, "− ")}
+                </li>
+              ))}
+            </ul>
+            {!!v.craft?.length && (
+              <p className="note">
+                Craft next: {v.craft[0]}{" "}
+                <button className="link" onClick={goCraft}>
+                  All steps
+                </button>
+              </p>
+            )}
+          </div>
+          <button className="x" aria-label="Clear" onClick={() => send({ type: "verdict:dismiss" })}>
+            ✕
+          </button>
+        </div>
+      )}
+    </section>
   );
-}
-
-function priceLabel(s: ViewState): string {
-  const p = s.prices;
-  if (p.status === "offline") return "offline mode";
-  if (p.status === "none") return "none yet";
-  const age = p.fetchedAt ? Math.round((Date.now() - p.fetchedAt) / 60000) : undefined;
-  return `${p.count} from poe.ninja${age !== undefined ? `, ${age} min old` : ""}${p.status === "stale" ? " (stale)" : ""}`;
 }
 
 function GuideTab({ s }: { s: ViewState }) {
   const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
+  const cur = s.guide.stages.findIndex((st) => st.id === s.stage?.id);
   return (
-    <>
-      <section className="panel">
-        <h2>Import a Maxroll guide</h2>
-        <div className="muted">Export each stage from Maxroll's build planner as a .build file, then choose or drop them all at once. Files from the same guide update its stages.</div>
-        <label className="button primary">
-          Choose .build files
-          <input type="file" accept=".build,.json" multiple hidden onChange={(e) => void importBuildFiles(e.target.files).then(() => (e.target.value = ""))} />
-        </label>
-      </section>
-      <section className="panel">
-        <h2>Guide</h2>
-        <label className="field">
-          Name
-          <input key={s.guide.name} defaultValue={s.guide.name} onBlur={(e) => send({ type: "guide:rename", name: e.target.value })} />
-        </label>
-        {s.guide.stages.length === 0 && <div className="muted">No stages yet. Import .build files above, or copy or paste a PoB code for each guide stage.</div>}
-        {s.guide.stages.map((st) => (
-          <div key={st.id} className={`stage ${s.stage?.id === st.id ? "current" : ""}`}>
-            <div className="row">
-              <input className="grow" defaultValue={st.label} onBlur={(e) => send({ type: "stage:update", id: st.id, label: e.target.value })} />
-              <label className="small">
-                lvl
-                <input type="number" className="num" defaultValue={st.level} onBlur={(e) => send({ type: "stage:update", id: st.id, level: Number(e.target.value) })} />
-              </label>
-              <button className="ghost" title="Remove stage" onClick={() => send({ type: "stage:remove", id: st.id })}>
-                ✕
-              </button>
-            </div>
-            <div className="row">
-              <span className="muted grow">{st.summary}</span>
-              <input
-                className="grow"
-                placeholder="Content (e.g. tier 5 maps)"
-                defaultValue={st.content ?? ""}
-                onBlur={(e) => send({ type: "stage:update", id: st.id, content: e.target.value })}
-              />
-            </div>
-          </div>
-        ))}
-        {s.guide.stages.length > 0 && (
-          <button className="ghost danger" onClick={() => send({ type: "guide:clear" })}>
-            Clear guide
-          </button>
+    <div className="two wide">
+      <section className="card">
+        <h2>Your guide</h2>
+        {s.guide.stages.length ? (
+          <>
+            <Field label="Name">
+              <input key={s.guide.name} defaultValue={s.guide.name} onBlur={(e) => send({ type: "guide:rename", name: e.target.value })} />
+            </Field>
+            <ol className="stages">
+              {s.guide.stages.map((st, i) => (
+                <li key={st.id} className={i === cur ? "here" : i < cur ? "done" : undefined}>
+                  <span className="node" aria-hidden="true">
+                    {i === cur && <Sun />}
+                    <b>{i < cur ? "✓" : i + 1}</b>
+                  </span>
+                  <div className="stg">
+                    <input className="nm" aria-label="Stage name" defaultValue={st.label} onBlur={(e) => send({ type: "stage:update", id: st.id, label: e.target.value })} />
+                    <span className="lv">
+                      {st.source === "maxroll" ? "from" : "until"} level
+                      <input type="number" aria-label="Level" defaultValue={st.level} onBlur={(e) => send({ type: "stage:update", id: st.id, level: Number(e.target.value) })} />
+                    </span>
+                    <button className="x" aria-label={`Remove ${st.label}`} onClick={() => send({ type: "stage:remove", id: st.id })}>
+                      ✕
+                    </button>
+                    <small>
+                      {st.summary}
+                      {i === cur && ", you are here"}
+                    </small>
+                    <input
+                      className="ct"
+                      aria-label="Content"
+                      placeholder="What you do here"
+                      defaultValue={st.content ?? ""}
+                      onBlur={(e) => send({ type: "stage:update", id: st.id, content: e.target.value })}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <button className="btn clear" onClick={() => send({ type: "guide:clear" })}>
+              Clear guide
+            </button>
+          </>
+        ) : (
+          <p className="sub">No stages yet. Import .build files, or paste a PoB code for each guide stage.</p>
         )}
       </section>
-      <section className="panel">
-        <h2>Paste a PoB code</h2>
-        <div className="row">
-          <button onClick={() => send({ type: "clipboard:paste" })}>Paste from clipboard</button>
-          <span className="muted">Reads the clipboard once. Codes you copy with Ctrl+C are picked up too.</span>
-        </div>
-        <textarea rows={3} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Path of Building build code" />
-        <div className="row">
-          <button
-            className="primary"
-            onClick={() => {
-              void send({ type: "pob:use", as: "character", code });
-              setCode("");
-            }}
-            disabled={!code.trim()}
-          >
-            Use as character
-          </button>
-          <input placeholder="Stage label" value={label} onChange={(e) => setLabel(e.target.value)} />
-          <button
-            onClick={() => {
-              void send({ type: "pob:use", as: "stage", code, label });
-              setCode("");
-              setLabel("");
-            }}
-            disabled={!code.trim()}
-          >
-            Add as stage
-          </button>
-        </div>
-        {s.character && (
-          <div className="row">
-            <span className="muted grow">Character: {s.character.summary}</span>
-            <button className="ghost danger" onClick={() => send({ type: "character:clear" })}>
-              Remove character
+      <div className="col">
+        <section className="card">
+          <h2>Import a Maxroll guide</h2>
+          <p className="sub">Export each stage from Maxroll's build planner as a .build file. Files from the same guide update its stages.</p>
+          <div className="drop-zone">
+            <svg viewBox="0 0 40 40" aria-hidden="true">
+              <path d="M20 6v20M12 18l8 8 8-8M6 28v6h28v-6" />
+            </svg>
+            <p>Drop all .build files here</p>
+            <label className="btn main">
+              Choose files
+              <input type="file" accept=".build,.json" multiple hidden onChange={(e) => void importBuildFiles(e.target.files).then(() => (e.target.value = ""))} />
+            </label>
+          </div>
+        </section>
+        <section className="card">
+          <h2>Paste a PoB code</h2>
+          <div className="rowb">
+            <button className="btn" onClick={() => send({ type: "clipboard:paste" })}>
+              Paste from clipboard
+            </button>
+            <p className="sub">Reads the clipboard once. Codes you copy with Ctrl+C are picked up too.</p>
+          </div>
+          <textarea rows={4} value={code} onChange={(e) => setCode(e.target.value)} placeholder="Path of Building build code" aria-label="Path of Building build code" />
+          <div className="rowb">
+            <button
+              className="btn main"
+              onClick={() => {
+                void send({ type: "pob:use", as: "character", code });
+                setCode("");
+              }}
+              disabled={!code.trim()}
+            >
+              Use as character
+            </button>
+            <input className="grow" placeholder="Stage label" aria-label="Stage label" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <button
+              className="btn"
+              onClick={() => {
+                void send({ type: "pob:use", as: "stage", code, label });
+                setCode("");
+                setLabel("");
+              }}
+              disabled={!code.trim()}
+            >
+              Add as stage
             </button>
           </div>
-        )}
-      </section>
-    </>
+          {s.character && (
+            <div className="rowb">
+              <p>Character: {s.character.summary}</p>
+              <button className="btn clear" onClick={() => send({ type: "character:clear" })}>
+                Remove
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }
+
+const UPDATE_TEXT = { off: "This copy doesn't look for updates.", checking: "Checking GitHub...", latest: "You have the newest version.", failed: "The update check failed. Try again later." };
 
 function SettingsTab({ s }: { s: ViewState }) {
   const st = s.settings;
   const set = (settings: Partial<Settings>) => send({ type: "settings:update", settings });
+  const setOv = (v: Partial<Settings["overlay"]>) => set({ overlay: { ...st.overlay, ...v } });
   const th = (k: keyof Settings["thresholds"], v: string) => {
     const n = v.trim() === "" ? null : Number(v);
     if (n !== null && !Number.isFinite(n)) return;
-    void send({ type: "settings:update", settings: { thresholds: { ...st.thresholds, [k]: k === "lifeEsGapFraction" && n !== null ? n / 100 : n } as Settings["thresholds"] } });
+    void set({ thresholds: { ...st.thresholds, [k]: k === "lifeEsGapFraction" && n !== null ? n / 100 : n } as Settings["thresholds"] });
   };
+  const framesKey = keyLabel(st.framesHotkey);
   return (
-    <>
-      <section className="panel">
-        <h2>General</h2>
-        <label className="field">
-          League
-          <input list="leagues" defaultValue={st.league} onBlur={(e) => set({ league: e.target.value.trim() || st.league })} />
+    <div className="two">
+      <div className="col">
+        <section className="card">
+          <h2>General</h2>
+          <Field label="League">
+            <input list="leagues" defaultValue={st.league} onBlur={(e) => set({ league: e.target.value.trim() || st.league })} />
+          </Field>
           <datalist id="leagues">
             {s.knownLeagues.map((l) => (
               <option key={l} value={l} />
             ))}
           </datalist>
-        </label>
-        <label className="field">
-          Client.txt path (empty = auto-detect)
-          <div className="row">
-            <input className="grow" defaultValue={st.clientTxtPath} key={st.clientTxtPath} onBlur={(e) => set({ clientTxtPath: e.target.value })} />
-            <button onClick={() => send({ type: "logpath:browse" })}>Browse…</button>
+          <Field label="Client.txt" below={!s.log.found && <span className="state-line warn">Not found. Set the path to logs\Client.txt in your PoE2 folder.</span>}>
+            <input
+              key={st.clientTxtPath}
+              defaultValue={st.clientTxtPath}
+              title={s.log.path}
+              placeholder={s.log.found ? "Found automatically" : "Path to Client.txt"}
+              onBlur={(e) => set({ clientTxtPath: e.target.value })}
+            />
+            <button className="btn" onClick={() => send({ type: "logpath:browse" })}>
+              Browse
+            </button>
+          </Field>
+          <div className="field">
+            <span>Path of Building build to follow</span>
+            <PobPicker s={s} />
           </div>
-          <span className={s.log.found ? "ok" : "warn"}>{s.log.found ? `Found: ${s.log.path}` : "Not found. Set the path to your PoE2 logs\\Client.txt."}</span>
-        </label>
-        <div className="field">
-          Path of Building build to follow (your character)
-          <PobPicker s={s} />
-        </div>
-        <label className="field">
-          Overlay show/hide shortcut
-          <input defaultValue={st.hotkey} onBlur={(e) => set({ hotkey: e.target.value.trim() || st.hotkey })} />
-        </label>
-        <label className="field">
-          Overlay card open/close shortcut (works in game)
-          <input defaultValue={st.cardHotkey} onBlur={(e) => set({ cardHotkey: e.target.value.trim() })} />
-        </label>
-        <label className="field">
-          Gear check start/finish shortcut (works in game)
-          <input defaultValue={st.gearHotkey} onBlur={(e) => set({ gearHotkey: e.target.value.trim() })} />
-        </label>
-        <label className="field">
-          Inventory frames show/hide shortcut (works in game)
-          <input defaultValue={st.framesHotkey} onBlur={(e) => set({ framesHotkey: e.target.value.trim() })} />
-          {s.hotkeyError && <span className="warn">{s.hotkeyError}</span>}
-        </label>
+          <Check on={st.clipboardWatch} set={(clipboardWatch) => set({ clipboardWatch })}>
+            Read the clipboard once when I press Ctrl+C (item text and PoB codes only)
+          </Check>
+          <Check on={st.alwaysOnTop} set={(alwaysOnTop) => set({ alwaysOnTop })}>
+            Always on top
+          </Check>
+        </section>
+        <section className="card">
+          <h2>Prices</h2>
+          <Check on={!st.offline} set={(on) => set({ offline: !on })}>
+            Get live prices from poe.ninja (off: no item pictures either)
+          </Check>
+          <div className="rowb">
+            <p className="sub">{priceLabel(s)}</p>
+            <button className="btn" disabled={st.offline} onClick={() => send({ type: "prices:refresh" })}>
+              Refresh now
+            </button>
+          </div>
+          <Num label="Exalted Orbs on hand (empty: unknown)" value={st.thresholds.currencyOnHandEx} onChange={(v) => th("currencyOnHandEx", v)} />
+          <Num label="Sell items worth at least (ex)" value={st.thresholds.sellMinEx} onChange={(v) => th("sellMinEx", v)} />
+          <Num label="Rough price of a rare upgrade (ex, empty: skip)" value={st.thresholds.rareUpgradeEstimateEx} onChange={(v) => th("rareUpgradeEstimateEx", v)} />
+        </section>
+        <section className="card">
+          <h2>About</h2>
+          <p>Exile's Augury {s.version}. Free and open source, AGPL-3.0.</p>
+          <p className="sub">Not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
+          <p className="sub">
+            Read-only: it reads Client.txt, your saved Path of Building build, and the clipboard once each time you press Ctrl+C. No game memory, no automated input, no
+            GGG API. The one file it writes in the game's folder is ExilesAugury.filter, and only when you turn on the loot filter.
+          </p>
+          <p className="sub">
+            Uses data from Path of Building Community (PoE2, MIT), trade stat ids from Exiled Exchange 2 (MIT), NeverSink's loot filter (MIT) and prices from poe.ninja.
+            See THIRD_PARTY_NOTICES.md in the install folder.
+          </p>
+          <div className="rowb">
+            <p className="sub">
+              {s.update ? `Version ${s.update.version} is ${s.update.ready ? "ready to install" : s.update.installed ? "downloading" : "out"}.` : UPDATE_TEXT[s.updateCheck ?? "off"]}
+            </p>
+            {s.update && (s.update.ready || !s.update.installed) ? (
+              <UpdateButton u={s.update} />
+            ) : (
+              <button className="btn" disabled={!s.updateCheck || s.updateCheck === "checking"} onClick={() => send({ type: "update:check" })}>
+                Check for updates
+              </button>
+            )}
+          </div>
+        </section>
+      </div>
+      <div className="col">
+        <section className="card">
+          <h2>In-game overlay</h2>
+          <Check on={st.overlay.enabled} set={(enabled) => setOv({ enabled })}>
+            Show the overlay
+          </Check>
+          <Check on={st.overlay.card} set={(card) => setOv({ card })}>
+            Expanded: next step, upgrade and skill
+          </Check>
+          <label className="num">
+            <span>Size {st.overlay.scale}%</span>
+            <input type="range" min={75} max={200} step={5} defaultValue={st.overlay.scale} onChange={(e) => setOv({ scale: Number(e.target.value) })} />
+          </label>
+          <label className="num">
+            <span>Background {st.overlay.opacity === 100 ? "solid" : `${st.overlay.opacity}%`}</span>
+            <input type="range" min={30} max={100} step={5} defaultValue={st.overlay.opacity} onChange={(e) => setOv({ opacity: Number(e.target.value) })} />
+          </label>
+          <Check on={st.framesEnabled} set={(framesEnabled) => set({ framesEnabled })}>
+            Inventory frames (experimental)
+          </Check>
+          {st.framesEnabled && (
+            <>
+              <p className="note">
+                Items you Ctrl+C in your inventory get a coloured frame: green equip, yellow sell, blue craft, grey the rest. They show while your inventory is open, follow
+                the items you move with the mouse, and clear in a new area. Frames are often misplaced when the inventory is nearly full.{" "}
+                {s.frames.calibrating
+                  ? `Now: open your inventory, point at the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} corner of the grid and press ${framesKey}.`
+                  : s.frames.grid
+                    ? `Inventory marked; ${s.frames.items.length} framed.`
+                    : "First mark your inventory once."}
+              </p>
+              <Check on={st.readInventory} set={(readInventory) => set({ readInventory })}>
+                Take one picture of the inventory grid when I open it, to see which cells hold items. It stays in memory and is never saved. Items not checked yet get a
+                small grey mark.
+              </Check>
+            </>
+          )}
+          <div className="rowb">
+            <button className="btn" onClick={() => send({ type: "overlay:reset" })}>
+              Reset position and size
+            </button>
+            {st.framesEnabled && (
+              <button className="btn" onClick={() => send({ type: "frames:calibrate" })}>
+                {s.frames.grid ? "Mark inventory again" : "Mark inventory"}
+              </button>
+            )}
+            {st.framesEnabled && s.frames.items.length > 0 && (
+              <button className="btn" onClick={() => send({ type: "frames:clear" })}>
+                Clear frames
+              </button>
+            )}
+            {st.onboardingDone && (
+              <button className="btn" onClick={() => set({ onboardingDone: false })}>
+                Show the first steps
+              </button>
+            )}
+          </div>
+          <p className="note">Move the overlay by its grip, size it by its corner. Clicks go through to the game everywhere else. Use windowed fullscreen in game.</p>
+        </section>
+        <section className="card">
+          <h2>Shortcuts</h2>
+          <Keys label="Show or hide the overlay" value={st.hotkey} save={(v) => set({ hotkey: v || st.hotkey })} />
+          <Keys label="Open or close the card" value={st.cardHotkey} save={(cardHotkey) => set({ cardHotkey })} />
+          <Keys label="Start or finish a gear check" value={st.gearHotkey} save={(gearHotkey) => set({ gearHotkey })} />
+          <Keys label="Show or hide inventory frames" value={st.framesHotkey} save={(framesHotkey) => set({ framesHotkey })} />
+          <Keys label="Your passive tree key in game" value={st.treeKey} save={(treeKey) => set({ treeKey })} />
+          <Keys label="Your inventory key in game" value={st.inventoryKey} save={(inventoryKey) => set({ inventoryKey })} />
+          {s.hotkeyError && <p className="note warn">{s.hotkeyError}</p>}
+        </section>
+        <section className="card">
+          <h2>What counts as a gap</h2>
+          <Num label="Resistance cap (%)" value={st.thresholds.resCap} onChange={(v) => th("resCap", v)} />
+          <Num label="Life or energy shield behind by (%)" value={Math.round(st.thresholds.lifeEsGapFraction * 100)} onChange={(v) => th("lifeEsGapFraction", v)} />
+          <Num label="Gem levels behind by" value={st.thresholds.gemLevelGap} onChange={(v) => th("gemLevelGap", v)} />
+          <Num label="Item level a craft base needs" value={st.thresholds.craftBaseMinItemLevel} onChange={(v) => th("craftBaseMinItemLevel", v)} />
+        </section>
+      </div>
+    </div>
+  );
+}
 
-        <label className="check">
-          <input type="checkbox" checked={st.alwaysOnTop} onChange={(e) => set({ alwaysOnTop: e.target.checked })} /> Always on top
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={st.clipboardWatch} onChange={(e) => set({ clipboardWatch: e.target.checked })} /> When I press Ctrl+C, read the
-          clipboard once (item text and PoB codes; anything else is ignored)
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={st.offline} onChange={(e) => set({ offline: e.target.checked })} /> Offline mode (no poe.ninja requests)
-        </label>
-        <button onClick={() => send({ type: "prices:refresh" })}>Refresh prices now</button>
-        <span className="muted"> {priceLabel(s)}</span>
-      </section>
-      <section className="panel">
-        <h2>In-game overlay</h2>
-        <div className="muted">
-          A small panel over the game with your next step, your best upgrade and the last copied item. Move it by its ⋮⋮ grip and size it by its corner
-          handle; the spot and size are remembered per monitor. Clicks pass through it to the game except on the grip, the handle and its buttons. Use windowed
-          fullscreen in game.
-        </div>
-        <label className="check">
-          <input type="checkbox" checked={st.overlay.enabled} onChange={(e) => set({ overlay: { ...st.overlay, enabled: e.target.checked } })} /> Show the overlay (
-          {st.hotkey.replace("CommandOrControl", "Ctrl")})
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={st.overlay.card} onChange={(e) => set({ overlay: { ...st.overlay, card: e.target.checked } })} /> Expanded: do next, upgrade and last item
-          (or click the overlay text, or {st.cardHotkey.replace("CommandOrControl", "Ctrl")} in game)
-        </label>
-        <label className="field">
-          Your passive tree key in game (the open overlay switches to the passive map when you press it, and back with it or Esc)
-          <input defaultValue={st.treeKey} maxLength={3} onBlur={(e) => set({ treeKey: e.target.value })} />
-        </label>
-        <label className="field inline">
-          <span className="grow">Overlay size: {st.overlay.scale}%</span>
-          <input
-            type="range"
-            min={75}
-            max={200}
-            step={5}
-            defaultValue={st.overlay.scale}
-            onChange={(e) => set({ overlay: { ...st.overlay, scale: Number(e.target.value) } })}
-          />
-        </label>
-        <label className="field inline">
-          <span className="grow">Overlay background: {st.overlay.opacity === 100 ? "solid" : `${st.overlay.opacity}% (see-through)`}</span>
-          <input
-            type="range"
-            min={30}
-            max={100}
-            step={5}
-            defaultValue={st.overlay.opacity}
-            onChange={(e) => set({ overlay: { ...st.overlay, opacity: Number(e.target.value) } })}
-          />
-        </label>
-        <h3>Inventory frames</h3>
-        <label className="check">
-          <input type="checkbox" checked={st.framesEnabled} onChange={(e) => set({ framesEnabled: e.target.checked })} /> Inventory frames
-          (experimental: frames are often misplaced when the inventory is nearly full)
-        </label>
-        {st.framesEnabled && (
-          <>
-        <p className="muted">
-          Items you Ctrl+C in your inventory get a coloured frame (green equip, yellow sell, blue craft, grey salvage, disenchant or vendor). They show while your inventory is open ({st.inventoryKey} opens and closes it, Esc closes it) and {st.framesHotkey.replace("CommandOrControl", "Ctrl")} shows or hides them by hand.
-          Frames follow the items you move with the mouse while the inventory is open (Augury only listens to your clicks).
-          Frames clear when you enter a new area.
-          {s.frames.calibrating
-            ? ` Now: open your inventory, point at the ${s.frames.calibrating === 1 ? "top-left" : "bottom-right"} corner of the grid and press ${st.framesHotkey.replace("CommandOrControl", "Ctrl")}.`
-            : s.frames.grid
-              ? ` Inventory marked; ${s.frames.items.length} framed.`
-              : " First mark your inventory once."}
-        </p>
-        <label className="field">
-          Your inventory key in game (a letter, digit or F1-F12; the frames open and close with it)
-          <input defaultValue={st.inventoryKey} maxLength={3} onBlur={(e) => set({ inventoryKey: e.target.value })} />
-        </label>
-        <div className="row">
-          <button onClick={() => send({ type: "frames:calibrate" })}>{s.frames.grid ? "Mark inventory again" : "Mark inventory"}</button>
-          {s.frames.items.length > 0 && <button onClick={() => send({ type: "frames:clear" })}>Clear frames</button>}
-        </div>
-        <label className="check">
-          <input type="checkbox" checked={st.readInventory} onChange={(e) => set({ readInventory: e.target.checked })} /> When I open my inventory
-          ({st.inventoryKey}) or press {st.framesHotkey.replace("CommandOrControl", "Ctrl")}, take one picture of the inventory grid to see which cells
-          hold items. It stays in memory and is never saved. Items not checked yet get a small grey mark.
-        </label>
-          </>
-        )}
-        <div className="row">
-          <button onClick={() => send({ type: "overlay:reset" })}>Reset position and size</button>
-          {st.onboardingDone && <button onClick={() => set({ onboardingDone: false })}>Show the getting-started checklist</button>}
-        </div>
-      </section>
-      <section className="panel">
-        <h2>Thresholds</h2>
-        <Num label="Resistance cap (%)" value={st.thresholds.resCap} onChange={(v) => th("resCap", v)} />
-        <Num label="Life/ES gap that counts as survival (%)" value={Math.round(st.thresholds.lifeEsGapFraction * 100)} onChange={(v) => th("lifeEsGapFraction", v)} />
-        <Num label="Gem level gap" value={st.thresholds.gemLevelGap} onChange={(v) => th("gemLevelGap", v)} />
-        <Num label="Exalted orbs on hand (empty = unknown)" value={st.thresholds.currencyOnHandEx} onChange={(v) => th("currencyOnHandEx", v)} />
-        <Num label="Rough rare upgrade cost in ex (empty = skip)" value={st.thresholds.rareUpgradeEstimateEx} onChange={(v) => th("rareUpgradeEstimateEx", v)} />
-        <Num label="Sell items worth at least (ex)" value={st.thresholds.sellMinEx} onChange={(v) => th("sellMinEx", v)} />
-        <Num label="Craft base minimum item level" value={st.thresholds.craftBaseMinItemLevel} onChange={(v) => th("craftBaseMinItemLevel", v)} />
-      </section>
-      <section className="panel about">
-        <h2>About</h2>
-        <p className="about-head">
-          <img src={logoUrl} alt="Exile's Augury logo" width={48} height={48} />
-          <span>Exile's Augury {s.version}</span>
-        </p>
-        <p>
-          Read-only: it reads Client.txt, your saved Path of Building build, and the clipboard once each time you press Ctrl+C. No game memory, no automated input,
-          no GGG API. The one file it writes in the game's folder is ExilesAugury.filter, and only when you turn on the loot filter.
-        </p>
-        <p>Not affiliated with or endorsed by Grinding Gear Games. Path of Exile is a trademark of Grinding Gear Games.</p>
-        <p>
-          Uses data from Path of Building Community (PoE2, MIT), trade stat ids from Exiled Exchange 2 (MIT), NeverSink's loot filter (MIT) and prices from poe.ninja. See THIRD_PARTY_NOTICES.md in
-          the install folder.
-        </p>
-      </section>
-    </>
+const Field = ({ label, children, below }: { label: string; children: ReactNode; below?: ReactNode }) => (
+  <label className="field">
+    <span>{label}</span>
+    <span className="fr">{children}</span>
+    {below}
+  </label>
+);
+
+const Check = ({ on, set, children, disabled }: { on: boolean; set: (on: boolean) => void; children: ReactNode; disabled?: boolean }) => (
+  <label className="check">
+    <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => set(e.target.checked)} />
+    <span>{children}</span>
+  </label>
+);
+
+const Num = ({ label, value, onChange }: { label: string; value: number | null; onChange: (v: string) => void }) => (
+  <label className="num">
+    <span>{label}</span>
+    <input type="number" defaultValue={value ?? ""} onBlur={(e) => onChange(e.target.value)} />
+  </label>
+);
+
+/** A shortcut as key caps; click to type another one ("Ctrl+Shift+S"). */
+function Keys({ label, value, save }: { label: string; value: string; save: (v: string) => void }) {
+  const [edit, setEdit] = useState(false);
+  const text = keyLabel(value);
+  if (edit)
+    return (
+      <div className="num">
+        <span>{label}</span>
+        <input
+          className="keyedit"
+          aria-label={label}
+          autoFocus
+          defaultValue={text}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Escape") setEdit(false);
+          }}
+          onBlur={(e) => {
+            const v = e.target.value.trim().replace(/^Ctrl\b/i, "CommandOrControl");
+            setEdit(false);
+            if (v !== value) save(v);
+          }}
+        />
+      </div>
+    );
+  return (
+    <div className="num">
+      <span>{label}</span>
+      <button className="keys" title="Click to change" aria-label={`${label}: ${text || "none"}. Change`} onClick={() => setEdit(true)}>
+        {(text || "none").split("+").map((k) => (
+          <kbd key={k}>{k}</kbd>
+        ))}
+      </button>
+    </div>
   );
 }
 
@@ -994,8 +1084,10 @@ const ICON_SHAPE: Record<string, string> = {
   UpsideDownHouse: "M2 2h12v7l-6 6-6-6z",
 };
 const rgba = (c?: readonly number[]) => c && `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${((c[3] ?? 255) / 255).toFixed(2)})`;
-// The game's font sizes run 18-45 (32 is its default); scaled so 32 reads like a label at 1080p.
-const labelPx = (size: number) => `${(size * 0.45).toFixed(1)}px`;
+// The game's font sizes run 18-45 (32 is its default); they scale with the scene.
+const labelSize = (size: number) => `max(10px, ${(size * 0.053).toFixed(2)}cqw)`;
+// Where drops lie on the ground, as parts of its width and height.
+const GROUND = { x: 0.06, w: 0.88, y: 0.34, h: 0.6 };
 const LEVER_HINT: Record<string, string> = { early: "area 12", late: "area 52", maps: "tier 5 map", lateMaps: "tier 15 map" };
 type Drop = ViewState["lootFilter"]["preview"][number]["drops"][number];
 
@@ -1030,8 +1122,8 @@ type Spot = { x: number; y: number; lx: number; ly: number };
  *  another moves up or down, a little sideways if it must, the way the game stacks them. Nearest drops are placed first. */
 function layoutDrops(drops: Drop[], size: (name: string) => { w: number; h: number }, W: number, H: number): Record<string, Spot> {
   const out: Record<string, Spot> = {};
-  const placed = [{ l: W - 146, t: 0, r: W, b: 110 }]; // the minimap
-  const spots = drops.map((d) => ({ d, x: (0.06 + 0.88 * hash01(d.name, 1)) * W, y: (0.48 + 0.44 * hash01(d.name, 2)) * H }));
+  const placed = [{ l: 0.8 * W, t: 0, r: W, b: 0.165 * W }]; // the minimap
+  const spots = drops.map((d) => ({ d, x: (GROUND.x + GROUND.w * hash01(d.name, 1)) * W, y: (GROUND.y + GROUND.h * hash01(d.name, 2)) * H }));
   spots.sort((a, b) => b.y - a.y);
   for (const { d, x, y } of spots) {
     const { w, h } = size(d.name);
@@ -1060,17 +1152,20 @@ function layoutDrops(drops: Drop[], size: (name: string) => { w: number; h: numb
 /** The ground with the drops as the game would show them: labels, light beams from where each item lies (a temporary beam
  *  fades after the drop), sound marks, and the minimap icons on a small minimap. Changing the point or the filter drops
  *  everything again. */
-function DropScene({ drops, focus, select, small }: { drops: Drop[]; focus?: Drop; select: (name?: string) => void; small?: boolean }) {
+function DropScene({ drops, focus, select }: { drops: Drop[]; focus?: Drop; select: (name?: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const labels = useRef(new Map<string, HTMLElement>());
   const [spots, setSpots] = useState<Record<string, Spot>>({});
   const [dim, setDim] = useState({ w: 0, h: 0 });
   const replay = JSON.stringify(drops.map((d) => [d.name, d.shown, d.style]));
   const gen = hash01(replay, 3); // a new key drops everything again
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setDim({ w: el.clientWidth, h: el.clientHeight }));
+    const measure = () => setDim({ w: el.clientWidth, h: el.clientHeight });
+    measure(); // a covered window gets no observer call until it is drawn
+    void document.fonts.ready.then(measure); // labels are wider in the real font
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -1078,9 +1173,9 @@ function DropScene({ drops, focus, select, small }: { drops: Drop[]; focus?: Dro
     if (!dim.w) return;
     setSpots(layoutDrops(drops, (n) => ({ w: labels.current.get(n)?.offsetWidth ?? 80, h: labels.current.get(n)?.offsetHeight ?? 20 }), dim.w, dim.h));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replay, dim.w, dim.h]);
+  }, [replay, dim]);
   return (
-    <div className={small ? "ground small" : "ground"} ref={box} onMouseLeave={() => select(undefined)}>
+    <div className="ground" ref={box} onMouseLeave={() => select(undefined)}>
       {drops.map((d) => {
         const p = spots[d.name];
         const st = d.style;
@@ -1105,7 +1200,7 @@ function DropScene({ drops, focus, select, small }: { drops: Drop[]; focus?: Dro
                 onFocus={() => select(d.name)}
                 onClick={() => select(d.name)}
                 style={{
-                  fontSize: labelPx(d.shown ? st.fontSize : 18),
+                  fontSize: labelSize(d.shown ? st.fontSize : 18),
                   color: rgba(st.text) ?? DROP_COLOUR[d.kind],
                   background: rgba(st.background) ?? DEFAULT_BG,
                   borderColor: border ?? "transparent",
@@ -1123,13 +1218,14 @@ function DropScene({ drops, focus, select, small }: { drops: Drop[]; focus?: Dro
           </Fragment>
         );
       })}
-      <div className="minimap" aria-label="Minimap">
+      <div className="minimap">
+        <small>Minimap</small>
         {dim.w > 0 &&
           drops.map((d) => {
             const p = spots[d.name];
             return p && d.shown && d.style.icon ? (
-              // the ground's drop area (6-94% wide, 48-92% high) fills the minimap below its caption
-              <span key={d.name} style={{ left: `${8 + ((p.x / dim.w - 0.06) / 0.88) * 84}%`, top: `${26 + ((p.y / dim.h - 0.48) / 0.44) * 64}%` }}>
+              // the ground's drop area fills the minimap below its caption
+              <span key={d.name} style={{ left: `${8 + ((p.x / dim.w - GROUND.x) / GROUND.w) * 84}%`, top: `${26 + ((p.y / dim.h - GROUND.y) / GROUND.h) * 62}%` }}>
                 <MinimapIcon icon={d.style.icon} />
               </span>
             ) : null;
@@ -1140,18 +1236,23 @@ function DropScene({ drops, focus, select, small }: { drops: Drop[]; focus?: Dro
 }
 
 /** Why a drop looks the way it does, in one line. */
-function dropWhy(d: Drop, craftMin: number): string {
-  const what = `${d.name}${d.itemLevel ? `, item level ${d.itemLevel}` : ""}`;
-  if (d.by === "you") return `${what}: ${d.shown ? "your own look" : "you hid it"} (line ${d.line}). Change it under Item looks below.`;
-  if (d.by === "augury")
-    return `${what}: Augury's rule "${blockName(d)}" (line ${d.line})${d.rule && ["gems", "runes", "uniques"].includes(d.rule) && (d.style.sound || d.style.beam) ? ", with the base filter's beam and sound for it" : ""}`;
-  const base = d.by === "none" ? "no block matches, so the game's default look" : `${d.shown ? "" : "hidden by "}the base filter's "${blockName(d)}" (line ${d.line})`;
-  if (!d.rule) return `${what}: ${base}`;
-  const why =
-    (d.rule === "craftBases" || d.rule === "weapons") && (d.itemLevel ?? 0) < craftMin
-      ? ` Augury flags these from item level ${craftMin} in maps (Settings > Thresholds), so the base filter decides.`
+function DropWhy({ d, craftMin }: { d: Drop; craftMin: number }) {
+  const title = d.line ? `Line ${d.line} of the filter` : undefined;
+  const name = <b>{d.name}</b>;
+  const ilvl = d.itemLevel ? `, item level ${d.itemLevel}` : "";
+  if (d.by === "you") return <p title={title}>{name}{ilvl}: {d.shown ? "your own look" : "you hid it"}. Change it under Item looks.</p>;
+  if (d.by === "augury") return <p title={title}>{name}{ilvl}: Augury's rule "{blockName(d)}"</p>;
+  const why = !d.rule
+    ? ""
+    : (d.rule === "craftBases" || d.rule === "weapons") && (d.itemLevel ?? 0) < craftMin
+      ? ` Augury flags these from item level ${craftMin} in maps (see Settings).`
       : " Augury's rule doesn't reach it.";
-  return `${what}: ${base}.${why}`;
+  return (
+    <p title={title}>
+      {name}
+      {ilvl}: {d.by === "none" ? "no rule matches, so the game's own look" : `${d.shown ? "" : "hidden by "}the base filter's "${blockName(d)}"`}.{why}
+    </p>
+  );
 }
 
 function LootFilterTab({ s }: { s: ViewState }) {
@@ -1167,61 +1268,45 @@ function LootFilterTab({ s }: { s: ViewState }) {
   const stop = stops[at];
   const drops = stop?.drops ?? [];
   const shown = drops.filter((d) => d.shown);
-  const hidden = drops.filter((d) => !d.shown);
+  const hidden = drops.length - shown.length;
   const focus = drops.find((d) => d.name === sel) ?? drops.find((d) => d.by === "augury") ?? drops[0];
-  const craftMin = s.settings.thresholds.craftBaseMinItemLevel;
   return (
-    <>
-      <section className="panel">
+    <div className="two filt">
+      <section className="card">
         <h2>How drops look</h2>
-        {!s.settings.lootFilter.enabled && (
-          <p className="muted">The loot filter is off, so the game uses your own filter. This is what ExilesAugury.filter would show.</p>
-        )}
-        {!stop ? (
-          <p className="muted">Load a guide to see what the filter highlights.</p>
-        ) : (
+        {!s.settings.lootFilter.enabled && <p className="sub">The loot filter is off, so the game uses your own. This is what ExilesAugury.filter would show.</p>}
+        {stop ? (
           <>
-            <div className="lever">
-              <input
-                type="range"
-                min={0}
-                max={stops.length - 1}
-                step={1}
-                value={at}
-                onChange={(e) => setPick(Number(e.target.value))}
-                aria-label="Point in the game"
-                aria-valuetext={`${stop.label}, ${LEVER_HINT[stop.id]}`}
-              />
-              <div className="lever-stops">
-                {stops.map((st, i) => (
-                  <button key={st.id} className={i === at ? "on" : undefined} onClick={() => setPick(i)}>
-                    {st.label}
-                    <span>{LEVER_HINT[st.id]}</span>
+            <ol className="path lever" aria-label="Point in the game">
+              {stops.map((st, i) => (
+                <li key={st.id} className={i === at ? "here" : i < at ? "done" : undefined}>
+                  <button className="node" aria-label={`${st.label}, ${LEVER_HINT[st.id]}`} aria-pressed={i === at} onClick={() => setPick(i)}>
+                    {i === at && <Sun />}
                   </button>
-                ))}
-              </div>
-            </div>
-            <p className="muted lever-sum">
-              {shown.length} of {drops.length} drops show, {drops.filter((d) => d.by === "augury").length} of them styled by Augury
-              {stop.stage ? `, with the rules of your guide's ${stop.stage}` : ""}.
-            </p>
+                  <span className="pn">{st.label}</span>
+                  <small>{LEVER_HINT[st.id]}</small>
+                </li>
+              ))}
+            </ol>
             <DropScene drops={showHidden ? drops : shown} focus={focus} select={setSel} />
-            <p className="drop-detail">{focus && dropWhy(focus, craftMin)}</p>
-            <div className="row">
-              <label className="check">
-                <input type="checkbox" checked={showHidden} disabled={!hidden.length} onChange={(e) => setShowHidden(e.target.checked)} /> {hidden.length ? `Also show the ${hidden.length} example drop${hidden.length === 1 ? "" : "s"} the filter hides here` : "The filter hides none of these example drops here"}
-              </label>
-            </div>
-            <p className="muted">
-              Gold border, yellow star and beam: what your guide names. Green border and circle: the other Augury rules. Everything else looks the way the
-              base filter styles it. The drops are samples for this point in the game; hover one to see which rule decides its look.
+            {focus && <DropWhy d={focus} craftMin={s.settings.thresholds.craftBaseMinItemLevel} />}
+            <Check on={showHidden} set={setShowHidden} disabled={!hidden}>
+              {hidden ? `Show what the filter hides: ${hidden} of these ${drops.length} example drops` : `The filter hides none of these ${drops.length} example drops here`}
+            </Check>
+            <p className="note">
+              Gold border, star and beam: what your guide names. Green border: the other Augury rules. Everything else comes from the base filter. Hover a drop to see which
+              rule decides its look.
             </p>
           </>
+        ) : (
+          <p className="sub">Load a guide to see what the filter highlights.</p>
         )}
       </section>
-      {stop && s.lootFilter.items && <LooksPanel s={s} at={at} />}
-      <LootFilterPanel s={s} />
-    </>
+      <div className="col">
+        <LootFilterPanel s={s} />
+        {stop && s.lootFilter.items && <LooksPanel s={s} at={at} />}
+      </div>
+    </div>
   );
 }
 
@@ -1261,16 +1346,19 @@ function lookWords(st: FilterStyle): string {
   return w.join(", ");
 }
 
-/** The item's name in its look, small, for lists. */
-function LookChip({ name, st, kind, hidden }: { name: string; st?: FilterStyle; kind: string; hidden?: boolean }) {
-  const border = st?.border && st.border[3] > 0 ? rgba(st.border) : undefined;
+/** The item's name in its look. With onClick: a button that picks it. */
+function Look({ name, st, kind, hidden, on, title, onClick }: { name: string; st?: FilterStyle; kind: string; hidden?: boolean; on?: boolean; title?: string; onClick?: () => void }) {
+  const Tag = onClick ? "button" : "span";
   return (
-    <span
-      className={`look-chip${hidden ? " hidden" : ""}`}
-      style={{ color: rgba(st?.text) ?? DROP_COLOUR[kind], background: rgba(st?.background) ?? DEFAULT_BG, borderColor: border ?? "transparent" }}
+    <Tag
+      className={`lk${hidden ? " hidden" : ""}${on ? " on" : ""}`}
+      title={title}
+      aria-pressed={onClick && on}
+      onClick={onClick}
+      style={{ color: rgba(st?.text) ?? DROP_COLOUR[kind], background: rgba(st?.background) ?? DEFAULT_BG, borderColor: (st?.border && st.border[3] > 0 && rgba(st.border)) || "transparent" }}
     >
       {name}
-    </span>
+    </Tag>
   );
 }
 
@@ -1339,7 +1427,6 @@ function LooksPanel({ s, at }: { s: ViewState; at: number }) {
   // "red beam, star": each part between commas is a phrase, so "pink beam" doesn't find a pink border with a yellow beam
   const phrases = eq.toLowerCase().split(",").map((p) => p.trim().replace(/\s+/g, " ")).filter(Boolean);
   const found = effects.filter((e) => phrases.every((p) => `${e.words}, ${e.from}`.toLowerCase().includes(p)));
-  const drop: Drop = { name: row.name, kind, shown, style: st, by: look ? "you" : (fromFilter?.by ?? "none"), block: fromFilter?.block ?? "", line: 0 };
   const status = look
     ? look.hide
       ? `You hid it${look.rarity ? ` (${look.rarity.toLowerCase()} only)` : ""}.`
@@ -1350,102 +1437,79 @@ function LooksPanel({ s, at }: { s: ViewState; at: number }) {
         ? "No block matches: the game's default look."
         : `${fromFilter?.by === "augury" ? "Augury's" : "The base filter's"} look "${blockName(fromFilter!)}".`;
 
+  const own = st.sound && !/^\d+$/.test(st.sound.id);
   return (
-    <section className="panel looks">
+    <section className="card">
       <h2>Item looks</h2>
-      <p className="muted">
-        Give any item your own look, or hide it. Your looks come first in the filter, so they win over Augury and NeverSink at every point of the game.
-        Filters see an item's base, not its unique name.
-      </p>
-      <div className="looks-grid">
-        <div className="looks-list">
-          <input type="search" placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
-          <div className="chips">
-            {groups.map((g) => (
-              <button key={g} className={g === group ? "chip on" : "chip"} onClick={() => setGroup(g)}>
-                {g === "Changed" ? `Changed (${Object.keys(lf.looks).length})` : g}
-              </button>
-            ))}
-          </div>
-          <ul role="listbox" aria-label="Items">
-            {list.slice(0, 150).map((r) => {
-              const i = r.at[at];
-              return (
-                <li key={r.name} role="option" aria-selected={r === row} className={r === row ? "on" : undefined} onClick={() => pick(r.name)}>
-                  <LookChip name={r.name} st={i >= 0 ? data.looks[i].style : undefined} kind={rowKind(r, lf.looks[r.name]?.rarity)} hidden={i < 0} />
-                  <span className={i < 0 ? "tag bad" : "tag"}>{r.name in lf.looks ? "yours" : i < 0 ? "hidden" : ""}</span>
-                </li>
-              );
-            })}
-            {list.length > 150 && <li className="more muted">{list.length - 150} more: search to narrow the list</li>}
-            {!list.length && <li className="more muted">Nothing matches.</li>}
-          </ul>
+      <p className="sub">Give any item your own look, or hide it. Your looks win over Augury and NeverSink at every point of the game.</p>
+      <div className="rowb">
+        <input type="search" className="grow" placeholder="Search items" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search items" />
+        <select aria-label="Item group" value={group} onChange={(e) => setGroup(e.target.value)}>
+          {groups.map((g) => (
+            <option key={g} value={g}>
+              {g === "Changed" ? `Changed by you (${Object.keys(lf.looks).length})` : g === "All" ? "All items" : g}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="looks">
+        <div className="lks" aria-label="Items">
+          {list.slice(0, 150).map((r) => {
+            const i = r.at[at];
+            return (
+              <Look
+                key={r.name}
+                name={r.name}
+                st={i >= 0 ? data.looks[i].style : undefined}
+                kind={rowKind(r, lf.looks[r.name]?.rarity)}
+                hidden={i < 0}
+                on={r === row}
+                title={r.name in lf.looks ? "Your look" : i < 0 ? "Hidden here" : undefined}
+                onClick={() => pick(r.name)}
+              />
+            );
+          })}
+          {list.length > 150 && <p className="sub">{list.length - 150} more: search to narrow the list</p>}
+          {!list.length && <p className="sub">Nothing matches.</p>}
         </div>
-        <div className="looks-edit">
-          <div className="looks-head">
-            <b>{row.name}</b>
-            <span className="muted">
-              {row.cls || row.group} · {stop.label.toLowerCase()}, {LEVER_HINT[stop.id]}
-            </span>
+        <div className="edit">
+          <h3>{row.name}</h3>
+          <div className="pv">
+            {st.beam && shown && <span className="beam" style={{ "--beam": GAME_COLOUR[st.beam.colour] ?? "#fff" } as CSSProperties} />}
+            <Look name={row.name} st={st} kind={kind} hidden={!shown} />
+            {st.icon && shown && <MinimapIcon icon={st.icon} />}
           </div>
-          <DropScene drops={[drop]} select={() => undefined} small />
-          <p className="drop-detail">{status}</p>
-          <div className="row">
-            <div className="seg" role="group" aria-label="Show or hide">
-              <button className={shown ? "on" : undefined} onClick={() => put(row.name, { ...look, hide: false, style: st })}>
-                Show
-              </button>
-              <button className={!shown ? "on" : undefined} onClick={() => put(row.name, { ...look, hide: true, style: st })}>
-                Hide
-              </button>
-            </div>
-            {row.group === "Gear bases" && (
-              <label className="inline-field">
-                For
-                <select
-                  value={look?.rarity ?? ""}
-                  onChange={(e) => put(row.name, { hide: !shown, style: st, rarity: (e.target.value || undefined) as ItemLook["rarity"] })}
-                >
-                  <option value="">every rarity</option>
-                  {RARITY_OPTIONS.map((r) => (
-                    <option key={r} value={r}>
-                      {r.toLowerCase()} only
-                    </option>
-                  ))}
-                </select>
+          <div className="seg" role="group" aria-label="Show or hide">
+            <button className={shown ? "on" : undefined} aria-pressed={shown} onClick={() => put(row.name, { ...look, hide: false, style: st })}>
+              Show
+            </button>
+            <button className={shown ? undefined : "on"} aria-pressed={!shown} onClick={() => put(row.name, { ...look, hide: true, style: st })}>
+              Hide
+            </button>
+          </div>
+          <fieldset disabled={!shown}>
+            <div className="sw3">
+              <label>
+                Text
+                <input type="color" value={toHex(st.text ?? [200, 200, 200])} onChange={(e) => change({ text: fromHex(e.target.value) })} />
               </label>
-            )}
-            {saved && (
-              <button className="ghost" onClick={() => put(row.name, undefined)}>
-                Back to the filter's look
-              </button>
-            )}
-          </div>
-          <fieldset className="look-controls" disabled={!shown}>
-            <label>
-              Text
-              <input type="color" value={toHex(st.text ?? [200, 200, 200])} onChange={(e) => change({ text: fromHex(e.target.value) })} />
-            </label>
-            <label>
-              Border
-              <span className="pair">
+              <label>
+                Border
                 <input type="color" value={toHex(st.border)} onChange={(e) => change({ border: fromHex(e.target.value) })} />
-                <input type="checkbox" aria-label="No border" title="No border" checked={!st.border || st.border[3] === 0} onChange={(e) => change({ border: e.target.checked ? undefined : [200, 200, 200, 255] })} />
-                <span className="muted">none</span>
-              </span>
-            </label>
-            <label>
-              Background
-              <input type="color" value={toHex(st.background ?? [0, 0, 0])} onChange={(e) => change({ background: fromHex(e.target.value, st.background?.[3] ?? 240) })} />
-            </label>
-            <label>
-              Size {st.fontSize}
+              </label>
+              <label>
+                Fill
+                <input type="color" value={toHex(st.background ?? [0, 0, 0])} onChange={(e) => change({ background: fromHex(e.target.value, st.background?.[3] ?? 240) })} />
+              </label>
+            </div>
+            <label className="num">
+              <span>Size {st.fontSize}</span>
               <input type="range" min={18} max={45} step={1} value={st.fontSize} onChange={(e) => change({ fontSize: Number(e.target.value) })} />
             </label>
-            <label>
-              Minimap icon
-              <span className="pair">
-                <select value={st.icon ? String(st.icon.size) : ""} onChange={(e) => change({ icon: e.target.value === "" ? undefined : { colour: st.icon?.colour ?? "White", shape: st.icon?.shape ?? "Circle", size: Number(e.target.value) } })}>
+            <div className="num">
+              <span>Minimap icon</span>
+              <span className="opts">
+                <select aria-label="Icon size" value={st.icon ? String(st.icon.size) : ""} onChange={(e) => change({ icon: e.target.value === "" ? undefined : { colour: st.icon?.colour ?? "White", shape: st.icon?.shape ?? "Circle", size: Number(e.target.value) } })}>
                   <option value="">none</option>
                   <option value="0">large</option>
                   <option value="1">medium</option>
@@ -1462,64 +1526,87 @@ function LooksPanel({ s, at }: { s: ViewState; at: number }) {
                   </>
                 )}
               </span>
-            </label>
-            <label>
-              Beam
-              <span className="pair">
-                <select value={st.beam?.colour ?? ""} onChange={(e) => change({ beam: e.target.value ? { colour: e.target.value, temp: st.beam?.temp ?? false } : undefined })}>
+            </div>
+            <div className="num">
+              <span>Beam</span>
+              <span className="opts">
+                <select aria-label="Beam colour" value={st.beam?.colour ?? ""} onChange={(e) => change({ beam: e.target.value ? { colour: e.target.value, temp: st.beam?.temp ?? false } : undefined })}>
                   <option value="">none</option>
                   {FILTER_COLOURS.map((c) => <option key={c}>{c}</option>)}
                 </select>
                 {st.beam && (
-                  <label className="check">
-                    <input type="checkbox" checked={st.beam.temp} onChange={(e) => change({ beam: { ...st.beam!, temp: e.target.checked } })} /> only while it drops
-                  </label>
+                  <Check on={st.beam.temp} set={(temp) => change({ beam: { ...st.beam!, temp } })}>
+                    only while it drops
+                  </Check>
                 )}
               </span>
-            </label>
-            <label>
-              Sound
-              <span className="pair">
-                <select
-                  value={st.sound && /^\d+$/.test(st.sound.id) ? st.sound.id : st.sound ? "own" : ""}
-                  onChange={(e) => change({ sound: e.target.value ? { id: e.target.value, volume: st.sound?.volume ?? 300, via: "PlayAlertSound" } : undefined })}
-                >
-                  <option value="">none</option>
-                  {st.sound && !/^\d+$/.test(st.sound.id) && <option value="own" disabled>{st.sound.id}</option>}
-                  {Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i + 1)}>sound {i + 1}{NEVERSINK_SOUND[i] ? ` (${NEVERSINK_SOUND[i]})` : ""}</option>)}
-                </select>
-                {st.sound && (
-                  <span className="pair muted">
-                    volume
-                    <input type="range" min={0} max={300} step={10} value={st.sound.volume} aria-label="Volume" onChange={(e) => change({ sound: { ...st.sound!, volume: Number(e.target.value) } })} />
-                    {st.sound.volume}
-                  </span>
-                )}
-              </span>
+            </div>
+            <div className="num">
+              <span>Sound</span>
+              <select
+                aria-label="Sound"
+                value={own ? "own" : (st.sound?.id ?? "")}
+                onChange={(e) => change({ sound: e.target.value ? { id: e.target.value, volume: st.sound?.volume ?? 300, via: "PlayAlertSound" } : undefined })}
+              >
+                <option value="">none</option>
+                {own && <option value="own" disabled>{st.sound!.id}</option>}
+                {Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i + 1)}>sound {i + 1}{NEVERSINK_SOUND[i] ? ` (${NEVERSINK_SOUND[i]})` : ""}</option>)}
+              </select>
+            </div>
+            {st.sound && (
+              <label className="num">
+                <span>Volume {st.sound.volume}</span>
+                <input type="range" min={0} max={300} step={10} value={st.sound.volume} onChange={(e) => change({ sound: { ...st.sound!, volume: Number(e.target.value) } })} />
+              </label>
+            )}
+            <label className="check">
+              <input type="checkbox" checked={!st.border || st.border[3] === 0} onChange={(e) => change({ border: e.target.checked ? undefined : [200, 200, 200, 255] })} />
+              <span>No border</span>
             </label>
           </fieldset>
-          <div className="effects">
-            <input type="search" placeholder="Find a look the filter uses: red beam, star, currency" value={eq} onChange={(e) => setEq(e.target.value)} aria-label="Search looks" />
-            <ul>
-              {found.slice(0, 6).map((e) => (
-                <li key={JSON.stringify(e.style)}>
-                  <button onClick={() => put(row.name, { ...look, hide: false, style: e.style })} title="Use this look">
-                    <LookChip name={row.name} st={e.style} kind={kind} />
-                    <span className="effect-text">
-                      {e.words}
-                      <span className="muted effect-from">used for {e.from}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-              {!found.length && <li className="more muted">No look matches.</li>}
-            </ul>
-            <p className="muted">
-              {found.length} of {effects.length} looks. The game's sounds 1-16 can't play here. To hear one, give it to a common drop such as Gold, press the filter's reload button under Options &gt; UI in game, and kill a few monsters.
-            </p>
-          </div>
+          {row.group === "Gear bases" && (
+            <label className="num">
+              <span>For</span>
+              <select value={look?.rarity ?? ""} onChange={(e) => put(row.name, { hide: !shown, style: st, rarity: (e.target.value || undefined) as ItemLook["rarity"] })}>
+                <option value="">every rarity</option>
+                {RARITY_OPTIONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r.toLowerCase()} only
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <p className="note">{status}</p>
+          {saved && (
+            <button className="link" onClick={() => put(row.name, undefined)}>
+              Back to the filter's look
+            </button>
+          )}
         </div>
       </div>
+      <details>
+        <summary>Copy a look the filter already uses ({effects.length})</summary>
+        <div className="effects">
+          <input type="search" placeholder="red beam, star, currency" value={eq} onChange={(e) => setEq(e.target.value)} aria-label="Search looks" />
+          <ul>
+            {found.slice(0, 6).map((e) => (
+              <li key={JSON.stringify(e.style)}>
+                <button onClick={() => put(row.name, { ...look, hide: false, style: e.style })} title="Use this look">
+                  <Look name={row.name} st={e.style} kind={kind} />
+                  <span>{e.words}</span>
+                  <span className="sub">used for {e.from}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {!found.length && <p className="sub">No look matches.</p>}
+        </div>
+      </details>
+      <p className="note">
+        Filters see an item's base, not its unique name. The game's sounds can't play here: to hear one, give it to a common drop such as Gold, press the filter's reload
+        button under Options &gt; UI in game, and kill a few monsters.
+      </p>
     </section>
   );
 }
@@ -1529,33 +1616,23 @@ const clock = (t: number) => new Date(t).toLocaleTimeString([], { hour: "2-digit
 /** NeverSink's version in use, the update check and the way back to the app's own copy. */
 function NeverSinkVersion({ ns }: { ns: NonNullable<ViewState["lootFilter"]["neverSink"]> }) {
   const from = ns.downloaded ? `downloaded ${new Date(ns.downloaded).toLocaleDateString([], { day: "numeric", month: "short" })}` : "comes with the app";
+  const news = ns.checking ? "Checking GitHub..." : (ns.error ?? (ns.latest ? `Version ${ns.latest} is out.` : ns.checked ? `Up to date, checked at ${clock(ns.checked)}.` : ""));
   return (
-    <div className="row ns-version">
-      <span>
-        NeverSink's filter <b>{ns.version}</b>, {from}.{" "}
-        <span className={ns.error ? "bad" : "muted"}>
-          {ns.checking
-            ? "Checking GitHub..."
-            : ns.error
-              ? ns.error
-              : ns.latest
-                ? `Version ${ns.latest} is out.`
-                : ns.checked
-                  ? `Up to date (checked ${clock(ns.checked)}).`
-                  : ""}
-        </span>
-      </span>
+    <div className="rowb">
+      <p className={ns.error ? "sub bad" : "sub"}>
+        NeverSink {ns.version}, {from}. {news}
+      </p>
       {ns.latest && !ns.checking ? (
-        <button className="primary" onClick={() => send({ type: "filter:update" })}>
+        <button className="btn main" onClick={() => send({ type: "filter:update" })}>
           Update to {ns.latest}
         </button>
       ) : (
-        <button className="ghost" disabled={ns.checking} onClick={() => send({ type: "filter:check" })}>
-          Check for update
+        <button className="btn" disabled={ns.checking} onClick={() => send({ type: "filter:check" })}>
+          Check for updates
         </button>
       )}
       {ns.downloaded && (
-        <button className="ghost" onClick={() => send({ type: "filter:bundled" })}>
+        <button className="link" onClick={() => send({ type: "filter:bundled" })}>
           Use the app's version ({ns.bundled})
         </button>
       )}
@@ -1568,41 +1645,40 @@ function LootFilterPanel({ s }: { s: ViewState }) {
   const f = s.lootFilter;
   const set = (v: Partial<Settings["lootFilter"]>) => send({ type: "settings:update", settings: { lootFilter: { ...lf, ...v } } });
   return (
-    <section className="panel">
-      <h2>Filter settings</h2>
-      <label className="check">
-        <input type="checkbox" checked={lf.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> Write a loot filter for my guide (ExilesAugury.filter in the
-        game's folder)
-      </label>
-      <p className="muted">
-        Highlights what your guide needs, on top of a normal loot filter. Every campaign stage gets its own rules by area level, so the file stays the same while you
-        level. In maps it follows your current stage. It never hides anything: the base filter decides that.
-      </p>
+    <section className="card">
+      <h2>Loot filter</h2>
+      <Check on={lf.enabled} set={(enabled) => set({ enabled })}>
+        Write ExilesAugury.filter to the game's filter folder
+      </Check>
+      {!lf.enabled && (
+        <p className="note">
+          It highlights what your guide needs, on top of a normal loot filter: one set of rules per campaign stage, so the file stays the same while you level. It never hides
+          anything: the base filter decides that.
+        </p>
+      )}
       {lf.enabled && (
         <>
-          <label className="field">
-            Base filter
+          <Field label="Base filter">
             <select value={lf.base} onChange={(e) => set({ base: e.target.value })}>
-              <option value="">NeverSink's filter (comes with the app)</option>
+              <option value="">NeverSink, shipped with the app</option>
               {[...new Set([...f.bases, ...(lf.base ? [lf.base] : [])])].map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
               ))}
             </select>
-          </label>
+          </Field>
           {lf.base ? (
-            <p className="muted">Your own filter is used unchanged in the campaign and in maps.</p>
+            <p className="note">Your own filter is used unchanged in the campaign and in maps.</p>
           ) : (
-            <div className="row strictness">
+            <div className="pair">
               {(
                 [
-                  ["mapsEarly", "Maps tier 1-10"],
-                  ["mapsLate", "Maps tier 11+"],
+                  ["mapsEarly", "Maps, tier 1 to 10"],
+                  ["mapsLate", "Maps, tier 11 and up"],
                 ] as const
               ).map(([k, label]) => (
-                <label key={k}>
-                  {label}
+                <Field key={k} label={label}>
                   <select value={lf[k]} onChange={(e) => set({ [k]: e.target.value as Strictness })}>
                     {Object.entries(STRICTNESS_NAME).map(([v, name]) => (
                       <option key={v} value={v}>
@@ -1610,23 +1686,26 @@ function LootFilterPanel({ s }: { s: ViewState }) {
                       </option>
                     ))}
                   </select>
-                </label>
+                </Field>
               ))}
-              <span className="muted">The campaign stays Regular. Stricter hides more of what your guide doesn't need; Augury's highlights always show.</span>
             </div>
           )}
           {!lf.base && f.neverSink && <NeverSinkVersion ns={f.neverSink} />}
-          {FILTER_RULES.map(([k, label]) => (
-            <label className="check" key={k}>
-              <input type="checkbox" checked={lf[k]} onChange={(e) => set({ [k]: e.target.checked })} /> {label}
-            </label>
-          ))}
-          <p className="muted">
-            What your guide names (bases, uniques, flasks and charms) gets a gold border and a star on the minimap; the rest a green border.{" "}
+          <details>
+            <summary>
+              What Augury highlights ({FILTER_RULES.filter(([k]) => lf[k]).length} of {FILTER_RULES.length})
+            </summary>
+            {FILTER_RULES.map(([k, label]) => (
+              <Check key={k} on={!!lf[k]} set={(on) => set({ [k]: on })}>
+                {label}
+              </Check>
+            ))}
+          </details>
+          <p className={f.error ? "note bad" : "note"}>
             {f.error
               ? f.error
               : f.written
-                ? `Written at ${clock(f.written)} for ${f.stages} stage${f.stages === 1 ? "" : "s"}. In game, pick ExilesAugury once under Options > UI (scroll down to the item filter). After you load another guide or change these settings, press the reload button next to it.`
+                ? `Written at ${clock(f.written)} for ${f.stages} stage${f.stages === 1 ? "" : "s"}. In game, pick ExilesAugury once under Options > UI (scroll down to the item filter). After a change here, press the reload button next to it.`
                 : s.guide.stages.length
                   ? "Writing..."
                   : "Load a guide first."}
@@ -1634,14 +1713,5 @@ function LootFilterPanel({ s }: { s: ViewState }) {
         </>
       )}
     </section>
-  );
-}
-
-function Num({ label, value, onChange }: { label: string; value: number | null; onChange: (v: string) => void }) {
-  return (
-    <label className="field inline">
-      <span className="grow">{label}</span>
-      <input type="number" className="num" defaultValue={value ?? ""} onBlur={(e) => onChange(e.target.value)} />
-    </label>
   );
 }

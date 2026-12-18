@@ -293,12 +293,12 @@ function watchPob() {
 
 // ---- Overlay add-on: a click-through, always-on-top panel that only shows text from the app.
 // The window is the panel. Its position, width and expanded height are saved per display.
-const ROW_H = 28; // one-line bar, CSS px at 100%
-const DEF_W = 560;
-const DEF_H = 176; // expanded
+const ROW_H = 46; // one-line bar with its frame, CSS px at 100%
+const DEF_W = 440;
+const DEF_H = 212; // expanded
 // The open card never gets smaller than three step rows or a readable passive map.
-const MIN_W = 280;
-const MIN_H = 160;
+const MIN_W = 320;
+const MIN_H = 212;
 // The passive map needs more room than the steps: the card grows to this when it opens on the map.
 const TREE_MIN_W = 440;
 const TREE_MIN_H = 320;
@@ -365,7 +365,7 @@ function createOverlay() {
 
 // ---- Item pill: a small click-through window next to the panel, shown for a while after each Ctrl+C.
 const PILL_MS = 15_000; // a new copy restarts it
-const PILL_H = 32;
+const PILL_H = 40;
 let pill: BrowserWindow | null = null;
 let pillTimer: ReturnType<typeof setTimeout> | undefined;
 let pillAt = 0;
@@ -741,7 +741,10 @@ function startKeyListener() {
   });
 }
 
-/** Checks GitHub Releases on start and every 6 h. Only the installer copy downloads and installs (on restart or quit). */
+/** Set once the update check runs (only in a packaged app). */
+let checkAppUpdate: () => void = () => undefined;
+
+/** Checks GitHub Releases on start, every 6 h and on "Check for updates". Only the installer copy downloads and installs (on restart or quit). */
 function checkUpdates() {
   // Self-test: show the update banner as if this version were downloaded (no network).
   if (process.env.SHERPA_SELFTEST_UPDATE) return void (engine.update = { version: process.env.SHERPA_SELFTEST_UPDATE, ready: true, installed: true });
@@ -756,10 +759,21 @@ function checkUpdates() {
   };
   autoUpdater.on("update-available", (i) => show(i.version, false));
   autoUpdater.on("update-downloaded", (i) => show(i.version, true));
-  autoUpdater.on("error", (e) => diag(`update check failed: ${e.message}`));
-  const check = () => void autoUpdater.checkForUpdates().catch(() => undefined); // errors go to the "error" event
-  check();
-  setInterval(check, 6 * 3_600_000);
+  const checked = (r: ViewState["updateCheck"]) => {
+    engine.updateCheck = r;
+    engine.emit();
+  };
+  autoUpdater.on("update-not-available", () => checked("latest"));
+  autoUpdater.on("error", (e) => {
+    diag(`update check failed: ${e.message}`);
+    checked("failed");
+  });
+  checkAppUpdate = () => {
+    checked("checking");
+    void autoUpdater.checkForUpdates().catch(() => undefined); // errors go to the "error" event
+  };
+  checkAppUpdate();
+  setInterval(checkAppUpdate, 6 * 3_600_000);
 }
 
 async function handleCommand(cmd: SherpaCommand) {
@@ -767,6 +781,9 @@ async function handleCommand(cmd: SherpaCommand) {
   switch (cmd.type) {
     case "update:install":
       if (engine.update?.ready) autoUpdater.quitAndInstall();
+      return;
+    case "update:check":
+      checkAppUpdate();
       return;
     case "filter:check":
       await checkNeverSink();
@@ -887,7 +904,7 @@ function createWindow() {
     minWidth: sw ? 200 : 720,
     minHeight: sh ? 120 : 600,
     title: "Exile's Augury",
-    backgroundColor: "#14161a",
+    backgroundColor: "#0c0b09",
     useContentSize: true,
     alwaysOnTop: engine.p.settings.alwaysOnTop,
     autoHideMenuBar: true,

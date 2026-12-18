@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parsePobCode, rank, detectGaps, pickStage, type Guide, type TreeInfo } from "../src/index.js";
+import { coreBuild, parsePobCode, rank, detectGaps, pickStage, type Guide, type TreeInfo } from "../src/index.js";
 import { fixture } from "./helpers.js";
 
 const treeJson = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../data/generated/tree.json"), "utf8"));
@@ -50,13 +50,13 @@ describe("gap detection per tier", () => {
   it("tier 2: ascendancy points behind", () => {
     const a = gaps.find((g) => g.kind === "ascendancy")!;
     expect(a.tier).toBe(2);
-    expect(a.reason).toContain("2 points behind");
+    expect(a.note).toContain("2 points behind");
   });
   it("tier 3: missing support, gem level gap, unspent and off-path passives", () => {
     expect(kinds).toContain("3:missing-support");
-    expect(gaps.find((g) => g.kind === "gem-level" && g.reason.includes("Lightning Arrow"))?.reason).toBe("Level Lightning Arrow to 16 (now 13, guide: 16)");
-    expect(gaps.find((g) => g.kind === "unspent-passives")?.reason).toContain("Spend 2 unspent");
-    expect(gaps.find((g) => g.kind === "off-path-passives")?.reason).toContain("Respec 3");
+    expect(gaps.find((g) => g.kind === "gem-level" && g.reason.includes("Lightning Arrow"))).toMatchObject({ reason: "Level Lightning Arrow to 16", note: "now 13" });
+    expect(gaps.find((g) => g.kind === "unspent-passives")?.reason).toContain("Spend 2 passive");
+    expect(gaps.find((g) => g.kind === "off-path-passives")?.reason).toContain("Refund 3");
   });
   it("tier 4: target mods missing per slot, and guide uniques", () => {
     const boots = gaps.find((g) => g.kind === "target-mods" && g.slot === "Boots")!;
@@ -89,7 +89,7 @@ describe("ranking", () => {
   });
   it("adds a farm activity when an upgrade costs currency you don't have", () => {
     const r = rank({ character, stage: guide.stages[2], stageBuild: parsePobCode(guide.stages[2].code), tree, prices: { uniques: { Headhunter: 12 }, currency: {} }, thresholds: { currencyOnHandEx: 4 }, maxPerPanel: 20 });
-    expect(r.activities.some((a) => a.title === "Farm about 8 ex for the Belt upgrade")).toBe(true);
+    expect(r.activities.some((a) => a.title === "Farm about 8 ex" && a.note === "for the Belt upgrade")).toBe(true);
   });
   it("tier 5: suggests the next stage when the current stage is done", () => {
     const stage1 = guide.stages[0];
@@ -131,12 +131,24 @@ describe("jewels", () => {
     weights: {}, keywords: [], sockets, guideSockets: sockets, uniques,
     socketed: Array.from({ length: socketed }, (_, i) => ({ node: i, item: character.items["Ring 1"], score: 1 })),
   });
-  const reasons = (jewel: ReturnType<typeof target>) => detectGaps({ character, stage, stageBuild, tree, jewel }).filter((g) => /jewel/.test(g.kind)).map((g) => g.reason);
+  const reasons = (jewel: ReturnType<typeof target>) => detectGaps({ character, stage, stageBuild, tree, jewel }).filter((g) => /jewel/.test(g.kind)).map((g) => `${g.reason}: ${g.note}`);
   it("an empty jewel socket becomes an activity with the jewel to look for", () => {
     expect(reasons(target(2, 1))).toEqual(["Fill 1 empty jewel socket: an Emerald with 9–12% increased Damage with Bows or 2–4% increased Attack Speed"]);
     expect(reasons(target(1, 1))).toEqual([]);
   });
   it("a unique jewel the guide sockets and the character lacks", () => {
-    expect(reasons(target(0, 0, ["Grand Spectrum"]))).toEqual(["Get Grand Spectrum: your guide sockets this unique jewel"]);
+    expect(reasons(target(0, 0, ["Grand Spectrum"]))).toEqual(["Get Grand Spectrum: unique jewel your guide sockets"]);
+  });
+});
+
+describe("core build", () => {
+  const stage = guide.stages[1];
+  const stageBuild = parsePobCode(stage.code);
+  it("shows the main skill's level, or the skill gems owned when the guide names no levels", () => {
+    expect(coreBuild({ character, stage, stageBuild, tree }).map((c) => c.label)).toContain("Lightning Arrow");
+    const noLevels = { ...stageBuild, skills: stageBuild.skills.map((s) => ({ ...s, gems: s.gems.map((g) => ({ ...g, level: 1 })) })) };
+    const gems = coreBuild({ character, stage, stageBuild: noLevels, tree })[2];
+    expect(gems.label).toBe("Skill gems");
+    expect(gems.have).toBeLessThanOrEqual(gems.want);
   });
 });

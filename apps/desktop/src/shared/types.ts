@@ -81,7 +81,9 @@ export interface ViewState {
   /** Ranked lists, best first (the main window shows the top 3). */
   ranking?: { activities: Recommendation[]; gear: Recommendation[] };
   /** The gear doll (equipment panel), when a character and a guide stage are loaded. */
-  doll?: DollSlot[];
+  doll?: (DollSlot & { price?: SlotPrice })[];
+  /** Have against the guide's number: passives, ascendancy, main skill level, its support gems. */
+  core?: { label: string; have: number; want: number }[];
   /** Vendor search strings from what the stage still misses ("" when nothing). */
   vendor?: { key: string; levelling: string };
   /** Crafting tab: the item being crafted (last copied, or an equipped one), its slots with tiers and the steps. */
@@ -102,10 +104,12 @@ export interface ViewState {
   /** In town or hideout since the last character refresh: remind to save in PoB. pobLevel/level when they differ. */
   town?: { viaFile: boolean; pobLevel?: number; level?: number };
   log: { path?: string; found: boolean; activeChar?: string; lastZone?: string };
-  prices: { status: "ok" | "stale" | "offline" | "none"; fetchedAt?: number; count: number };
+  prices: { status: "ok" | "stale" | "offline" | "none"; fetchedAt?: number; count: number; exPerDivine?: number };
   hotkeyError?: string;
   /** A newer release on GitHub. installed: the installer copy updates itself (ready = downloaded); a portable copy only links to it. */
   update?: { version: string; ready: boolean; installed: boolean };
+  /** The last look for a newer app version; absent: this copy doesn't look. */
+  updateCheck?: "checking" | "latest" | "failed";
   /** The guide's passive path for the current stage, with points to spend (same count as the "unspent" step). */
   trail?: Trail & { unspent: number };
   keyListenError?: string;
@@ -169,6 +173,7 @@ export type SherpaCommand =
   | { type: "onboarding:dismiss" }
   /** Restart now and install the downloaded update (handled in main). */
   | { type: "update:install" }
+  | { type: "update:check" }
   | { type: "filter:check" }
   | { type: "filter:update" }
   | { type: "filter:bundled" }
@@ -176,7 +181,30 @@ export type SherpaCommand =
   | { type: "bonus:toggle"; label: string }
   | { type: "clipboard:paste" }
   | { type: "craft:pick"; slot: string }
-  | { type: "craft:budget"; budget: CraftBudget };
+  | { type: "craft:budget"; budget: CraftBudget }
+  /** The cheapest price the user saw on trade for a search (SlotPrice.key, PriceCheck keys); no ex: forget it. */
+  | { type: "price:seen"; key: string; ex?: number };
+
+/** What closing a slot's gaps costs. buy: a unique's live price, or what the user saw on trade ("?": not looked up). */
+export interface SlotPrice {
+  how: "buy" | "craft" | "chance";
+  text: string;
+  /** Where a typed price is kept; absent when the price is live. */
+  key?: string;
+  seen?: number;
+  live?: string;
+  /** Crafting it: "1 in 27" or "0.9 ex", and what that gets. */
+  craft?: { title: string; text: string };
+  advice: { pick: "buy" | "craft" | "look"; head: string; text: string };
+}
+
+/** Price check of the item on the Crafting tab. */
+export interface PriceCheck {
+  now: { live?: string; key?: string; seen?: number; url: string };
+  finished?: { text: string; live?: string; key?: string; seen?: number; url: string };
+  craft?: { title: string; text: string };
+  advice?: SlotPrice["advice"];
+}
 
 export interface CraftView {
   source: "copied" | "equipped";
@@ -184,7 +212,8 @@ export interface CraftView {
   item: { name?: string; baseType: string; rarity: string; itemClass?: string; itemLevel?: number; quality?: number; implicits: string[]; corrupted: boolean; uniqueMods?: { text: string; roll?: number }[] };
   plan: CraftPlan;
   /** One entry per step: currency picture and how many you have (from copied stacks; undefined = not counted). */
-  path: { currency: string; icon?: string; count: number; have?: number }[];
+  path: { currency: string; icon?: string; count: number; have?: number; price?: string }[];
+  check: PriceCheck;
   budget: CraftBudget;
   /** When the item was last copied, and what changed against the copy before. */
   copiedAt?: number;

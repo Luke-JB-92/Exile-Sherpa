@@ -150,4 +150,4 @@ Compiled in our own words from public community guides: poe-vault.com (PoE2 0.4/
 - fflate — MIT, (c) Arjun Barrett
 - electron-updater and its dependencies (builder-util-runtime, js-yaml, semver, lazy-val, fs-extra and others) — MIT (js-yaml MIT, semver ISC), (c) electron-builder contributors and their authors
 - Electron — MIT, (c) Electron contributors; Chromium licences are in LICENSES.chromium.html next to the executable
-- Inter (The Inter Project Authors) and Marcellus (Astigmatic) fonts — SIL Open Font License 1.1, bundled via @fontsource; licence texts in `licenses/OFL-1.1-*.txt`
+- Marcellus and Marcellus SC (Astigmatic) and Alegreya Sans (The Alegreya Sans Project Authors) fonts — SIL Open Font License 1.1, bundled via @fontsource; licence texts in `licenses/OFL-1.1-*.txt`

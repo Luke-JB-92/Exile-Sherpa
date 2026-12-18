@@ -18,7 +18,7 @@ describe("flasks and charms on the gear doll", () => {
     const guide = { "Flask 1": item("Life Flasks", "Medium Life Flask", ["40% increased Amount Recovered"]) };
     const d1 = doll({ "Flask 1": item("Life Flasks", "Medium Life Flask") }, guide).find((x) => x.slot === "Flask 1");
     expect(d1).toMatchObject({ state: "mods", item: "Medium Life Flask" });
-    expect(d1?.bars[0]?.vals).toBe("0 / 40%");
+    expect(d1?.bars[0]?.vals).toBe("0 of 40%");
     expect(doll({}, guide).find((x) => x.slot === "Flask 1")).toMatchObject({ state: "mods", short: "guide: Medium Life Flask" });
     expect(doll({ "Flask 1": item("Life Flasks", "Medium Life Flask", ["45% increased Amount Recovered"]) }, guide).find((x) => x.slot === "Flask 1")?.state).toBe("ok");
   });

@@ -2,7 +2,7 @@
 // and the currency steps that get there. Rules from docs/research/crafting-1.0.md (PoE2 1.0), mod data from
 // Path of Building (packages/data/generated/crafting.json). Pure: the app passes the data in.
 import type { Item, Mod } from "./types.js";
-import { makeMod, modContributions, type StatKey } from "./mods.js";
+import { makeMod, modContributions, modLabel, STAT_LABEL, type StatKey } from "./mods.js";
 import { craftKind } from "./craft.js";
 
 /** [affix P/S, affix name, mod level, group, stat lines with "(lo-hi)" ranges, base tags it rolls on] */
@@ -25,6 +25,8 @@ export interface CraftWant {
   template?: string;
   stat?: StatKey;
   required: boolean;
+  /** The value it takes to count as done. Below it (or missing) it is a gap: a mod that is there but too low has to be rolled again. */
+  min?: number;
 }
 export type CraftBudget = "cheap" | "safe" | "best";
 
@@ -45,12 +47,16 @@ export interface CraftSlot {
   kind?: "fractured" | "desecrated" | "crafted";
   /** The guide wants this mod (only set on mods the item has). */
   wanted?: boolean;
+  /** Wanted, but its value is too low for the guide. */
+  low?: boolean;
 }
 export interface CraftStep {
   currency: string;
   count: number;
   text: string;
   risk: "safe" | "gamble" | "risky";
+  /** Rough odds that it brings the mod it aims for: "1 in N", every mod that can roll counted once (the game hides the weights). */
+  oneIn?: number;
 }
 export interface CraftPlan {
   maxPrefix: number;
@@ -61,6 +67,8 @@ export interface CraftPlan {
   /** Set when the item can't be crafted (corrupted, unique, ...). */
   blocked?: string;
   notes: string[];
+  /** What the item still lacks (wants under their min) and the step that brings it; without a step the plan can't. */
+  aims: { text: string; step?: number }[];
 }
 
 interface Row {
@@ -114,6 +122,15 @@ function ladder(data: CraftData, base: CraftBase, r: Row): Row[] {
     .filter((x) => x.group === r.group && x.affix === r.affix && x.lines.length === r.lines.length && fits(x, base))
     .sort((a, b) => a.level - b.level);
 }
+/** How many mod families can still roll: one per group and side, of at least this mod level. */
+function families(data: CraftData, base: CraftBase, ilvl: number, taken: ReadonlySet<string>, sides: ReadonlySet<string>, min = 0): number {
+  // Genesis Tree mods only roll on rings and amulets from that Breach tree, not on dropped ones.
+  const drop = { ...base, tags: base.tags.filter((t) => !t.startsWith("genesis_tree")) };
+  return new Set(rows(data).filter((r) => r.level <= ilvl && r.level >= min && sides.has(r.affix) && !taken.has(r.group) && fits(r, drop)).map((r) => r.affix + r.group)).size;
+}
+/** Greater / Perfect orbs only roll mods of this level or higher. */
+const orbMin = (name: string) => (/^Greater/.test(name) ? 35 : /^Perfect/.test(name) ? 50 : 0);
+
 function tierInfo(lad: Row[], hit: Row, ilvl: number) {
   const allowed = lad.filter((x) => x.level <= ilvl).length;
   return { tiers: lad.length, tier: lad.length - lad.indexOf(hit), best: allowed ? lad.length - allowed + 1 : undefined };
@@ -289,7 +306,7 @@ function uniquePlan(item: Item, base: CraftBase, plan: CraftPlan, budget: CraftB
 }
 
 export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data: CraftData, budget: CraftBudget = "safe"): CraftPlan {
-  const plan: CraftPlan = { maxPrefix: 3, maxSuffix: 3, prefixes: [], suffixes: [], steps: [], notes: [] };
+  const plan: CraftPlan = { maxPrefix: 3, maxSuffix: 3, prefixes: [], suffixes: [], steps: [], notes: [], aims: [] };
   if (item.corrupted) return { ...plan, blocked: "Corrupted: no orb can change its mods any more. Only empty sockets can still take runes." };
   if (item.mirrored) return { ...plan, blocked: "Mirrored: it can't be changed." };
   if (item.rarity === "Unique") return uniquePlan(item, base, plan, budget);
@@ -299,8 +316,8 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   const g = group(base.type);
   // Rares have room for 3 + 3 mods, rare jewels for 2 + 2; flasks and charms stay magic with 1 + 1.
   const cap = flask ? 1 : g === "jewel" ? 2 : 3;
-  const step = (currency: string, text: string, risk: CraftStep["risk"], count = 1) => {
-    plan.steps.push({ currency, count, text, risk });
+  const step = (currency: string, text: string, risk: CraftStep["risk"], count = 1, oneIn?: number) => {
+    plan.steps.push({ currency, count, text, risk, ...(oneIn ? { oneIn } : {}) });
     return plan.steps.length;
   };
   if (item.unidentified) {
@@ -312,6 +329,12 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   const wantedMod = (m: Mod) => wants.some((w) => (w.template ? m.template === w.template : w.stat ? (modContributions(m)[w.stat] ?? 0) > 0 : false));
   const seen = new Map<string, CraftSlot>();
   const used = new Map<string, Set<string>>(); // stat lines already in each slot
+  const taken = new Set<string>(); // mod families on the item: they can't roll a second time
+  const groupOf = new Map<CraftSlot, string>();
+  const valueOf = (w: CraftWant) =>
+    Math.max(-1, ...item.mods.map((m) => (w.template ? (m.template === w.template ? (m.values[0] ?? 0) : -1) : w.stat ? (modContributions(m)[w.stat] ?? -1) : -1)));
+  const gaps = wants.filter((w) => w.min !== undefined && valueOf(w) < w.min);
+  const lowMod = (m: Mod) => gaps.some((w) => w.template === m.template);
   const affixMods = item.mods.filter((m) => AFFIX_KINDS.has(m.kind));
   for (const m of affixMods) {
     // Lines of one Ctrl+Alt+C header belong together; with plain Ctrl+C any line on the item may be its hybrid partner.
@@ -328,9 +351,15 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
     if (prev) {
       prev.text += `, ${m.text}`; // second line of a hybrid mod: same slot
       prev.wanted ||= wantedMod(m);
+      prev.low ||= lowMod(m) || undefined;
       continue;
     }
     const s: CraftSlot = { ...(id ?? { affix: m.affix ?? "prefix", state: "have", text: m.text }), wanted: wantedMod(m) };
+    if (lowMod(m)) s.low = true;
+    if (id?.row) {
+      taken.add(id.row);
+      groupOf.set(s, id.row);
+    }
     if (m.kind !== "explicit") s.kind = m.kind as CraftSlot["kind"];
     delete (s as { row?: string }).row;
     seen.set(key, s);
@@ -346,6 +375,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   // Wanted mods the item misses, as planned slots; the ones with no room on their side are "unplaced".
   const planned: { row: Row; slot: CraftSlot; want: CraftWant }[] = [];
   const unplaced: Row[] = [];
+  const wantOf = new Map<string, CraftWant>(); // what a mod family is there for, for the step texts
   let perfectWant: { name: string; lines: string[] } | undefined;
   for (const w of wants.filter((w) => !has(w))) {
     const r = wantedRow(data, base, w, ilvl);
@@ -354,6 +384,7 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       if (pe?.lines) perfectWant = { name: pe.name, lines: pe.lines };
     }
     if (!r || planned.some((p) => p.row.group === r.group) || unplaced.some((u) => u.group === r.group)) continue;
+    wantOf.set(r.group, w);
     const side = r.affix === "prefix" ? plan.prefixes : plan.suffixes;
     if (side.length >= cap) {
       unplaced.push(r);
@@ -364,6 +395,23 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
     side.push(slot);
     planned.push({ row: r, slot, want: w });
   }
+
+  // Odds: how full each side is while the steps run, and which step brings which mod family.
+  const now = { prefix: plan.prefixes.filter((s) => s.state === "have").length, suffix: plan.suffixes.filter((s) => s.state === "have").length };
+  const brought = new Map<string, number>();
+  const open2 = (only?: "prefix" | "suffix") => new Set((["prefix", "suffix"] as const).filter((x) => now[x] < cap && (!only || only === x)));
+  const put = (r: Row) => {
+    taken.add(r.group);
+    now[r.affix]++;
+  };
+  /** One random mod that should be r: 1 in the families that can roll now; then it is on the item. */
+  const roll = (r: Row, orbName: string, only?: "prefix" | "suffix") => {
+    const n = families(data, base, ilvl, taken, open2(only), orbMin(orbName));
+    put(r);
+    return n || undefined;
+  };
+  /** "27 can still roll, cold resistance is one of them." */
+  const odds = (r: Row, n?: number) => `${n ? `${n} can still roll, ` : "With luck "}${wantOf.has(r.group) ? wantName(wantOf.get(r.group)!) : r.text}${n ? " is one of them" : ""}.`;
 
   // Currency steps, from the rarity it has now.
   let rarity = item.rarity;
@@ -387,18 +435,33 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       const n = step(ess.e.name, `Makes it rare and adds ${lines} for sure. Keeps its mods.`, "safe");
       ess.p.slot.step = n;
       ess.p.slot.text = lines;
+      put(ess.p.row);
       queue = queue.filter((p) => p !== ess.p);
     } else {
       const first = queue.shift();
       const r = orb("Regal Orb", ilvl, budget);
       const why = perfectWant ? ` A Regal, not an essence: the ${perfectWant.name} later needs the item's one crafted-mod slot.` : "";
-      const n = step(r.name, `Makes it rare, keeps its mods and adds 1 random mod${first ? `: with luck ${first.row.name} (${first.slot.text})` : ""}.${r.note}${why}`, "gamble");
+      const n = step(r.name, `Makes it rare, keeps its mods and adds 1 random mod${first ? `: with luck ${first.row.name} (${first.slot.text})` : ""}.${r.note}${why}`, "gamble", 1, first && roll(first.row, r.name));
       if (first) first.slot.step = n;
     }
     rarity = "Rare";
   }
   if (rarity === "Rare") {
     const ex = orb("Exalted Orb", ilvl, budget);
+    // A wanted mod that rolled too low: only a new roll helps, and the Chaos Orb picks what it removes at random.
+    if (budget !== "cheap")
+      for (const h of haves.filter((h) => h.low && groupOf.has(h) && (!h.kind || h.kind === "crafted"))) {
+        const g0 = groupOf.get(h)!;
+        const c = orb("Chaos Orb", ilvl, budget);
+        const removable = haves.filter((x) => x.kind !== "fractured").length;
+        const sides = open2();
+        sides.add(h.affix);
+        const n = families(data, base, ilvl, new Set([...taken].filter((x) => x !== g0)), sides, orbMin(c.name));
+        const w = gaps.find((w) => item.mods.some((m) => m.template === w.template && h.text.includes(m.text)));
+        const what = w ? wantName(w) : h.text;
+        h.step = step(c.name, `Has to remove the ${what} roll (1 of ${removable} mods), then roll ${what} again (1 of ${n}).${c.note}`, "risky", 1, removable * n);
+        brought.set(g0, h.step);
+      }
     // A useless resistance mod of another element can be turned into the wanted one with a Flux: cheaper and surer than an Exalted Orb.
     if (budget !== "cheap") {
       const resOf = (h: CraftSlot) => Object.keys(modContributions(makeMod(h.text, "explicit"))) as StatKey[];
@@ -414,6 +477,8 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
         src.state = "planned";
         src.text = `${src.text} → ${RES_NAME[target]} resistance`;
         src.step = n;
+        brought.set(pending.row.group, n);
+        taken.add(pending.row.group);
         if (pending.p) {
           queue = queue.filter((q) => q !== pending.p);
           const side = pending.p.slot.affix === "prefix" ? plan.prefixes : plan.suffixes;
@@ -433,12 +498,15 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
       const clean = (hs: CraftSlot[]) => hs.length > 0 && hs.every((h) => !h.wanted && h.kind !== "fractured");
       const side = clean(pj) ? "prefix" : clean(sj) ? "suffix" : undefined;
       const lines = show(perfectWant.lines.join(", "));
+      const perfectStep = () => brought.set("perfect", plan.steps.length);
       if (budget === "best" && side && haves.some((h) => h.wanted)) {
         step(`Omen of ${side === "prefix" ? "Sinistral" : "Dextral"} Crystallisation`, `Right-click it first: the Perfect Essence then removes only a ${side}, none of which you need.`, "safe");
         step(perfectWant.name, `Removes a ${side}, then adds ${lines} for sure. Only this ${/Alloy/.test(perfectWant.name) ? "alloy" : "essence"} gives that mod.`, "safe");
+        perfectStep();
       } else {
         const keep = haves.filter((h) => h.wanted);
         step(perfectWant.name, `Removes a random mod${keep.length ? ` (it may hit ${names2(keep)})` : ""}, then adds ${lines} for sure. Only this ${/Alloy/.test(perfectWant.name) ? "alloy" : "essence"} gives that mod.`, keep.length ? "risky" : "safe");
+        perfectStep();
       }
     }
     const jewel = /^(Ring|Amulet)$/.test(base.type ?? "");
@@ -454,13 +522,15 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
         catalysed = true;
       }
       // Best: an omen makes the Exalted Orb add only the side the wanted mod is on (pointless when the other side is full).
-      if (budget === "best" && count(other) < cap)
+      const omen = budget === "best" && count(other) < cap;
+      if (omen)
         step(
           p.row.affix === "prefix" ? "Omen of Sinistral Exaltation" : "Omen of Dextral Exaltation",
           `Right-click it in your inventory first: the next Exalted Orb adds only a ${p.row.affix}.`,
           "safe",
         );
-      p.slot.step = step(ex.name, `Adds 1 random mod, aiming for ${p.row.name} (${p.slot.text}). If it misses, re-copy the item: the plan adapts.${ex.note}`, "gamble");
+      const n = roll(p.row, ex.name, omen ? p.row.affix : undefined);
+      p.slot.step = step(ex.name, `Adds one mod. ${odds(p.row, n)}${ex.note}`, "gamble", 1, n);
     }
 
     let open = 2 * cap - count("prefix") - count("suffix");
@@ -493,16 +563,27 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
         step("Omen of Light", "Right-click it first: the next Orb of Annulment removes only the desecrated mod.", "safe");
         desJunk.step = step("Orb of Annulment", `Removes ${desJunk.text} (desecrated), freeing a ${u.affix}.`, "safe");
         step(`Omen of ${sideOmen} Exaltation`, `The next Exalted Orb adds only a ${u.affix}.`, "safe");
-        step(ex.name, `Adds a ${u.affix}, aiming for ${u.name} (${u.text}).${ex.note}`, "gamble");
+        now[u.affix]--;
+        const n = roll(u, ex.name, u.affix);
+        brought.set(u.group, step(ex.name, `Adds a ${u.affix}. ${odds(u, n)}${ex.note}`, "gamble", 1, n));
       } else if (fm && junk.length && !fractured) {
         const n = step(fm, `1.0 league: mark ${names(junk)} with it, then reforge at Varric's Reforging Bench. Each marked mod becomes a new random mod and is locked (fractured) for good. You pick what goes, not what comes.`, "gamble", junk.length);
         for (const h of junk) h.step = n;
+        brought.set(u.group, n);
       } else if (budget === "best" && allJunk) {
         step(`Omen of ${sideOmen} Erasure`, `Right-click it first: the next Chaos Orb removes only a ${u.affix} and adds a ${u.affix} back.`, "safe");
-        step(orb("Chaos Orb", ilvl, budget).name, `Swaps a ${u.affix}, aiming for ${u.name} (${u.text}).`, "gamble");
+        const c = orb("Chaos Orb", ilvl, budget).name;
+        now[u.affix]--;
+        const n = roll(u, c, u.affix);
+        brought.set(u.group, step(c, `Swaps a ${u.affix}. ${odds(u, n)}`, "gamble", 1, n));
       } else {
         if (budget === "best") step("Omen of Whittling", "Right-click it first: the next Chaos Orb removes the lowest-level mod instead of a random one.", "safe");
-        step(orb("Chaos Orb", ilvl, budget).name, "Full: removes a mod and adds a random one. Only if a mod is useless.", "risky");
+        const c = orb("Chaos Orb", ilvl, budget).name;
+        const removable = [...haves].filter((h) => h.kind !== "fractured").length;
+        now[u.affix]--;
+        // 1 in (mods it can remove / useless ones on the full side) x (families that can roll then); Whittling picks by level, so no odds.
+        const n = budget !== "best" && junk.length ? Math.round((removable / junk.length) * (roll(u, c) ?? 0)) : undefined;
+        brought.set(u.group, step(c, "Full: removes a mod and adds a random one. Only if a mod is useless.", "risky", 1, n));
       }
     }
 
@@ -526,6 +607,18 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
   const cat = /^(Ring|Amulet)$/.test(base.type ?? "") && budget !== "cheap" && qNow < 20 ? wants.map(catalyst).find(Boolean) : undefined;
   if (cat) step(cat, `Quality to 20% (now ${qNow}%${catalysed ? " after the omen" : ""}): your guide's ${cat.split(" ")[0]} mods get up to 20% stronger. Another catalyst would replace this quality.`, "safe", Math.ceil((20 - qNow) / 5));
 
+  for (const p of planned) if (p.slot.step) brought.set(p.row.group, p.slot.step);
+  const named = new Set<string>();
+  for (const w of gaps) {
+    const have = haves.find((h) => h.low && groupOf.has(h) && w.template && item.mods.some((m) => m.template === w.template && h.text.includes(m.text)));
+    const r = have ? undefined : wantedRow(data, base, w, ilvl);
+    const own = !have && !r && perfectFor(data, base, w, ilvl);
+    const key = (have && groupOf.get(have)) ?? r?.group ?? (own && perfectWant?.name === own.name ? "perfect" : (w.template ?? w.stat ?? ""));
+    if (named.has(key)) continue;
+    named.add(key);
+    plan.aims.push({ text: wantName(w), step: brought.get(key) });
+  }
+
   plan.maxPrefix = plan.maxSuffix = cap;
   for (const side of [plan.prefixes, plan.suffixes] as const)
     while (side.length < cap) side.push({ affix: side === plan.prefixes ? "prefix" : "suffix", state: "open", text: "open" });
@@ -539,3 +632,10 @@ export function craftPlan(item: Item, base: CraftBase, wants: CraftWant[], data:
 }
 
 const names2 = (hs: CraftSlot[]) => hs.map((h) => h.text).join(", ");
+/** A want in a few plain words: "# to maximum Life" -> "life", "#% to Cold Resistance" -> "cold resistance", "# to Evasion Rating" -> "evasion". */
+export const wantName = (w: Pick<CraftWant, "stat" | "template">) =>
+  (w.stat ? STAT_LABEL[w.stat] : modLabel(makeMod((w.template ?? "").replace(/#/g, "1"), "explicit")))
+    .replace(/\b(ele )?res\b/, (_, e) => `${e ? "elemental " : ""}resistance`)
+    .replace(/^(adds to|to|increased) /i, "")
+    .replace(/ Rating$/, "")
+    .toLowerCase();

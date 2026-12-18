@@ -56,6 +56,19 @@ export interface TradeLinkInput {
   /** For uniques: search by name and base. */
   unique?: { name: string; baseType: string };
   filters?: TradeFilter[];
+  /** Exact base, for slots without a trade category (weapons, off hands). */
+  baseType?: string;
+}
+
+/** A search for items like this one: its own mods at 80% of their values. */
+export function similarItemUrl(item: Item, league: string, slot: string | undefined, stats: TradeStatMap): string {
+  if (item.rarity === "Unique" && item.name) return buildTradeUrl({ league, unique: { name: item.name, baseType: item.baseType } });
+  const filters = new Map<string, TradeFilter>();
+  for (const m of item.mods.filter((m) => m.kind !== "implicit" && m.kind !== "enchant" && m.kind !== "rune")) {
+    const f = filterForMod(m, stats);
+    if (f) filters.set(f.id, f);
+  }
+  return buildTradeUrl({ league, slot, baseType: item.baseType, filters: [...filters.values()] });
 }
 
 /** Builds a pathofexile.com trade2 search URL that opens in the user's browser. */
@@ -73,6 +86,7 @@ export function buildTradeUrl(input: TradeLinkInput): string {
     query.stats = [{ type: "and", filters }];
     const cat = input.slot ? SLOT_CATEGORY[input.slot] : undefined;
     if (cat) query.filters = { type_filters: { filters: { category: { option: cat } } } };
+    else if (input.baseType) query.type = input.baseType;
   }
   const q = JSON.stringify({ query, sort: { price: "asc" } });
   return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(input.league)}?q=${encodeURIComponent(q)}`;

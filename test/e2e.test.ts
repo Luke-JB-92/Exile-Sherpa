@@ -37,7 +37,7 @@ describe("end to end", () => {
 
     expect(result.activities).toHaveLength(3);
     expect(result.gear).toHaveLength(3);
-    expect(result.activities[0].title).toBe('Ascendancy trial: 2 points behind guide stage "Early maps"');
+    expect(result.activities[0]).toMatchObject({ title: "Run an ascendancy trial", note: "2 points behind the guide" });
     expect(result.gear[0].title).toMatch(/cold res 14% under cap|life \d+% below guide/);
     expect(result.gear.every((g) => g.url?.startsWith("https://www.pathofexile.com/trade2/search/poe2/"))).toBe(true);
     // the trade link carries real filters

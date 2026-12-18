@@ -1,0 +1,12 @@
+/* Draft D: the layout, frames and line icons of C (c.css) in the colours of A */
+.D{--str:#e0bb74;--bg:#0c0b09;--bar:#100e0b;--card:#15120e;--inset:#0e0c09;--ink:#ede4cf;--dim:#ab9f88;--line:#3a3020;--line2:#5e4b2c;--hair:#2a2318;--gold:#ebc67a;--red:#f58d79;--amber:#eeb04c;--okt:#9dd394;--ok:#8fbb7f;--trough:#2c2519;--fill:linear-gradient(170deg,#f2dc98,#d3a94f 45%,#b4873a 60%,#e2c06c);--onfill:#1b1104;--lab:#d2ab66;--is:#e0bb74;--il:#e0bb74aa;--ih:#120e09}
+.D.app{background:radial-gradient(80% 60% at 40% 30%,#1c1813,#0c0b09 70%)}
+.D .well{background:radial-gradient(90% 80% at 50% 35%,#1d1913,#0a0806 80%);box-shadow:0 .4cqw 1cqw #0009}
+.D .ok .ico{opacity:.62}.D .ok .rim{opacity:.7}
+.D .red .well{background:radial-gradient(90% 80% at 50% 45%,#5a170d,#140503 85%)}.D .amber .well{background:radial-gradient(90% 70% at 50% 100%,#4a2f0d,#15100a 75%)}
+.D .slot:hover .well{background:#2a2217}.D .on .well{box-shadow:0 0 0 .28cqw #fff1c9,0 0 2cqw #ffcf7c66}
+.D .price{color:#ffe7ad}.D .price .pi{color:#dcb15f}.D .miss{color:#c9bb9c}
+.D .way{border-color:#3a3020}.D .best{border-color:#a07a3e;background:#1a150d}
+.D .ihead{border-bottom-color:#8a6b38}.D .item{background:#0d0b08}.D .ov{background:#100d09f0}.D .open .bar{border-bottom-color:#5e4b2c}.D .ov dd{border-color:#2a2318}
+.D .ov .open dt,.D .ov dt{border-color:transparent}.D hr{background:linear-gradient(90deg,transparent,#c79a55,transparent)}.D .pill{border-color:#c79a55;background:#100d09}
+.D .main3 .on{color:#1b1104;background:linear-gradient(170deg,#f2dc98,#d3a94f 45%,#b4873a 60%,#e2c06c)}.D .disc{fill:url(#leaf)}.D .r strong{color:var(--gold)}

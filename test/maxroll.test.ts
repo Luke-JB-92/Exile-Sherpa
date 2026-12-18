@@ -80,7 +80,7 @@ describe.skipIf(names.length < 5)("Maxroll .build importer", () => {
     const taken = steps.slice(0, 5).map((s) => s.node!);
     const character: Build = { className: "Huntress", level: 30, passives: [...taken, steps[6].node!], skills: [], items: {}, stats: {}, statsFromPob: true };
     const r = rank({ character, stage: st, stageBuild: b, tree: treeInfo, tradeStats, league: "Standard", maxPerPanel: 20 });
-    expect(r.activities.map((a) => a.title)).toContain(`Spend 23 unspent passive points (next node: ${steps[5].name})`);
+    expect(r.activities).toContainEqual(expect.objectContaining({ title: "Spend 23 passive points", note: `next: ${steps[5].name}` }));
   });
 
   it("strips markup and splits Required / Optional (Early Mapping helmet)", () => {
@@ -113,9 +113,9 @@ describe.skipIf(names.length < 5)("Maxroll .build importer", () => {
     const { st, b } = at(60);
     const r = rank({ character, stage: st, stageBuild: b, tree: treeInfo, tradeStats, league: "Standard", maxPerPanel: 20 });
     const titles = r.activities.map((a) => a.title);
-    expect(titles).toContain("Get support gem Feeding Frenzy I for Wild Protector");
-    expect(titles).not.toContain("Get support gem Loyalty for Wild Protector");
-    expect(titles.some((t) => /^Spend 4 unspent passive points \(next node: .+\)$/.test(t))).toBe(true);
+    expect(titles).toContain("Get Feeding Frenzy I");
+    expect(titles).not.toContain("Get Loyalty");
+    expect(titles).toContain("Spend 4 passive points");
     // Helmet: pseudo resistance is met by cold res, the local ES lines are missing.
     const hel = r.gear.find((g) => g.slot === "Helmet")!;
     expect(hel.title).toMatch(/Energy Shield/);

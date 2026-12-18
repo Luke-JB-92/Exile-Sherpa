@@ -18,6 +18,8 @@ export interface Gap {
   cost: number;
   /** Short reason fragment, for example "cold res 14% under cap". */
   reason: string;
+  /** Activities: the detail under the title ("now 13"). */
+  note?: string;
   /** Trade filters that would close this gap (gear gaps). */
   filters?: TradeFilter[];
   /** Stats this gap is about (used to avoid repeating a stat in one slot line). */
@@ -34,6 +36,8 @@ export interface Recommendation {
   tier: Tier;
   score: number;
   title: string;
+  /** The detail under an activity's title ("now 13", "next: Catlike Agility"). */
+  note?: string;
   /** "How" line for gear: buy/trade/craft. */
   how?: string;
   url?: string;
@@ -225,7 +229,8 @@ export function detectGaps(ctx: RankContext): Gap[] {
       kind: "ascendancy",
       size: behind / 2,
       cost: 2,
-      reason: `Ascendancy trial: ${behind} point${behind === 1 ? "" : "s"} behind guide stage "${ctx.stage.label}"`,
+      reason: "Run an ascendancy trial",
+      note: `${behind} point${behind === 1 ? "" : "s"} behind the guide`,
     });
   }
   if (ctx.campaign && ctx.campaign.expected > ctx.campaign.received) {
@@ -236,7 +241,8 @@ export function detectGaps(ctx: RankContext): Gap[] {
       kind: "quest-bonus",
       size: missed / 2,
       cost: 3,
-      reason: `Missed permanent bonuses: ${ctx.campaign.received} of ${ctx.campaign.expected} through ${ctx.campaign.throughAct}`,
+      reason: "Get the permanent bonuses you missed",
+      note: `${ctx.campaign.received} of ${ctx.campaign.expected} through ${ctx.campaign.throughAct}`,
       how: ctx.campaign.missing?.length
         ? "The 1.0 log only shows skill books. Tick the rewards you already have; finish the others in earlier acts."
         : undefined,
@@ -272,9 +278,8 @@ export function detectGaps(ctx: RankContext): Gap[] {
           kind: g.support ? "missing-support" : "missing-gem",
           size: isMain ? 2 : g.support ? 1 : 0.8,
           cost: 1,
-          reason: g.support
-            ? `Get support gem ${g.name} for ${gd.mainSkill ?? "your main skill"}`
-            : `Get missing ${isMain ? "main " : ""}skill gem: ${g.name}`,
+          reason: `Get ${g.name}`,
+          note: g.support ? `support gem for ${gd.mainSkill ?? "your main skill"}` : isMain ? "your main skill gem" : "skill gem",
         });
       } else if (!g.support && g.level - have >= t.gemLevelGap) {
         gaps.push({
@@ -283,7 +288,8 @@ export function detectGaps(ctx: RankContext): Gap[] {
           kind: "gem-level",
           size: ((g.level - have) / 4) * (isMain ? 1.5 : 1),
           cost: 2,
-          reason: `Level ${g.name} to ${g.level} (now ${have}, guide: ${g.level})`,
+          reason: `Level ${g.name} to ${g.level}`,
+          note: `now ${have}`,
         });
       }
     }
@@ -302,7 +308,8 @@ export function detectGaps(ctx: RankContext): Gap[] {
       kind: "unspent-passives",
       size: Math.min(2, unspent / 3),
       cost: 1,
-      reason: `Spend ${unspent} unspent passive point${unspent === 1 ? "" : "s"} (${step ? `next node: ${step.name}` : "guide path"})`,
+      reason: `Spend ${unspent} passive point${unspent === 1 ? "" : "s"}`,
+      note: step ? `next: ${step.name}` : "follow the guide's path",
     });
   }
   if (gdTree.size > 0) {
@@ -314,7 +321,8 @@ export function detectGaps(ctx: RankContext): Gap[] {
         kind: "off-path-passives",
         size: Math.min(2, offPath / 10),
         cost: 4,
-        reason: `Respec ${offPath} passives that are off the guide's tree`,
+        reason: `Refund ${offPath} passives`,
+        note: "not on the guide's tree",
       });
     }
   }
@@ -328,11 +336,12 @@ export function detectGaps(ctx: RankContext): Gap[] {
       kind: "jewel-socket",
       size: Math.min(2, free),
       cost: 2,
-      reason: `Fill ${free} empty jewel socket${free === 1 ? "" : "s"}: ${jt.base === "Emerald" ? "an" : "a"} ${jt.base} with ${jt.wants.slice(0, 2).map((w) => w.text).join(" or ")}`,
+      reason: `Fill ${free} empty jewel socket${free === 1 ? "" : "s"}`,
+      note: `${jt.base === "Emerald" ? "an" : "a"} ${jt.base} with ${jt.wants.slice(0, 2).map((w) => w.text).join(" or ")}`,
     });
   const own = new Set((ch.jewels ?? []).map((j) => j.item.name));
   for (const u of jt?.uniques.filter((n) => !own.has(n)) ?? [])
-    gaps.push({ tier: 4, panel: "activity", kind: "guide-jewel", size: 1.5, cost: 4, reason: `Get ${u}: your guide sockets this unique jewel` });
+    gaps.push({ tier: 4, panel: "activity", kind: "guide-jewel", size: 1.5, cost: 4, reason: `Get ${u}`, note: "unique jewel your guide sockets" });
 
   // ---- Tier 4: gear targets --------------------------------------------
   for (const [slot, target] of Object.entries(gd.items)) {
@@ -451,7 +460,7 @@ export function rank(ctx: RankContext): RankResult {
     const uniqueGap = list.find((g) => g.kind === "unique");
     if (uniqueGap && target?.name) {
       priceEx = ctx.prices?.uniques[target.name];
-      how = `Buy ${target.name}${priceEx !== undefined ? `, ~${formatEx(priceEx)} (poe.ninja)` : " (price unknown offline)"}`;
+      how = `Buy ${target.name}${priceEx !== undefined ? `, ~${formatEx(priceEx, ctx.prices?.exPerDivine)} (poe.ninja)` : " (price unknown offline)"}`;
       url = buildTradeUrl({ league, unique: { name: target.name, baseType: target.baseType } });
     } else {
       const filters = dedupeFilters(list.flatMap((g) => g.filters ?? []));
@@ -472,7 +481,7 @@ export function rank(ctx: RankContext): RankResult {
   // Activities.
   const activities: Recommendation[] = gaps
     .filter((g) => g.panel === "activity")
-    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason, how: g.how ?? ACTIVITY_HOW[g.kind], ...(g.checklist ? { checklist: g.checklist } : {}) }));
+    .map((g) => ({ tier: g.tier, score: g.size / g.cost, title: g.reason, note: g.note, how: g.how ?? ACTIVITY_HOW[g.kind], ...(g.checklist ? { checklist: g.checklist } : {}) }));
   for (const g of topGear) {
     if (g.priceEx === undefined) continue;
     const need = g.priceEx - (t.currencyOnHandEx ?? 0);
@@ -480,7 +489,8 @@ export function rank(ctx: RankContext): RankResult {
     activities.push({
       tier: g.tier,
       score: 0.4 / Math.max(1, need / 10),
-      title: `Farm about ${formatEx(Math.max(1, need))} for the ${g.slot} upgrade`,
+      title: `Farm about ${formatEx(Math.max(1, need), ctx.prices?.exPerDivine)}`,
+      note: `for the ${g.slot} upgrade`,
       how: ACTIVITY_HOW.farm,
     });
   }
@@ -507,9 +517,33 @@ function dedupeFilters(filters: TradeFilter[]): TradeFilter[] {
   return [...m.values()];
 }
 
-export function formatEx(ex: number): string {
-  if (ex >= 100) return `${Math.round(ex)} ex`;
-  if (ex >= 10) return `${Math.round(ex)} ex`;
-  if (ex >= 1) return `${Math.round(ex * 10) / 10} ex`;
-  return `${Math.round(ex * 100) / 100} ex`;
+/** "30 ex", "3.3 ex", or divines from one divine up when the rate is known: "358 div". */
+export function formatEx(ex: number, exPerDivine?: number): string {
+  const [v, unit] = exPerDivine && ex >= exPerDivine ? [ex / exPerDivine, "div"] : [ex, "ex"];
+  return `${v >= 10 ? Math.round(v) : v >= 0.1 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100} ${unit}`;
+}
+
+/** The numbers behind the build, have against the guide's: passives, ascendancy, main skill and its support gems. */
+export function coreBuild(ctx: RankContext): { label: string; have: number; want: number }[] {
+  const { character: ch, stageBuild: gd, tree } = ctx;
+  const asc = allAscNodes(tree);
+  const starts = new Set(tree?.classStarts ?? []);
+  const treeNodes = (b: Build) => b.passives.filter((n) => !asc.has(n) && !starts.has(n)).length;
+  const steps = gd.passiveSteps?.filter((p) => p.node !== undefined) ?? [];
+  const mine = new Set(ch.passives);
+  const key = (n: string) => n.split(":")[0].toLowerCase().replace(/[^a-z0-9]/g, "");
+  const gems = new Map(ch.skills.flatMap((s) => s.gems).map((g) => [key(g.name), g.level]));
+  const group = gd.skills.find((s) => s.enabled && s.gems.some((g) => !g.support && g.name === gd.mainSkill));
+  const main = group?.gems.find((g) => !g.support && g.name === gd.mainSkill);
+  const supports = group?.gems.filter((g) => g.support && g.enabled) ?? [];
+  const skills = new Set(gd.skills.filter((s) => s.enabled).flatMap((s) => s.gems.filter((g) => !g.support && g.enabled).map((g) => key(g.name))));
+  return [
+    { label: "Passives", have: steps.length ? steps.filter((p) => mine.has(p.node!)).length : treeNodes(ch), want: steps.length || treeNodes(gd) },
+    { label: "Ascendancy", have: ascendancyPoints(ch, tree) ?? 0, want: ascendancyPoints(gd, tree) ?? 0 },
+    // Maxroll stages name gems without a level (stored as 1): count the skill gems you own instead.
+    main && main.level > 1
+      ? { label: main.name, have: gems.get(key(main.name)) ?? 0, want: main.level }
+      : { label: "Skill gems", have: [...skills].filter((n) => gems.has(n)).length, want: skills.size },
+    { label: "Support gems", have: supports.filter((g) => gems.has(key(g.name))).length, want: supports.length },
+  ].filter((x) => x.want > 0);
 }

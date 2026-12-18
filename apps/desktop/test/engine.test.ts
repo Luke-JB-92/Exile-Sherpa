@@ -28,7 +28,7 @@ describe("desktop engine", () => {
     const v = e.view();
     const ring2 = v.doll?.find((d) => d.slot === "Ring 2");
     expect(ring2).toMatchObject({ state: "survival", short: "cold res, life" });
-    expect(ring2?.bars[0]).toEqual({ label: "Cold res (total)", vals: "61 / 75%", pct: 81 });
+    expect(ring2?.bars[0]).toEqual({ label: "Cold resistance, total", vals: "61 of 75%", pct: 81 });
     expect(v.doll?.find((d) => d.slot === "Belt")).toMatchObject({ state: "mods", short: "Headhunter" });
     expect(v.recentVerdicts.map((x) => x.verdict)).toEqual(["Equip"]);
   });
@@ -150,6 +150,27 @@ describe("desktop engine", () => {
     expect(saved.at(-1)!.craft!.counts![first]).toBe(2);
   });
 
+  it("prices: a unique is live, a rare shows the price you typed, kept per slot", () => {
+    const saved: Persisted[] = [];
+    const e = new Engine(emptyPersisted(), { save: (p) => saved.push(structuredClone(p)), emit: () => {} });
+    [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
+    e.useCode(demo("character.txt"), "character");
+    e.setPrices({ uniques: { Headhunter: 91000 }, currency: { "Exalted Orb": 1, "Chaos Orb": 12 }, exPerDivine: 254 });
+    const slot = (n: string) => e.view().doll!.find((d) => d.slot === n)!;
+    expect(slot("Belt").price).toMatchObject({ how: "buy", text: "358 div", key: undefined });
+    expect(slot("Boots").price).toMatchObject({ how: "chance", text: expect.stringMatching(/^1 in \d+$/) });
+    const ring = slot("Ring 2").price!;
+    expect(ring).toMatchObject({ how: "buy", text: "?", advice: { pick: "look" } });
+    e.command({ type: "price:seen", key: ring.key!, ex: 30 });
+    e.command({ type: "price:seen", key: "junk", ex: -1 });
+    expect(slot("Ring 2").price).toMatchObject({ text: "30 ex", seen: 30, advice: { pick: "buy" } });
+    expect(sanitizePersisted(JSON.parse(JSON.stringify(saved.at(-1)))).seenPrices).toEqual({ [ring.key!]: 30 });
+    e.command({ type: "craft:pick", slot: "Ring 2" });
+    expect(e.view().craft!.check).toMatchObject({ finished: { seen: 30 }, craft: { title: expect.stringMatching(/^1 in /) }, advice: { pick: "buy" } });
+    e.command({ type: "price:seen", key: ring.key! });
+    expect(slot("Ring 2").price!.text).toBe("?");
+    expect(e.view().core!.map((c) => c.label)).toEqual(["Passives", "Ascendancy", "Lightning Arrow", "Support gems"]);
+  });
   it("ignores unrelated clipboard text and respects the watch toggle", () => {
     const { e } = makeEngine();
     expect(e.onClipboard("hello")).toBe("ignored");

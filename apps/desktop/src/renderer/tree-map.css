@@ -1,17 +1,21 @@
 /* Passive map, shared by the Tree tab and the overlay's find-it card. Sizes are set in the SVG (tree units). */
-.tree-map .e { stroke: #2c313b; }
-.tree-map .e.s1 { stroke: #ece7da; }
-.tree-map .e.s2 { stroke: #9c8048; }
-.tree-map .e.s3 { stroke: #e0b866; }
-.tree-map .e.s4 { stroke: #ef8a80; }
-.tree-map .n { fill: #2a2e36; stroke: #4a505c; }
-.tree-map .n.s1 { fill: #ece7da; stroke: #ece7da; }
-.tree-map .n.s2 { fill: #14161a; stroke: #9c8048; }
-.tree-map .n.s3 { fill: #e0b866; stroke: #e0b866; }
-.tree-map .n.s4 { fill: #ef8a80; stroke: #ef8a80; }
-.tree-map .halo { fill: none; stroke: #e0b866; opacity: 0.7; }
-.tree-map .lbl { fill: #9a9ca3; font-family: Inter, "Segoe UI", sans-serif; paint-order: stroke; stroke: #14161a; stroke-width: 0.3em; }
-.tree-map .lbl.s3 { fill: #e0b866; }
-.tree-map .lbl.s1 { fill: #ece7da; }
-.tree-map .lbl.s4 { fill: #ef8a80; }
-.tree-map .lbl.focus { fill: #e0b866; font-weight: 600; }
+.tree-map { background: radial-gradient(75% 75% at 50% 50%, #3b362c, #1d1a15 60%, #0e0c09); }
+.tree-map .rings { fill: none; stroke: var(--gold); stroke-opacity: 0.2; }
+.tree-map .ray { fill: none; stroke: var(--gold); }
+.tree-map .e { stroke: #4b4436; }
+.tree-map .e.s1 { stroke: #e9c777; }
+.tree-map .e.s2 { stroke: #a8834a; }
+.tree-map .e.s3 { stroke: var(--gold); }
+.tree-map .e.s4 { stroke: var(--red); }
+.tree-map .n { fill: #1b1813; stroke: #5c533f; }
+.tree-map .in { fill: none; }
+.tree-map .n.s2 { stroke: #a8834a; }
+.tree-map .n.s3 { stroke: var(--gold); }
+.tree-map .n.s4 { fill: #5a1c12; stroke: var(--red); }
+.tree-map .n:is(.s1, .focus) { fill: url(#leaf); stroke: #3b290c; }
+.tree-map .in { fill: none; }
+.tree-map .lbl { fill: #9d927c; font-family: var(--body); paint-order: stroke; stroke: #14110d; stroke-width: 0.24em; }
+.tree-map .lbl:is(.s1, .s2) { fill: var(--ink); }
+.tree-map .lbl.s3 { fill: var(--gold); }
+.tree-map .lbl.s4 { fill: var(--red); }
+.tree-map .lbl.focus { fill: var(--gold); font-family: var(--disp); }

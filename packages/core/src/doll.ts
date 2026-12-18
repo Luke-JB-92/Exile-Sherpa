@@ -1,8 +1,10 @@
 // The gear "paper doll" of the main window: one entry per slot, built from the ranker's gaps.
 import type { Build, Item, Mod } from "./types.js";
 import { DEFAULT_THRESHOLDS } from "./types.js";
-import { STAT_LABEL, modContributions, modLabel, type StatKey } from "./mods.js";
+import { STAT_LABEL, makeMod, modContributions, modLabel, type StatKey } from "./mods.js";
 import { craftKind, craftSteps } from "./craft.js";
+import { wantName, type CraftWant } from "./craftPlan.js";
+import { buildTradeUrl, filterForMod, resFilter, type TradeFilter } from "./trade.js";
 import { findStatMod, formatEx, meetsTarget, type Gap, type RankContext, type Recommendation } from "./rank.js";
 import { priorityMod } from "./maxroll.js";
 
@@ -32,7 +34,13 @@ export interface DollSlot {
   /** Crafting assistant: next currency steps on the equipped item, when it falls short and can be crafted. */
   craftSteps?: string[];
   /** What this slot still misses, for the vendor search: survival stats, or guide mod templates. */
-  wants?: { template?: string; stat?: StatKey; required: boolean }[];
+  wants?: CraftWant[];
+  /** Everything the guide wants on this slot, met or not, for judging another item for it. min: the value that counts as done. */
+  targets?: CraftWant[];
+  /** What the slot still lacks, one short name each ("life", "cold resistance"). */
+  missing?: string[];
+  /** The finished item for this slot: what to look for ("Life 56+, cold resistance 27%+") and the trade search for it. */
+  finished?: { text: string; url: string };
 }
 
 const tooltipOf = (mine: Item | undefined): DollSlot["tooltip"] =>
@@ -59,7 +67,7 @@ function beltSlot(slot: string, ch: Build, gd: Build): DollSlot {
     for (const m of target.mods.filter((x: Mod) => x.kind !== "enchant" && x.kind !== "rune" && x.kind !== "implicit" && (x.values[0] ?? 0) > 0)) {
       const have = findStatMod(mine, m)?.values[0] ?? 0;
       if (have >= m.values[0]) continue;
-      bars.push({ label: cap(modLabel(m)), vals: `${have} / ${m.values[0]}${m.template.includes("%") ? "%" : ""}`, pct: pct(have, m.values[0]) });
+      bars.push({ label: cap(wantName(m)), vals: `${have} of ${m.values[0]}${m.template.includes("%") ? "%" : ""}`, pct: pct(have, m.values[0]) });
     }
     if (!mine) short = `guide: ${target.baseType}`;
     else if (bars.length) short = bars.map((b) => b.label.toLowerCase()).slice(0, 2).join(", ");
@@ -91,6 +99,25 @@ const lineText = (l: string) =>
       .replace(/ # to #/, ""),
   );
 
+/** The guide's item for this slot at 80% of its numbers, plus the survival stats it has to carry: text and trade search. */
+function finishedItem(ctx: RankContext, slot: string, survival: Gap[]): DollSlot["finished"] {
+  const target = ctx.stageBuild.items[slot];
+  const league = ctx.league ?? "Standard";
+  if (target?.rarity === "Unique") return { text: target.name ?? target.baseType, url: buildTradeUrl({ league, unique: { name: target.name ?? target.baseType, baseType: target.baseType } }) };
+  const filters: TradeFilter[] = [];
+  const text: string[] = [];
+  const add = (name: string, f: TradeFilter | undefined, unit: string) => {
+    if (!f || filters.some((x) => x.id === f.id)) return;
+    filters.push(f);
+    text.push(`${name}${f.min !== undefined ? ` ${f.min}${unit}+` : ""}`);
+  };
+  for (const m of target?.mods ?? [])
+    if (m.kind === "explicit" || m.kind === "crafted" || m.kind === "pseudo") add(wantName(m), filterForMod(m, ctx.tradeStats ?? {}), m.template.includes("%") ? "%" : "");
+  // A stat the guide's item for this slot doesn't carry: any useful roll of it.
+  for (const k of survival.flatMap((g) => g.stats ?? [])) add(wantName({ stat: k }), resFilter(k, k.endsWith("Res") ? 20 : 40), k.endsWith("Res") ? "%" : "");
+  return filters.length ? { text: cap(text.slice(0, 6).join(", ")), url: buildTradeUrl({ league, slot, filters }) } : undefined;
+}
+
 export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]): DollSlot[] {
   const t = { ...DEFAULT_THRESHOLDS, ...ctx.thresholds };
   const ch = ctx.character;
@@ -117,25 +144,32 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
         const have = ch.stats[key] ?? 0;
         const isRes = key.endsWith("Res");
         const want = isRes ? Math.min(t.resCap, gd.stats[key] ?? t.resCap) : (gd.stats[key] ?? 0);
-        bars.push({ label: `${cap(STAT_LABEL[k as StatKey])} (total)`, vals: `${Math.round(have)} / ${Math.round(want)}${isRes ? "%" : ""}`, pct: pct(have, want) });
+        bars.push({ label: `${cap(wantName({ stat: k as StatKey }))}, total`, vals: `${Math.round(have)} of ${Math.round(want)}${isRes ? "%" : ""}`, pct: pct(have, want) });
       }
     }
     const wants: NonNullable<DollSlot["wants"]> = survival.flatMap((g) => (g.stats ?? []).map((stat) => ({ stat, required: true })));
+    const targets: CraftWant[] = wants.map((w) => ({ ...w, min: 1 }));
+    const lacks: CraftWant[] = [...wants];
     const missingStats = new Set<StatKey>(survival.flatMap((g) => g.stats ?? []));
     const wantMod = (m: Mod, required = true) => {
       wants.push({ template: m.template, required });
+      if (required && !meetsTarget(mine, m)) lacks.push({ template: m.template, required });
       if (required) for (const k of Object.keys(modContributions(m)) as StatKey[]) missingStats.add(k);
     };
+    // Same 60% rule as meetsTarget; a guide line without a number only has to be there.
+    const aim = (m: Mod, required = true) => m.kind !== "implicit" && targets.push({ template: m.template, required, ...(required ? { min: Math.max(0, 0.6 * (m.values[0] ?? 0)) } : {}) });
     const checks: DollSlot["checks"] = [];
     if (target?.rarity === "Unique") checks.push({ text: `Guide unique: ${target.name}`, met: mine?.name === target.name });
     if (guide && !guide.unique) {
       for (const l of guide.required) {
         const m = priorityMod(l);
+        if (m) aim(m);
         if (m) checks.push({ text: lineText(l), met: meetsTarget(mine, m) });
         if (m && !meetsTarget(mine, m)) wantMod(m);
       }
       for (const l of guide.optional) {
         const m = priorityMod(l);
+        if (m) aim(m, false);
         checks.push({ text: lineText(l), met: !!m && meetsTarget(mine, m), optional: true });
         if (m && !meetsTarget(mine, m)) wantMod(m, false);
       }
@@ -143,17 +177,20 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
       for (const m of target.mods.filter((x: Mod) => x.kind !== "enchant" && x.kind !== "rune" && (x.values[0] ?? 0) > 0)) {
         const have = findStatMod(mine, m)?.values[0] ?? 0;
         const want = m.values[0];
+        aim(m);
         if (have >= want) continue;
         wantMod(m);
-        bars.push({ label: `${cap(modLabel(m))} on this slot`, vals: `${have} / ${want}${m.template.includes("%") ? "%" : ""}`, pct: pct(have, want) });
+        bars.push({ label: cap(wantName(m)), vals: `${have} of ${want}${m.template.includes("%") ? "%" : ""}`, pct: pct(have, want) });
       }
     }
 
     const rec = gear.find((r) => r.slot === slot);
     const wantsUnique = target?.rarity === "Unique" && mine?.name !== target.name;
+    const missing = wantsUnique ? [target!.name ?? target!.baseType] : [...new Set(lacks.map(wantName))];
+    const finished = state === "ok" ? undefined : finishedItem(ctx, slot, survival);
     const buy =
       state !== "ok" && rec?.url
-        ? { label: wantsUnique ? `Buy ${target!.name}${rec.priceEx !== undefined ? `, ~${formatEx(rec.priceEx)}` : ""}` : "Trade search", url: rec.url }
+        ? { label: wantsUnique ? `Buy ${target!.name}${rec.priceEx !== undefined ? `, ~${formatEx(rec.priceEx, ctx.prices?.exPerDivine)}` : ""}` : "Trade search", url: finished?.url ?? rec.url }
         : undefined;
     const craftable = !wantsUnique && mine && target && (mine.baseType === target.baseType || mine.rarity === "Normal" || mine.rarity === "Magic");
 
@@ -175,6 +212,9 @@ export function gearDoll(ctx: RankContext, gaps: Gap[], gear: Recommendation[]):
         : undefined,
       buy,
       wants,
+      targets,
+      missing,
+      finished,
       craft: state !== "ok" && craftable ? `or craft on your ${mine!.baseType}` : undefined,
       craftSteps: state !== "ok" && mine && !wantsUnique ? craftSteps(mine, craftKind(slot, mine.baseType), [...missingStats]) : undefined,
     };

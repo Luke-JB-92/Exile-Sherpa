@@ -114,7 +114,7 @@ describe("map and endgame routes", () => {
     const p = craftPlan(rare, vestBase, [{ stat: "fireRes", required: true }], data, "safe");
     expect(cur(p)[0]).toBe("Blazing Flux");
     expect(p.suffixes[0]).toMatchObject({ state: "planned", step: 1, text: "+20% to Cold Resistance → fire resistance" });
-    expect(p.steps.some((s) => s.text.includes("aiming for"))).toBe(false); // no Exalted Orb for fire res any more
+    expect(p.steps.some((s) => s.text.includes("can still roll"))).toBe(false); // no Exalted Orb for fire res any more
     // cold res wanted too: no flux, it would destroy a wanted mod
     const both = craftPlan(rare, vestBase, [{ stat: "fireRes", required: true }, { stat: "coldRes", required: true }], data, "safe");
     expect(cur(both)).not.toContain("Blazing Flux");

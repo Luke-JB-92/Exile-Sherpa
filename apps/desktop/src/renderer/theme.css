@@ -1,0 +1,38 @@
+/* Colours, fonts and engraved frames, shared by the main window and the overlay. Own drawings (art/), no game art. */
+@import "@fontsource/marcellus/latin-400.css";
+@import "@fontsource/marcellus-sc/latin-400.css";
+@import "@fontsource/alegreya-sans/latin-400.css";
+@import "@fontsource/alegreya-sans/latin-500.css";
+@import "@fontsource/alegreya-sans/latin-700.css";
+:root {
+  --bar: #100e0b;
+  --card: #15120e;
+  --inset: #0e0c09;
+  --ink: #ede4cf;
+  --dim: #ab9f88;
+  --line: #3a3020;
+  --line2: #5e4b2c;
+  --hair: #2a2318;
+  --gold: #ebc67a;
+  --red: #f58d79;
+  --amber: #eeb04c;
+  --ok: #8fbb7f;
+  --okt: #9dd394;
+  --core: #8db4d6;
+  --trough: #2c2519;
+  --stroke: #e0bb74;
+  --on-gold: #1b1104;
+  --leaf: linear-gradient(170deg, #f2dc98, #d3a94f 45%, #b4873a 60%, #e2c06c);
+  --disp: Marcellus, Georgia, serif;
+  --body: "Alegreya Sans", "Segoe UI", sans-serif;
+  --corner-gold: url(./art/corner-gold.svg);
+  --corner-red: url(./art/corner-red.svg);
+  --corner-amber: url(./art/corner-amber.svg);
+  --corner-dim: url(./art/corner-dim.svg);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+ul, ol, dl, dd, p, h1, h2, h3, fieldset { margin: 0; padding: 0; border: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { border: 0; background: none; padding: 0; cursor: pointer; }
+em { font-style: normal; }

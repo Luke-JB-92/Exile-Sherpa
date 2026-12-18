@@ -2,6 +2,15 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## Unreleased
+
+- New look for every tab and the in-game overlay: an engraved star chart with gold frames. The gear grid now grows and shrinks with the window.
+- Prices in the gear grid. Each slot that needs work shows what closing the gap takes: a sure craft with its cost, a rough chance per orb, or the price to buy. Uniques use live poe.ninja prices. Rares have no public price feed, so you open the trade search and type in the cheapest one you saw.
+- Price check on the Crafting tab: what the pasted item is worth now, what a finished one costs, and how likely it is to craft it yourself, with one line on whether to buy or craft.
+- The stage path and your core build (passives, ascendancy, main skill, support gems) are on top of Augury, Crafting and Tree.
+- "Before the next stage, do" is one list of the next six steps, gear included, with prices.
+- Settings > About has a button to check for a new version.
+
 ## 0.15.2 (2026-12-18)
 
 - Loot filter: the game no longer rejects the filter when a guide gives a unique's own name as its base (for example "Hyrri's Ire"). Augury now writes only real base names.

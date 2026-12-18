@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Engine, emptyPersisted } from "../src/main/engine";
-import { overlayText, shortStep } from "../src/renderer/overlayText";
+import { gearTitle, overlayText } from "../src/renderer/overlayText";
 
 const demo = (f: string) => readFileSync(join(__dirname, "../demo", f), "utf8");
 
@@ -10,8 +10,8 @@ describe("overlay text", () => {
   it("empty app: asks for guide and character, no chip", () => {
     const e = new Engine(emptyPersisted(), { save: () => {}, emit: () => {} });
     expect(overlayText(e.view())).toEqual({
-      gaps: "",
-      next: "Load your guide and character in the app",
+      gaps: 0,
+      next: { text: "Load your guide and character in the app" },
       who: "",
       town: undefined,
       item: undefined,
@@ -19,25 +19,27 @@ describe("overlay text", () => {
       notice: undefined,
     });
   });
-  it("demo: next step in one line, do next / upgrade / last item when expanded", () => {
+  it("demo: the most urgent item in one line, do / gear / skill when expanded", () => {
     const e = new Engine(emptyPersisted(), { save: () => {}, emit: () => {} });
     [1, 2, 3].forEach((n) => e.useCode(demo(`guide-stage-${n}.txt`), "stage"));
     e.useCode(demo("character.txt"), "character");
     e.checkItem(demo("ring-upgrade.txt"));
     const v = e.view();
     const t = overlayText(v);
-    expect(t.next).toBe(shortStep(v.ranking!.activities[0].title));
-    expect(t.gaps).toMatch(/^\d+ gaps$/);
-    expect(t.rows.map((r) => r.label)).toEqual(["Next", "Upgrade"]);
-    expect(t.rows[1].sub).toBe(`then ${shortStep(v.ranking!.gear[1].title)}`);
+    expect(t.next).toEqual({ text: "Ring 2: cold resistance and life", price: undefined }); // survival comes first; no price typed yet
+    expect(t.gaps).toBe(6);
+    expect(t.rows.map((r) => r.label)).toEqual(["Do", "Gear", "Skill"]);
+    expect(t.rows[2]).toEqual({ label: "Skill", text: "Get Lightning Penetration", sub: "support gem for Lightning Arrow" });
     // the copied item goes to the item pill
-    expect(t.item).toEqual({ kind: "EQUIP", name: "Storm Spiral → Ring 2", why: "fills cold res gap (+62%, cap reached)", tone: "green" });
-    expect(t.who).toMatch(/^Lv \d+ · /);
+    expect(t.item).toEqual({ kind: "Equip", name: "Storm Spiral", why: "Ring 2: fills cold res gap (+62%, cap reached), adds 68 life (guide target 70+)", tone: "green" });
+    expect(t.who).toBe("Level 58 of 65");
   });
-  it("short steps for the overlay", () => {
-    expect(shortStep('Ascendancy trial: 2 points behind guide stage "Campaign"')).toBe("Ascendancy trial · 2 points behind");
-    expect(shortStep("Weapon 1: no skill levels, no increased Physical Damage +1 more")).toBe("Weapon 1 · needs skill levels, increased Physical Damage +1");
-    expect(shortStep("Helmet: no life (guide: 40), low evasion (20 vs 60)")).toBe("Helmet · life, low evasion".replace("life", "needs life"));
+  it("gear titles: two missing stats by name, more as a count", () => {
+    const doll = (missing: string[]) => [{ slot: "Weapon 1", missing }] as never;
+    expect(gearTitle({ slot: "Weapon 1", title: "x" }, doll(["life", "evasion"]))).toBe("Weapon: life and evasion");
+    expect(gearTitle({ slot: "Weapon 1", title: "x" }, doll(["a", "b", "c", "d"]))).toBe("Weapon: a, b and 2 more");
+    expect(gearTitle({ slot: "Weapon 1", title: "x" }, doll([]))).toBe("x");
+    expect(gearTitle({ slot: "Weapon 1", title: "x" }, doll(["cold resistance", "fire resistance"]))).toBe("Weapon: cold and fire resistance");
   });
   it("town: a PoB reminder until the character is refreshed", () => {
     const e = new Engine(emptyPersisted(), { save: () => {}, emit: () => {} });
