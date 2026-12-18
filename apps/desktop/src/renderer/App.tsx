@@ -1511,7 +1511,7 @@ function LooksPanel({ s, at }: { s: ViewState; at: number }) {
               {!found.length && <li className="more muted">No look matches.</li>}
             </ul>
             <p className="muted">
-              {found.length} of {effects.length} looks. The game's sounds 1-16 can't play here; you hear them in game.
+              {found.length} of {effects.length} looks. The game's sounds 1-16 can't play here. To hear one, give it to a common drop such as Gold, press the filter's reload button under Options &gt; UI in game, and kill a few monsters.
             </p>
           </div>
         </div>
