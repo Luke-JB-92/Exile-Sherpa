@@ -124,7 +124,8 @@ export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, dat
   };
   // Campaign drops come from zones near your level; in maps a base needs the item level for top mods.
   const ilvl = `ItemLevel >= ${st.min >= ENDGAME_AREA ? craftMinItemLevel : Math.max(1, st.min - 5)}`;
-  const items = Object.entries(st.build.items).filter(([slot]) => !/^(Flask|Charm|Jewel)/.test(slot));
+  // Guides sometimes give a unique's own name as its base; the game rejects the whole filter for an unknown BaseType.
+  const items = Object.entries(st.build.items).filter(([slot, i]) => !/^(Flask|Charm|Jewel)/.test(slot) && data.classOf(i.baseType));
   // Preview examples avoid the guide's own bases: those match the gold rule first.
   const named = new Set(items.map(([, i]) => i.baseType));
   const other = (type: string, ok: (b: string) => boolean = () => true) => data.basesOfType?.(type).find((b) => !named.has(b) && ok(b));
@@ -171,7 +172,7 @@ export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, dat
       out.push({ rule: "uniques", why: "base of a unique your guide uses", conds: ["Rarity Unique", `BaseType == ${q(g.xs)}`], actions: g.key, guide: true, example: { name: g.xs[0], kind: "Unique" } });
   }
   if (rules.flasks) {
-    const bases = [...new Set(Object.entries(st.build.items).filter(([slot, i]) => /^(Flask|Charm)/.test(slot) && i.rarity !== "Unique").map(([, i]) => i.baseType))];
+    const bases = [...new Set(Object.entries(st.build.items).filter(([slot, i]) => /^(Flask|Charm)/.test(slot) && i.rarity !== "Unique" && data.classOf(i.baseType)).map(([, i]) => i.baseType))];
     if (bases.length) out.push({ rule: "flasks", why: "your guide's flask or charm", conds: ["Rarity Normal Magic", `BaseType == ${q(bases)}`], guide: true, example: { name: bases[0], kind: "Magic" } });
   }
   if (rules.gems) {

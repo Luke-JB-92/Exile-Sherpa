@@ -10,7 +10,8 @@ const build = (items: Record<string, Item>, mainSkill?: string, gemLevel = 0) =>
 const data = {
   defenceBase: (b: string) => ({ "Silk Robe": [0, 0, 60], "Wrapped Cap": [0, 0, 20], "Leather Vest": [0, 40, 0] })[b],
   skillWeapons: (s: string) => ({ "Ice Shot": ["Bow"], Spark: undefined })[s],
-  classOf: (b: string) => ({ "Gemini Bow": "Bow", "Withered Wand": "Wand" })[b],
+  // Every name is a real base here except a unique's own name.
+  classOf: (b: string) => ({ "Gemini Bow": "Bow", "Withered Wand": "Wand" })[b] ?? (b === "Hyrri's Ire" ? undefined : "Other"),
 };
 const stage = (id: string, level: number, source?: "maxroll") => ({ id, label: id, level, code: "", source });
 
@@ -54,6 +55,12 @@ describe("loot filter", () => {
     expect(out).toContain('BaseType == "Medium Life Flask" "Thawing Charm"');
     expect(out).toContain('BaseType == "Uncut Skill Gem"\n\tGemLevel >= 11');
     expect(out).toContain('Class == "Augment"\n\tBaseType == "Storm Rune" "Iron Rune"');
+  });
+  it("blocks: skip names that aren't real bases (a guide giving a unique's own name)", () => {
+    const b = build({ "Body Armour": item("Hyrri's Ire", "Unique"), Helmet: item("Hyrri's Ire"), Gloves: item("Skull Gloves", "Unique") });
+    const out = lootFilterBlocks([{ label: "Maps", min: 65, build: b }], DEFAULT_FILTER_RULES, data);
+    expect(out).not.toContain("Hyrri's Ire");
+    expect(out).toMatch(/Rarity Unique\n\tBaseType == "Skull Gloves"/);
   });
   it("rules: preview examples come from the guide, gold for what it names", () => {
     const b = build({ "Body Armour": item("Silk Robe"), Belt: item("Heavy Belt", "Unique") }, "Ice Shot", 9);
