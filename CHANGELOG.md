@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.16.1 (2026-12-18)
 
 - **Trade searches find more.** They now include instant buyout listings; before, they only showed sellers who were online for in-person trades. With 4 or more wanted mods an item needs most of them, not all. Searches for gear you want to wear leave out items above your level. Weapons and off hands search their own category.
 - **Fixed:** evasion, armour, accuracy, attack speed and spirit searches could look for a version of the mod that the item type can't have. Searches for magic flasks and charms used the full item name.

@@ -6,7 +6,7 @@
 
 A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Augury compares your character with it. It tells you what to do next, which gear slot to fix first, what that costs, and what to do with any item you copy in game.
 
-**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.16.0 installer](https://www.virustotal.com/gui/file/0f49af3ca535e510db587ab0ffd9fe004e617623a3141bcccc9ae4cec458e756)
+**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.16.1 installer](https://www.virustotal.com/gui/file/51b4c8d67b2c1986131335d085c634f27dbacb905fb94e7cd8250310a160d5a8)
 
 ![Pressing Ctrl+C on items in game: a ring gets Equip because it adds 62% cold resistance, a plain Sapphire Ring gets Craft, a weak ring gets Disenchant](docs/img/demo.gif)
 
@@ -47,7 +47,7 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
 - **Prices each gap.** A slot that needs work shows what closing the gap takes:
   - the cost, when a craft works every time;
   - a rough chance per orb ("1 in 19") when it takes luck. The game hides how common each mod is, so Augury counts every mod the same;
-  - the price to buy it. Uniques use live [poe.ninja](https://poe.ninja) prices. Rares have no public price feed, so Augury opens a trade search with the stats you need and you type in the cheapest one you saw, in the currency it was listed for. Its worth follows the live rates.
+  - the price to buy it. Uniques use live [poe.ninja](https://poe.ninja) prices. Rares have no public price feed, so Augury opens a trade search (instant buyout and in person) for the stats you need, on items you can already wear. You type in the cheapest one you saw, in the currency it was listed for. Its worth follows the live rates.
 - **Vendor search.** A search string with what this stage still misses: strict (only the guide's mods) or broad (any useful stat for levelling). Paste it into a vendor window's search box and matching items light up.
 - **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **Equip**, **Sell**, **Craft**, **Salvage**, **Disenchant**, **Vendor** or **Keep**, with the reasons:
   - It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills.
