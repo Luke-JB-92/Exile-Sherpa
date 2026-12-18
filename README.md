@@ -93,7 +93,7 @@ Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 ## FAQ
 
 **Windows SmartScreen warns about the app.**
-The app isn't code-signed. Click "More info", then "Run anyway". Each release's installer is checked on VirusTotal (link at the top; the SHA-256 is in `SHA256SUMS.txt` on the release). The source is all here, and you can build it yourself (see [DEVELOPING.md](DEVELOPING.md)).
+The app isn't code-signed. Click "More info", then "Run anyway". Each release's installer is checked on VirusTotal (link at the top; the SHA-256 is in `SHA256SUMS.txt` on the release). For 0.16.1, 1 of 63 scanners flags it: Rising, with an AI-based guess (`Trojan.Kryptik@AI`). It's probably a false alarm; the other 62 find nothing. The source is all here, and you can build it yourself (see [DEVELOPING.md](DEVELOPING.md)).
 
 **Can I get banned for using it?**
 Augury does only what GGG's tool rules allow: it reads the clipboard once per key press and reads the game's log file. It never touches the game itself. No third-party tool can promise anything on GGG's behalf, though.
