@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { CraftSlot } from "@exile-sherpa/core";
 import type { CraftView, SherpaCommand, ViewState } from "../shared/types";
 import { SlotPic } from "./art";
-import { PANEL, box } from "./panel";
+import { PANEL, box, onTarget } from "./panel";
 import { PriceInput } from "./price";
 
 const send = (cmd: SherpaCommand) => window.sherpa.send(cmd);
@@ -229,7 +229,7 @@ function PickWorn({ s }: { s: ViewState }) {
             return (
               <button
                 key={d.slot}
-                className={["slot", d.state, at[2] < 150 && "small", on && "on"].filter(Boolean).join(" ")}
+                className={["slot", d.state, onTarget(d) && "hit", at[2] < 150 && "small", on && "on"].filter(Boolean).join(" ")}
                 style={box(at)}
                 title={d.slot}
                 aria-label={d.slot}

@@ -161,12 +161,20 @@ describe("desktop engine", () => {
     expect(slot("Boots").price).toMatchObject({ how: "chance", text: expect.stringMatching(/^1 in \d+$/) });
     const ring = slot("Ring 2").price!;
     expect(ring).toMatchObject({ how: "buy", text: "?", advice: { pick: "look" } });
-    e.command({ type: "price:seen", key: ring.key!, ex: 30 });
-    e.command({ type: "price:seen", key: "junk", ex: -1 });
-    expect(slot("Ring 2").price).toMatchObject({ text: "30 ex", seen: 30, advice: { pick: "buy" } });
-    expect(sanitizePersisted(JSON.parse(JSON.stringify(saved.at(-1)))).seenPrices).toEqual({ [ring.key!]: 30 });
+    e.command({ type: "price:seen", key: ring.key!, price: { n: 30, cur: "Exalted Orb" } });
+    e.command({ type: "price:seen", key: "junk", price: { n: -1, cur: "Exalted Orb" } });
+    e.command({ type: "price:seen", key: "junk", price: { n: 1, cur: "toString" } });
+    expect(slot("Ring 2").price).toMatchObject({ text: "30 ex", seen: { n: 30, cur: "Exalted Orb" }, advice: { pick: "buy" } });
+    expect(sanitizePersisted(JSON.parse(JSON.stringify(saved.at(-1)))).seenPrices).toEqual({ [ring.key!]: { n: 30, cur: "Exalted Orb" } });
     e.command({ type: "craft:pick", slot: "Ring 2" });
-    expect(e.view().craft!.check).toMatchObject({ finished: { seen: 30 }, craft: { title: expect.stringMatching(/^1 in /) }, advice: { pick: "buy" } });
+    expect(e.view().craft!.check).toMatchObject({ finished: { seen: { n: 30 } }, craft: { title: expect.stringMatching(/^1 in /) }, advice: { pick: "buy" } });
+    // Typed in chaos: its worth follows the rate, and without one it shows as typed.
+    e.command({ type: "price:seen", key: ring.key!, price: { n: 2, cur: "Chaos Orb" } });
+    expect(slot("Ring 2").price!.text).toBe("24 ex");
+    e.setPrices({ uniques: {}, currency: { "Exalted Orb": 1, "Chaos Orb": 20 }, exPerDivine: 254 });
+    expect(slot("Ring 2").price!.text).toBe("40 ex");
+    e.setPrices({ uniques: {}, currency: {} });
+    expect(slot("Ring 2").price).toMatchObject({ text: "2 chaos", advice: { pick: "look" } });
     e.command({ type: "price:seen", key: ring.key! });
     expect(slot("Ring 2").price!.text).toBe("?");
     expect(e.view().core!.map((c) => c.label)).toEqual(["Passives", "Ascendancy", "Lightning Arrow", "Support gems"]);

@@ -14,7 +14,7 @@ const CHARMS = ["Charm 1", "Charm 2", "Charm 3"];
 
 export interface DollSlot {
   slot: string;
-  /** survival: tier 1 gap (red); mods: guide mods or unique missing (green); ok: on target (grey). */
+  /** survival: tier 1 gap (red); mods: guide mods or unique missing (amber); ok: nothing missing (green when you wear an item the guide covers). */
   state: "survival" | "mods" | "ok";
   /** One short line for the tile ("cold res, life", "Headhunter", "on target"). */
   short: string;

@@ -5,7 +5,7 @@ import logoUrl from "../../branding/logo.svg";
 import { Gradients, Mark, SlotPic, Sun } from "./art";
 import { CraftingTab } from "./crafting";
 import { KIND, SLOT_NAME, gearTitle, keyLabel } from "./overlayText";
-import { PANEL, box } from "./panel";
+import { PANEL, box, onTarget, type Doll } from "./panel";
 import { PriceInput } from "./price";
 import { TreeTab } from "./tree";
 
@@ -228,7 +228,8 @@ function PobPrompt({ summary }: { summary: string }) {
   );
 }
 
-const STATE_TEXT = { survival: "survival gap", mods: "guide mods missing", ok: "on target" } as const;
+const STATE_TEXT = { survival: "survival gap", mods: "guide mods missing", ok: "nothing needed" } as const;
+const stateText = (d: Doll) => (onTarget(d) ? "on target" : STATE_TEXT[d.state]);
 type V = ViewState["recentVerdicts"][number];
 type Slot = NonNullable<ViewState["doll"]>[number];
 
@@ -312,19 +313,20 @@ function EquipPanel({ s, cur, pick }: { s: ViewState; cur: string; pick: (slot: 
         const name = SLOT_NAME[d.slot] ?? d.slot;
         const n = d.missing?.length ?? 0;
         const miss = d.state === "ok" ? undefined : n > 1 ? `${n} missing` : (d.missing?.[0] ?? d.short);
-        const cls = ["slot", d.state, at[2] < 150 && "small", d.slot === "Belt" && "belt", d.slot === cur && "on", at[0] > 600 && "tip-left", at[1] > 450 && "tip-up"];
+        const cls = ["slot", d.state, onTarget(d) && "hit", at[2] < 150 && "small", d.slot === "Belt" && "belt", d.slot === cur && "on", at[0] > 600 && "tip-left", at[1] > 450 && "tip-up"];
         return (
           <button
             key={d.slot}
             className={cls.filter(Boolean).join(" ")}
             style={box(at)}
             aria-pressed={d.slot === cur}
-            aria-label={[`${name}: ${STATE_TEXT[d.state]}`, miss, d.price && `${d.price.how} ${d.price.text}`].filter(Boolean).join(", ")}
+            aria-label={[`${name}: ${stateText(d)}`, miss, d.price && `${d.price.how} ${d.price.text}`].filter(Boolean).join(", ")}
             onClick={() => pick(d.slot)}
           >
             <span className="well" />
             <SlotPic d={d} doll={s.doll!} />
             <span className="rim" />
+            {onTarget(d) && <em className="k ok" />}
             {miss && <span className="miss">{miss}</span>}
             {d.price && (
               <span className="price">
@@ -596,7 +598,7 @@ function SlotDetail({ d, onCraft }: { d: Slot; onCraft: () => void }) {
     <section className="card">
       <div className="dh">
         <h2>{SLOT_NAME[d.slot] ?? d.slot}</h2>
-        <span className={`state ${d.state}`}>{STATE_TEXT[d.state]}</span>
+        <span className={`state ${onTarget(d) ? "hit" : d.state}`}>{stateText(d)}</span>
       </div>
       <p className="sub">
         {d.item}

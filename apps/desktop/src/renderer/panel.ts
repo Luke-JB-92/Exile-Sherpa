@@ -1,3 +1,5 @@
+import type { ViewState } from "../shared/types";
+
 /** Gear doll slot positions (x, y, w, h) on the 1263 x 967 equipment panel, as in game. */
 export const PANEL: Record<string, [number, number, number, number]> = {
   "Weapon 1": [100, 42, 225, 436],
@@ -17,3 +19,7 @@ export const PANEL: Record<string, [number, number, number, number]> = {
   "Flask 2": [830, 727, 113, 213],
 };
 export const box = ([x, y, w, h]: number[]) => ({ left: `${(x / 1263) * 100}%`, top: `${(y / 967) * 100}%`, width: `${(w / 1263) * 100}%`, height: `${(h / 967) * 100}%` });
+
+export type Doll = NonNullable<ViewState["doll"]>[number];
+/** "ok" also covers empty slots and slots the guide says nothing about: on target means a worn item that meets the guide. */
+export const onTarget = (d: Doll) => d.state === "ok" && !!d.target && !!d.tooltip;

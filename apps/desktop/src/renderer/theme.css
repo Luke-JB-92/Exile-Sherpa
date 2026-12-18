@@ -28,6 +28,7 @@
   --corner-gold: url(./art/corner-gold.svg);
   --corner-red: url(./art/corner-red.svg);
   --corner-amber: url(./art/corner-amber.svg);
+  --corner-green: url(./art/corner-green.svg);
   --corner-dim: url(./art/corner-dim.svg);
   color-scheme: dark;
 }

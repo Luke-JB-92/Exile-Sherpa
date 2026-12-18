@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./theme.css";
 import "./overlay.css";
 import type { SherpaCommand, ViewState } from "../shared/types";
-import { keyLabel, overlayText } from "./overlayText";
+import { SLOT_NAME, keyLabel, overlayText } from "./overlayText";
 import { TreeMap } from "./tree";
 import { Gradients } from "./art";
 
@@ -194,7 +194,7 @@ function Mark() {
       {gain && <p>{gain}</p>}
       <div>
         <span>
-          Equip? <small>{v.equipSlot}</small>
+          Equip? <small>{SLOT_NAME[v.equipSlot] ?? v.equipSlot}</small>
         </span>
         <button className="yes" onClick={() => void send({ type: "verdict:equip", at: v.at })}>
           Yes

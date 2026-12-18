@@ -1000,9 +1000,8 @@ app.whenReady().then(() => {
   engine = new Engine(sanitizePersisted(readJson(statePath())), {
     save,
     emit: (s) => {
-      win?.webContents.send("sherpa:state", s);
-      overlay?.webContents.send("sherpa:state", s);
-      pill?.webContents.send("sherpa:state", s);
+      // Every window that stays open needs each update: the Equip? marker keeps its first item otherwise.
+      for (const w of [win, overlay, pill, mark]) w?.webContents.send("sherpa:state", s);
       const at = s.verdict?.at ?? 0;
       if (at !== pillAt) {
         pillAt = at;

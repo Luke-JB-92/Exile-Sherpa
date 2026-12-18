@@ -87,7 +87,7 @@ import {
   DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
 import { ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillTags, skillWeapons, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
-import type { PriceCheck, SherpaCommand, Settings, SlotPrice, ViewState } from "../shared/types";
+import { CURRENCIES, type PriceCheck, type SeenPrice, type SeenView, type SherpaCommand, type Settings, type SlotPrice, type ViewState } from "../shared/types";
 
 /** Best roll of every mod template, to weigh a copied mod against a full roll. */
 const MOD_MAX = modMaxima(craftData);
@@ -141,8 +141,8 @@ export interface Persisted {
   craft?: { text?: string; slot?: string; budget?: CraftBudget; counts?: Record<string, number>; at?: number; change?: string };
   /** Campaign bonuses ticked off by hand, per character name from Client.txt (the 1.0 log doesn't record them). */
   bonusesDone?: Record<string, string[]>;
-  /** Cheapest price the user saw on trade, in exalted orbs, by what was searched for. */
-  seenPrices?: Record<string, number>;
+  /** Cheapest price the user saw on trade, by what was searched for. */
+  seenPrices?: Record<string, SeenPrice>;
 }
 
 /** Client.txt time ("2026/12/14 12:21:52", local) in ms. */
@@ -205,13 +205,16 @@ export function sanitizePersisted(raw: unknown): Persisted {
         .filter(([, v]) => Array.isArray(v))
         .map(([k, v]) => [k, (v as unknown[]).filter((x): x is string => typeof x === "string")]),
     );
-  if (r.seenPrices && typeof r.seenPrices === "object") p.seenPrices = Object.fromEntries(Object.entries(r.seenPrices).filter(([, v]) => okPrice(v))) as Record<string, number>;
+  if (r.seenPrices && typeof r.seenPrices === "object") p.seenPrices = Object.fromEntries(Object.entries(r.seenPrices).filter(([, v]) => okPrice(v))) as Record<string, SeenPrice>;
   p.settings.overlay.scale = clampScale(p.settings.overlay.scale);
   p.settings.overlay.opacity = clampOpacity(p.settings.overlay.opacity);
   return p;
 }
 
-const okPrice = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v > 0 && v < 1e8;
+const okPrice = (v: unknown): v is SeenPrice => {
+  const { n, cur } = (v ?? {}) as SeenPrice;
+  return typeof n === "number" && n > 0 && n < 1e8 && Object.hasOwn(CURRENCIES, cur);
+};
 function clampOpacity(v: unknown): number {
   const n = Number(v);
   return v !== undefined && Number.isFinite(n) ? Math.min(100, Math.max(30, Math.round(n))) : 100;
@@ -768,6 +771,15 @@ export class Engine {
   private slotKey = (stageId: string, slot: string) => `${this.p.settings.league}|${stageId}|${slot}`;
   private uniquePrice = (item: Item | undefined) => (item?.rarity === "Unique" && item.name ? this.prices.uniques[item.name] : undefined);
 
+  /** The price the user typed, worth what its currency is worth now; no ex while there is no rate for it. */
+  private seen(key: string | undefined): { ex?: number; view?: SeenView } {
+    const p = key === undefined ? undefined : this.p.seenPrices?.[key];
+    if (!p) return {};
+    const rate = p.cur === "Exalted Orb" ? 1 : this.prices.currency[p.cur];
+    const ex = rate === undefined ? undefined : p.n * rate;
+    return { ex, view: { ...p, text: ex === undefined ? `${p.n} ${CURRENCIES[p.cur]}` : this.money(ex) } };
+  }
+
   /** "1 in 27" / "0.9 ex" with the line under it, for the single step that gets closest. */
   private craftOffer(c: CraftCost | undefined): SlotPrice["craft"] {
     const b = c?.best;
@@ -783,13 +795,13 @@ export class Engine {
     const unique = target?.rarity === "Unique";
     const liveEx = this.uniquePrice(target);
     const key = unique ? undefined : this.slotKey(stageId, d.slot);
-    const seen = key ? this.p.seenPrices?.[key] : undefined;
+    const { ex: seenEx, view: seen } = this.seen(key);
     const cost = plan && craftCost(plan, this.prices.currency);
-    const advice = buyOrCraft(cost, liveEx ?? seen, this.money, thisItem(d.slot));
+    const advice = buyOrCraft(cost, liveEx ?? seenEx, this.money, thisItem(d.slot));
     const rest = { key, seen, live: liveEx !== undefined ? this.money(liveEx) : undefined, craft: this.craftOffer(cost), advice };
     if (cost?.sure && advice.pick === "craft") return { how: "craft", text: cost.ex !== undefined ? this.money(cost.ex) : "sure", ...rest };
-    if (liveEx === undefined && seen === undefined && cost?.oneIn && cost.lucky === 1) return { how: "chance", text: oddsText(cost.oneIn), ...rest };
-    return { how: "buy", text: rest.live ?? (seen !== undefined ? this.money(seen) : "?"), ...rest };
+    if (liveEx === undefined && !seen && cost?.oneIn && cost.lucky === 1) return { how: "chance", text: oddsText(cost.oneIn), ...rest };
+    return { how: "buy", text: rest.live ?? seen?.text ?? "?", ...rest };
   }
 
   /** Price check on the Crafting tab: what the item is worth now, what a finished one costs, and what crafting it takes. */
@@ -797,13 +809,13 @@ export class Engine {
     const league = this.p.settings.league;
     const live = this.uniquePrice(item);
     const key = item.rarity === "Unique" ? undefined : `${league}|item|${item.name ?? item.baseType}|${textKey(item.mods.map((m) => m.text).join("\n"))}`;
-    const now = { live: live !== undefined ? this.money(live) : undefined, key, seen: key ? this.p.seenPrices?.[key] : undefined, url: similarItemUrl(item, league, slot, tradeStats) };
+    const now = { live: live !== undefined ? this.money(live) : undefined, key, seen: this.seen(key).view, url: similarItemUrl(item, league, slot, tradeStats) };
     const d = doll?.find((x) => x.slot === slot);
     if (item.rarity === "Unique" || !plan.aims.length || plan.blocked) return { now };
     const fin = d?.finished ?? undefined;
     const uniqueEx = this.uniquePrice(target);
     const finKey = fin && target?.rarity !== "Unique" && stageId && slot ? this.slotKey(stageId, slot) : undefined;
-    const finSeen = finKey ? this.p.seenPrices?.[finKey] : undefined;
+    const finSeen = this.seen(finKey);
     const cost = craftCost(plan, this.prices.currency);
     const each = cost?.ex !== undefined ? `, ${this.money(cost.ex)} ${cost.lucky > 1 ? `each time you try ${cost.lucky > 2 ? "them all" : "both"}` : "a try"}` : "";
     const craft = cost?.sure
@@ -813,9 +825,9 @@ export class Engine {
         : { title: "No way", text: `Orbs can't bring ${plan.aims.filter((a) => a.step === undefined).map((a) => a.text).join(" or ") || "what is missing"} with this budget` };
     return {
       now,
-      finished: fin && { text: fin.text, url: fin.url, key: finKey, seen: finSeen, live: uniqueEx !== undefined ? this.money(uniqueEx) : undefined },
+      finished: fin && { text: fin.text, url: fin.url, key: finKey, seen: finSeen.view, live: uniqueEx !== undefined ? this.money(uniqueEx) : undefined },
       craft,
-      advice: buyOrCraft(cost, uniqueEx ?? finSeen, this.money, thisItem(slot)),
+      advice: buyOrCraft(cost, uniqueEx ?? finSeen.ex, this.money, thisItem(slot)),
     };
   }
 
@@ -1176,7 +1188,7 @@ export class Engine {
         if (typeof cmd.key !== "string" || cmd.key.length > 300) break;
         const { [cmd.key]: _old, ...rest } = this.p.seenPrices ?? {};
         // the newest 200 are plenty: old searches never come back
-        this.p.seenPrices = Object.fromEntries([...Object.entries(rest).slice(-199), ...(okPrice(cmd.ex) ? [[cmd.key, cmd.ex] as const] : [])]);
+        this.p.seenPrices = Object.fromEntries([...Object.entries(rest).slice(-199), ...(okPrice(cmd.price) ? [[cmd.key, { n: cmd.price.n, cur: cmd.price.cur }] as const] : [])]);
         this.persist();
         break;
       }

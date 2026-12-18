@@ -182,8 +182,27 @@ export type SherpaCommand =
   | { type: "clipboard:paste" }
   | { type: "craft:pick"; slot: string }
   | { type: "craft:budget"; budget: CraftBudget }
-  /** The cheapest price the user saw on trade for a search (SlotPrice.key, PriceCheck keys); no ex: forget it. */
-  | { type: "price:seen"; key: string; ex?: number };
+  /** The cheapest price the user saw on trade for a search (SlotPrice.key, PriceCheck keys); no price: forget it. */
+  | { type: "price:seen"; key: string; price?: SeenPrice };
+
+/** What sellers list items for, with the short name the app shows. */
+export const CURRENCIES: Record<string, string> = {
+  "Exalted Orb": "ex",
+  "Divine Orb": "div",
+  "Chaos Orb": "chaos",
+  "Orb of Annulment": "annul",
+  "Regal Orb": "regal",
+  "Orb of Alchemy": "alch",
+  "Vaal Orb": "vaal",
+  "Mirror of Kalandra": "mirror",
+};
+/** A price as listed on trade, kept in its own currency so its worth follows the market. */
+export interface SeenPrice {
+  n: number;
+  cur: string;
+}
+/** text: its worth now ("1.2 div"), or as typed without a rate. */
+export type SeenView = SeenPrice & { text: string };
 
 /** What closing a slot's gaps costs. buy: a unique's live price, or what the user saw on trade ("?": not looked up). */
 export interface SlotPrice {
@@ -191,7 +210,7 @@ export interface SlotPrice {
   text: string;
   /** Where a typed price is kept; absent when the price is live. */
   key?: string;
-  seen?: number;
+  seen?: SeenView;
   live?: string;
   /** Crafting it: "1 in 27" or "0.9 ex", and what that gets. */
   craft?: { title: string; text: string };
@@ -200,8 +219,8 @@ export interface SlotPrice {
 
 /** Price check of the item on the Crafting tab. */
 export interface PriceCheck {
-  now: { live?: string; key?: string; seen?: number; url: string };
-  finished?: { text: string; live?: string; key?: string; seen?: number; url: string };
+  now: { live?: string; key?: string; seen?: SeenView; url: string };
+  finished?: { text: string; live?: string; key?: string; seen?: SeenView; url: string };
   craft?: { title: string; text: string };
   advice?: SlotPrice["advice"];
 }

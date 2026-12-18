@@ -140,11 +140,14 @@ aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .well { inset: 0; background: radial-gradient(90% 80% at 50% 35%, #1d1913, #0a0806 80%); box-shadow: 0 0.4cqw 1cqw #0009; }
 .slot.survival .well { background: radial-gradient(90% 80% at 50% 45%, #5a170d, #140503 85%); }
 .slot.mods .well { background: radial-gradient(90% 70% at 50% 100%, #4a2f0d, #15100a 75%); }
+.slot.hit .well { background: radial-gradient(90% 70% at 50% 100%, #21401c, #0d130a 75%); }
 .slot:hover .well { background: #2a2217; }
 .slot.on .well { box-shadow: 0 0 0 0.28cqw #fff1c9, 0 0 2cqw #ffcf7c66; }
 .rim { inset: 0; pointer-events: none; border: 1.5cqw solid; border-image: var(--corner-gold) 30 stretch; }
 .slot.small .rim { border-width: 1.25cqw; }
 .slot.ok .rim { opacity: 0.7; }
+.slot.hit .rim { border-image-source: var(--corner-green); opacity: 1; }
+.slot .k { left: 50%; bottom: 0.6em; margin-left: -5px; }
 .slot.survival .rim { border-image-source: var(--corner-red); inset: -0.2cqw; }
 .slot.mods .rim { border-image-source: var(--corner-amber); }
 .ico { inset: 13%; width: 74%; height: 74%; overflow: visible; object-fit: contain; }
@@ -156,9 +159,11 @@ aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .ico.mana .j { fill: #2c5a8c; }
 .slot.ok .ico { opacity: 0.62; }
 .slot.ok img.ico { opacity: 0.85; }
+.slot.hit img.ico { opacity: 1; }
 .slot .ico.target { opacity: 0.35; filter: grayscale(1); }
 .slot:is(.survival, .mods) .ico { inset: 17% 17% 27%; width: 66%; height: 56%; }
 .slot.small:is(.survival, .mods) .ico { inset: 9% 18% 33%; width: 64%; height: 58%; }
+.slot.small.hit .ico { inset: 7% 17% 27%; width: 66%; height: 66%; }
 .slot.belt:is(.survival, .mods) .ico { inset: 24% 17% 28%; width: 66%; height: 48%; }
 .miss { left: 4%; right: 4%; top: 0.55em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #c9bb9c; font-size: 0.9em; }
 .slot.small .miss { display: none; }
@@ -204,7 +209,8 @@ aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 
 /* The picked slot */
 .dh { display: flex; align-items: baseline; gap: 12px; }
-.state { color: var(--okt); }
+.state { color: var(--dim); }
+.state.hit { color: var(--okt); }
 .state.survival { color: var(--red); }
 .state.mods { color: var(--amber); }
 .needs { margin: 12px 0; display: grid; gap: 7px; }
@@ -225,6 +231,8 @@ aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .way label, .r label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--dim); }
 .inp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); background: #0006; padding: 3px 8px; color: var(--dim); }
 .inp input { width: 44px; min-width: 0; min-height: 0; flex: 1; border: 0; padding: 0; background: none; font-size: 18px; outline-offset: 4px; }
+.inp select { min-height: 0; border: 0; padding: 0; background: none; outline-offset: 4px; cursor: pointer; }
+.worth { color: var(--gold); }
 .notes { white-space: pre-line; border-left: 1px solid var(--line2); padding-left: 10px; margin: 10px 0; color: var(--dim); font-size: 15px; }
 .vendor-str { display: block; border: 1px solid var(--line2); background: #0006; padding: 8px 10px; margin: 12px 0 8px; word-break: break-all; user-select: all; }
 
@@ -273,7 +281,7 @@ aside { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .r > div { flex: 1; min-width: 0; }
 .r p { color: var(--dim); font-size: 15px; }
 .r label { flex-direction: row; align-items: center; white-space: nowrap; }
-.r .inp { width: 80px; }
+.r .inp { width: 118px; }
 .r .btn { min-width: 128px; }
 .verdict { margin-top: 6px; }
 .verdict b { color: var(--okt); }
