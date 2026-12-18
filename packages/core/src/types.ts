@@ -71,6 +71,12 @@ export interface StatTotals {
   energyShield?: number;
   mana?: number;
   spirit?: number;
+  /** Spirit not reserved by buffs or minions; negative when more is reserved than there is. */
+  spiritFree?: number;
+  /** Highest attribute requirement of the gear and gems in use. */
+  reqStrength?: number;
+  reqDexterity?: number;
+  reqIntelligence?: number;
   fireRes?: number;
   coldRes?: number;
   lightningRes?: number;

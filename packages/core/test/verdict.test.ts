@@ -172,7 +172,7 @@ describe("item verdicts", () => {
       it("% increased Cold Damage counts for a cold skill (Ice Shot), not for a fire one", () => {
         const v = itemVerdict(ring("15% increased Cold Damage\n"), ice());
         expect(v.verdict).toBe("Equip");
-        expect(v.reasons).toContain("+ ~7% more damage for Ice Shot: 15% increased Cold Damage");
+        expect(v.reasons).toContain("+ ~4% more damage for Ice Shot: 15% increased Cold Damage");
         expect(itemVerdict(ring("15% increased Cold Damage\n"), ice("Fireball")).verdict).not.toBe("Equip");
       });
       it("flat evasion on a ring counts as defence", () => {
@@ -214,7 +214,7 @@ describe("item verdicts", () => {
       const wand = (pct: number) => item(`Item Class: Wands\nRarity: Magic\nApprentice's Withered Wand\n--------\nItem Level: 5\n--------\n${pct}% increased Spell Damage\n`, "Withered Wand");
       const v = itemVerdict(wand(30), { ...withSlot("Weapon 1", wand(10)), baseClass: "Wand", weaponBase: () => undefined });
       expect(v.verdict).toBe("Equip");
-      expect(v.reasons[0]).toBe("+ 18% more spell damage and cast speed");
+      expect(v.reasons[0]).toBe("+ 5% more spell damage and cast speed");
     });
   });
 });
@@ -363,9 +363,8 @@ describe("bows: skill levels, runes, leech and close calls", () => {
     const next = bow("New", "115% increased Physical Damage");
     const v = judge(next, runed);
     expect(v.verdict).toBe("Equip");
-    expect(v.reasons.at(-1)).toBe("Compared without the runes in your Runed: this one needs a socket (Artificer's Orb) and the same runes");
-    // Corrupted without a socket: it can never take the rune.
-    expect(judge({ ...next, corrupted: true }, runed).verdict).not.toBe("Equip");
+    expect(v.reasons.at(-1)).toBe("Compared without runes. This one still needs a socket (Artificer's Orb) and the same runes");
+    expect(judge({ ...next, corrupted: true }, runed).reasons.at(-1)).toMatch(/corrupted and has no socket, so it can't take any$/);
   });
   it("leech of physical damage counts less when the skill converts it", () => {
     const leech = bow("Leech", "100% increased Physical Damage\nLeeches 8% of Physical Damage as Life");
@@ -377,5 +376,166 @@ describe("bows: skill levels, runes, leech and close calls", () => {
     expect(judge(bow("New", "99% increased Physical Damage"), worn)).toMatchObject({ verdict: "Keep", headline: "KEEP: close to your Weapon 1" });
     const later = { ...bow("New", "140% increased Physical Damage"), requiredLevel: 50 };
     expect(judge(later, worn, [], 80, 46)).toMatchObject({ headline: "UPGRADE LATER: Weapon 1", reasons: expect.arrayContaining(["Requires level 50 (you are 46)"]) });
+  });
+});
+
+describe("fair comparison: runes, quality, both hands, spells, spirit, keystones", () => {
+  const item = (itemClass: string, baseType: string, mods: string, more: object = {}) =>
+    ({
+      rarity: "Rare", name: "New", baseType, itemClass, properties: {}, corrupted: false, unidentified: false, ...more,
+      mods: mods.split("\n").filter(Boolean).map((l) => makeMod(l.replace(" (rune)", ""), l.endsWith("(rune)") ? "rune" : "explicit")),
+    }) as unknown as Parameters<typeof itemVerdict>[0];
+  const bases = (basesJson as unknown as { bases: Record<string, { type: string; w?: number[]; d?: number[]; x?: number[] }> }).bases;
+  const TAGS: Record<string, string[]> = { Fireball: ["spell", "fire", "projectile"], Boneshatter: ["attack", "melee"], "Ice Strike": ["attack", "cold"], "Raise Zombie": ["spell", "minion"], Earthquake: ["attack", "melee"], "Shield Charge": ["attack", "melee"], Rake: ["attack", "melee"] };
+  const WEAPONS: Record<string, string[]> = { Boneshatter: ["One Hand Mace", "Two Hand Mace"], "Ice Strike": ["Staff"], Earthquake: ["One Hand Mace", "Two Hand Mace"], Rake: ["Spear"] };
+  // Shield Charge at level 10 in PoB: 35 base damage and 4 more per 15 shield armour. With two weapons Earthquake does 1.38 times as much, Boneshatter 1.11.
+  const shieldHit = (s: string, _lv: number, armour: number) => (s === "Shield Charge" ? 35 + (armour * 4) / 15 : undefined);
+  const dualWield = (s: string) => (({ Earthquake: 1.38, Boneshatter: 1.11 }) as Record<string, number>)[s] ?? 1;
+  const judge = (it: ReturnType<typeof item>, main: string, items: Record<string, ReturnType<typeof item>>, more: { stats?: object; passives?: number[]; guide?: ReturnType<typeof item> } = {}) => {
+    const me = { ...character, level: 70, mainSkill: main, skills: [], passives: more.passives ?? [], items, stats: { life: 1500, fireRes: 75, coldRes: 75, lightningRes: 75, dexterity: 100, ...more.stats } } as unknown as typeof character;
+    return itemVerdict(it, {
+      character: me, stageBuild: more.guide && { ...me, items: { "Weapon 1": more.guide } }, baseClass: bases[it.baseType].type, classOf: (b) => bases[b]?.type, weaponBase: (b) => bases[b]?.w, defenceBase: (b) => bases[b]?.d, armourExtra: (b) => bases[b]?.x,
+      skillWeapons: (s) => WEAPONS[s], skillTags: (s) => TAGS[s], resShift: 0, shieldHit, dualWield,
+    });
+  };
+  const wand = (mods: string, name = "My Wand") => item("Wands", "Withered Wand", mods, { name });
+  const mace = (mods: string, more: object = {}) => item("One Hand Maces", "Wooden Club", mods, more);
+  const helm = (mods: string, more: object = {}) => item("Helmets", "Rusted Greathelm", mods, more);
+
+  it("armour: runes don't count on either side, also when the copied item shows defences with them", () => {
+    const worn = helm("40% increased Armour\n+50 to maximum Life\n100% increased Armour (rune)\n+60 to maximum Life (rune)", { name: "Runed", properties: { Armour: "70 (augmented)" } });
+    const v = judge(helm("80% increased Armour\n+80 to maximum Life", { properties: { Armour: "52 (augmented)" } }), "Boneshatter", { Helmet: worn });
+    expect(v).toMatchObject({ verdict: "Equip", headline: "UPGRADE LATER: Helmet" }); // yours is stronger until the new one has the runes
+    expect(v.reasons[0]).toBe("Better once it has a socket (Artificer's Orb) and the same runes. As it is now, yours is stronger");
+    expect(v.reasons).toContain("+ adds 11 armour"); // 29 x 1.8 against 29 x 1.4
+    const boots = (mods: string, name = "New") => item("Boots", "Rough Greaves", mods, { name });
+    expect(judge(boots("+20 to maximum Life\n+60 to maximum Life (rune)"), "Boneshatter", { Boots: boots("+20 to maximum Life", "Mine") }).verdict).toBe("Keep");
+  });
+  it("a rare with less quality is compared at yours; more quality than yours is a gain", () => {
+    const worn = mace("60% increased Physical Damage", { quality: 20 });
+    const v = judge(mace("72% increased Physical Damage"), "Boneshatter", { "Weapon 1": worn });
+    expect(v.headline).toBe("UPGRADE LATER: Weapon 1");
+    expect(v.reasons.at(-1)).toBe("Compared with 20% quality on both (this one has 0%)");
+    expect(judge(mace("60% increased Physical Damage", { quality: 20 }), "Boneshatter", { "Weapon 1": mace("60% increased Physical Damage") }).headline).toBe("UPGRADE: Weapon 1");
+  });
+  it("a two-handed weapon has to beat main hand and off-hand together", () => {
+    const focus = item("Foci", "Twig Focus", "50% increased Spell Damage\n+90 to maximum Life", { name: "My Focus" });
+    const staff = item("Staves", "Ashen Staff", "90% increased Spell Damage");
+    expect(judge(staff, "Fireball", { "Weapon 1": wand("60% increased Spell Damage") }).verdict).toBe("Equip");
+    const v = judge(staff, "Fireball", { "Weapon 1": wand("60% increased Spell Damage"), "Weapon 2": focus });
+    expect(v.verdict).not.toBe("Equip");
+    expect(v.reasons[0]).toContain("(My Wand and My Focus)");
+    expect(judge(wand("70% increased Spell Damage", "New"), "Fireball", { "Weapon 1": staff }).headline).toBe("KEEP: needs an off-hand");
+  });
+  it("compares a second weapon with the one like it", () => {
+    const sceptre = (mods: string) => item("Sceptres", "Rattling Sceptre", mods, { name: "S" });
+    const worn = { "Weapon 1": wand("60% increased Spell Damage"), "Weapon 2": sceptre("+10 to maximum Life") };
+    expect(judge(sceptre("+90 to maximum Life"), "Raise Zombie", worn).headline).toBe("UPGRADE: Weapon 2");
+    expect(judge(mace("90% increased Physical Damage"), "Boneshatter", { "Weapon 1": mace("80% increased Physical Damage"), "Weapon 2": mace("") }).headline).toBe("UPGRADE: Weapon 2");
+  });
+  it("weapon damage counts for attacks only, spell damage for spells only, and a caster staff isn't a quarterstaff", () => {
+    const club = judge(mace("150% increased Physical Damage"), "Fireball", { "Weapon 1": wand("10% increased Spell Damage") });
+    expect(club.verdict).toBe("Disenchant");
+    expect(club.reasons.join()).not.toContain("weapon DPS");
+    const focus = (mods: string) => item("Foci", "Twig Focus", mods);
+    expect(judge(focus("80% increased Spell Damage"), "Boneshatter", { "Weapon 1": mace(""), "Weapon 2": focus("") }).verdict).not.toBe("Equip");
+    expect(judge(item("Staves", "Ashen Staff", "+100 to maximum Life"), "Ice Strike", {}).reasons[0]).toBe("Ice Strike needs a quarterstaff: it can't use this caster staff");
+  });
+  it("levels the guide wants under another name count extra", () => {
+    const old = { "Weapon 1": wand("140% increased Spell Damage") };
+    const it2 = wand("+2 to Level of all Spell Skills", "New");
+    expect(judge(it2, "Fireball", old, { guide: wand("+2 to Level of all Fire Spell Skills") }).verdict).toBe("Equip");
+    expect(judge(it2, "Fireball", old, { guide: wand("+2 to Level of all Minion Skills") }).verdict).not.toBe("Equip");
+  });
+  it("spirit that buffs or minions use outweighs life; a sceptre brings 100", () => {
+    const amulet = (mods: string) => item("Amulets", "Crimson Amulet", mods);
+    const worn = { Amulet: amulet("+30 to Spirit") };
+    const v = judge(amulet("+120 to maximum Life"), "Boneshatter", worn, { stats: { spiritFree: 5 } });
+    expect(v.verdict).not.toBe("Equip");
+    expect(v.reasons).toContain("- loses 30 spirit (your buffs or minions use it: something switches off)");
+    expect(judge(amulet("+120 to maximum Life"), "Boneshatter", worn, { stats: { spiritFree: 40 } }).verdict).toBe("Equip");
+    const sceptre = { "Weapon 1": item("Sceptres", "Rattling Sceptre", "+3 to Level of all Minion Skills") };
+    expect(judge(wand("+3 to Level of all Minion Skills\n+100 to maximum Mana"), "Raise Zombie", sceptre).verdict).not.toBe("Equip");
+  });
+  it("mods a keystone makes useless don't count", () => {
+    const belt = (mods: string) => item("Belts", "Golden Obi", mods);
+    const worn = { Belt: belt("+60 to maximum Energy Shield") };
+    expect(judge(belt("+100 to maximum Life"), "Fireball", worn).verdict).toBe("Equip");
+    const v = judge(belt("+100 to maximum Life"), "Fireball", worn, { passives: [56349] });
+    expect(v.verdict).not.toBe("Equip");
+    expect(v.reasons).toContain("Useless with Chaos Inoculation: +100 to maximum Life");
+    expect(judge(belt("Minions have 30% increased maximum Life"), "Raise Zombie", {}, { passives: [56349] }).reasons.join()).not.toContain("Useless");
+  });
+  it("names what a swap breaks: attributes in use, and unique effects that can't be scored", () => {
+    const ring = (mods: string) => item("Rings", "Golden Hoop", mods);
+    const rings = { "Ring 1": ring("+30 to Dexterity"), "Ring 2": ring("+190 to maximum Life") };
+    const v = judge(ring("+90 to maximum Life"), "Boneshatter", rings, { stats: { reqDexterity: 90 } });
+    expect(v.headline).toBe("UPGRADE LATER: Ring 1");
+    expect(v.reasons[0]).toBe("- leaves you 70 dexterity, your gear or gems need 90: make it up first");
+    expect(judge(ring("+90 to maximum Life"), "Boneshatter", rings, { stats: { reqDexterity: 60 } }).headline).toBe("UPGRADE: Ring 1");
+    const unique = helm("+20 to maximum Life\nEnemies explode into confetti", { name: "Party Hat", rarity: "Unique" });
+    expect(judge(helm("+90 to maximum Life"), "Boneshatter", { Helmet: unique }).reasons.join()).toContain("can't be scored, so decide yourself: Enemies explode into confetti");
+  });
+  it("shields: block chance counts, the base's and the shield's own mod", () => {
+    const shield = (base: string, mods = "") => item("Shields", base, mods);
+    const v = judge(shield("Splintered Tower Shield"), "Boneshatter", { "Weapon 1": mace(""), "Weapon 2": shield("Leather Buckler") });
+    expect(v.reasons).toContain("+ block chance 26% vs your 20%");
+    expect(v.reasons).toContain("- loses 3% movement speed");
+    expect(judge(shield("Leather Buckler", "30% increased Block chance"), "Boneshatter", { "Weapon 2": shield("Leather Buckler") }).reasons).toContain("+ block chance 26% vs your 20%");
+  });
+  it("body armour: a lighter base is faster", () => {
+    const body = (d: number) => Object.keys(bases).find((b) => bases[b].type === "Body Armour" && bases[b].x?.[1] === d)!;
+    const v = judge(item("Body Armours", body(3), "+90 to maximum Life"), "Boneshatter", { "Body Armour": item("Body Armours", body(5), "") });
+    expect(v.reasons.join()).toContain("adds 2% movement speed (-3% vs your -5%)");
+  });
+  it("two weapons: a better one counts half, and a two-hander has to beat both", () => {
+    const worn = { "Weapon 1": mace("100% increased Physical Damage", { name: "A" }), "Weapon 2": mace("100% increased Physical Damage", { name: "B" }) };
+    const one = judge(mace("200% increased Physical Damage"), "Boneshatter", { "Weapon 1": worn["Weapon 1"] });
+    const two = judge(mace("200% increased Physical Damage"), "Boneshatter", worn);
+    const pct = (v: typeof one) => Number(/([0-9]+)% more weapon DPS/.exec(v.reasons.join())?.[1]);
+    expect(pct(one)).toBe(50);
+    expect(pct(two)).toBe(25);
+    expect(two.reasons.join()).toContain("with both hands");
+    const great = item("Two Hand Maces", "Felled Greatclub", "80% increased Physical Damage");
+    expect(judge(great, "Earthquake", { "Weapon 1": worn["Weapon 1"] }).verdict).toBe("Equip");
+    expect(judge(great, "Earthquake", worn).verdict).not.toBe("Equip");
+    expect(judge(great, "Boneshatter", worn).verdict).toBe("Equip"); // a skill that gains little from a second weapon
+  });
+  it("a second weapon the skill can't use doesn't count", () => {
+    const spear = (mods: string, name: string) => item("Spears", Object.keys(bases).find((b) => bases[b].type === "Spear" && bases[b].w)!, mods, { name });
+    const v = judge(spear("200% increased Physical Damage", "B"), "Rake", { "Weapon 1": spear("100% increased Physical Damage", "A"), "Weapon 2": mace("100% increased Physical Damage") });
+    expect(v.reasons.join()).toContain("50% more weapon DPS (");
+  });
+  it("shield skills: the shield's armour is the damage, the weapon's isn't, and they need a shield", () => {
+    const shield = (mods: string, name = "S") => item("Shields", "Splintered Tower Shield", mods, { name });
+    const worn = { "Weapon 1": mace(""), "Weapon 2": shield("", "Old") };
+    const heavy = judge(shield("+150 to Armour"), "Shield Charge", worn); // 18 -> 168 armour: 35 + 44.8 against 35 + 4.8
+    expect(heavy.reasons).toContain("+ 101% more Shield Charge damage: it hits with the shield");
+    expect(judge(shield("+150 to Armour"), "Boneshatter", worn).reasons.join()).not.toContain("hits with the shield");
+    const strong = mace("200% increased Physical Damage\nAdds 20 to 30 Physical Damage");
+    expect(judge(strong, "Boneshatter", worn).verdict).toBe("Equip");
+    expect(judge(strong, "Shield Charge", worn).verdict).not.toBe("Equip");
+    expect(judge(item("Two Hand Maces", "Felled Greatclub", "200% increased Physical Damage"), "Shield Charge", worn).reasons[0]).toBe("Shield Charge needs a shield: this two hand mace leaves no hand for it");
+  });
+  it("an item you wear says so, also with another rune in it; other rolls or a new copy are compared", () => {
+    const mods = "+90 to maximum Life\n+30% to Fire Resistance\n+30% to Cold Resistance";
+    const worn = { Helmet: helm(mods, { name: "Miracle Peak", itemLevel: 40 }) };
+    expect(judge(helm(`${mods}\n+20 to maximum Life (rune)`, { name: "Miracle Peak", itemLevel: 40 }), "Boneshatter", worn)).toMatchObject({ verdict: "Equipped", headline: "EQUIPPED: Helmet", slot: "Helmet" });
+    expect(judge(helm(mods.replace("90", "80"), { name: "Miracle Peak", itemLevel: 40 }), "Boneshatter", worn).verdict).not.toBe("Equipped");
+    expect(judge(helm(mods, { name: "Miracle Peak", itemLevel: 41 }), "Boneshatter", worn).verdict).not.toBe("Equipped");
+    // a magic item from PoB has its full name as the base; the game's text has both
+    const magic = "Hale Rusted Greathelm";
+    const pob = { ...helm("+17 to maximum Life", { rarity: "Magic", name: undefined }), baseType: magic };
+    expect(judge(helm("+17 to maximum Life", { rarity: "Magic", name: magic }), "Boneshatter", { Helmet: pob }).verdict).toBe("Equipped");
+    expect(judge(helm("", { name: undefined, rarity: "Normal" }), "Boneshatter", { Helmet: helm("", { name: undefined, rarity: "Normal" }) }).verdict).not.toBe("Equipped");
+    const plain = helm("", { name: undefined, rarity: "Normal", itemLevel: 28 });
+    expect(judge(plain, "Boneshatter", { Helmet: plain }).verdict).toBe("Equipped");
+  });
+  it("minion builds: losing half the spirit in use weighs like losing half the army", () => {
+    const amulet = (mods: string) => item("Amulets", "Crimson Amulet", mods);
+    const worn = { Amulet: amulet("+50 to Spirit") };
+    const stats = { spirit: 100, spiritFree: 0 };
+    expect(judge(amulet("+250 to maximum Life"), "Raise Zombie", worn, { stats }).verdict).not.toBe("Equip");
+    expect(judge(amulet("+250 to maximum Life"), "Boneshatter", worn, { stats }).verdict).toBe("Equip");
   });
 });

@@ -3,7 +3,7 @@
 # Weapon type names match PoB base "type" values (Bow, Crossbow, One Hand Mace, Staff, ...).
 import re, sys, json, os, glob
 src, out = sys.argv[1], sys.argv[2]
-skills, levels, convert = {}, {}, {}
+skills, levels, convert, shield = {}, {}, {}, {}
 
 def damage(block):
     """Damage per gem level, relative: the attack's damage multiplier, else the spell's average base damage."""
@@ -19,6 +19,25 @@ def damage(block):
         if at and len(rows) >= 20 and all(len(r) > max(at) for r in rows):
             return [sum(r[i] for i in at) / len(at) for r in rows]
 
+def shield_hit(block):
+    """Skills that hit with the shield: base damage per level, and what each point of the shield's armour / evasion adds."""
+    part = re.split(r'\n\t\t\[\d+\] = \{\n', block)[1:2]
+    st = part and re.search(r'\n\t\t\tstats = \{(.*?)\n\t\t\t\}', part[0], re.S)
+    names = re.findall(r'"([^"]+)"', st.group(1)) if st else []
+    if 'off_hand_weapon_minimum_physical_damage' not in names:
+        return None
+    rows = [[float(x) for x in re.findall(r'(?<![\w.])-?[\d.]+(?=, )', r.split('statInterpolation')[0])] for r in re.findall(r'\n\t\t\t\t\[\d+\] = \{ ([^\n]*)', part[0])][:40]
+    flat = [i for i, n in enumerate(names) if re.fullmatch(r'off_hand_weapon_(minimum|maximum)_physical_damage', n)]
+    per = [0, 0]
+    for i, n in enumerate(names):
+        m = re.fullmatch(r'off_hand_(?:minimum|maximum)_added_physical_damage_per_(\d+)_shield_(armour|evasion|armour_and_evasion)(?:_rating)?', n)
+        if m:
+            assert len({r[i] for r in rows}) == 1, n  # the same at every gem level
+            for k, w in enumerate(("armour", "evasion")):
+                if w in m.group(2):
+                    per[k] += rows[0][i] / 2 / int(m.group(1))
+    return {"base": [sum(r[i] for i in flat) / 2 for r in rows], "per": [round(x, 4) for x in per]}
+
 for path in sorted(glob.glob(os.path.join(src, "Skills", "act_*.lua"))):
     text = open(path, encoding="utf-8").read()
     for block in re.split(r'\nskills\["', text)[1:]:
@@ -33,13 +52,17 @@ for path in sorted(glob.glob(os.path.join(src, "Skills", "act_*.lua"))):
         d = damage(block)
         if d and d[0] > 0:
             levels[name.group(1)] = [float(f"{x:.4g}") for x in d[:40]]
+            sh = shield_hit(block)
+            if sh:
+                shield[name.group(1)] = sh
             conv = sum(int(x) for x in re.findall(r'"active_skill_base_physical_damage_%_to_convert_to_\w+", (\d+)', block.split('\n\t\t[2] = {\n')[0]))
             if conv:
                 convert[name.group(1)] = min(100, conv)
 assert skills.get("Lightning Arrow") == ["Bow"], skills.get("Lightning Arrow")
 assert levels["Ice Shot"][10] == 1.99 and convert["Ice Shot"] == 80, (levels["Ice Shot"], convert.get("Ice Shot"))
+assert shield["Shield Wall"]["base"][11] == 63.5 and shield["Shield Wall"]["per"] == [0.4, 0], shield.get("Shield Wall")
 with open(out, "w", encoding="utf-8") as f:
     json.dump({"source": "Path of Building Community (PoE2), MIT licence", "skills": skills}, f, indent=0, sort_keys=True)
 with open(os.path.join(os.path.dirname(out), "skill-levels.json"), "w", encoding="utf-8") as f:
-    json.dump({"source": "Path of Building Community (PoE2), MIT licence", "levels": levels, "convert": convert}, f, separators=(",", ":"), sort_keys=True)
-print(len(skills), "skills with weapon types", len(levels), "with damage per level", len(convert), "converting")
+    json.dump({"source": "Path of Building Community (PoE2), MIT licence", "levels": levels, "convert": convert, "shield": shield}, f, separators=(",", ":"), sort_keys=True)
+print(len(skills), "skills with weapon types", len(levels), "with damage per level", len(convert), "converting", len(shield), "with the shield")

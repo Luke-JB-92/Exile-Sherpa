@@ -5,7 +5,18 @@ All notable changes. Design decisions behind each one are numbered in [docs/BUIL
 ## Unreleased
 
 - **Item verdicts weigh "+ to Level" mods by the real damage your main skill gains**, from Path of Building's data. Levels of skills your main skill isn't don't count. Mods your guide names without a number now count extra, as the ones with a number already did.
-- **Runes:** an item without runes is compared with your worn one without its runes, and the verdict says so. A rune no longer counts twice for a mod your guide wants.
+- **Runes never count in a comparison**, on any gear: both items are compared without them, and the verdict says what the new one still needs. A rare with less quality than yours is compared at your quality. If yours is still stronger until then, the verdict says "Upgrade later".
+- **Two-handed weapons** are compared with your main hand and off-hand together. With two weapons, the new one is compared with the matching one.
+- **Weapon damage counts for attack builds only, and spell damage for spell builds only.** Increased damage is weighed against what a build of your level already has, checked in Path of Building. A caster staff is no longer offered to quarterstaff skills.
+- **Spirit:** losing spirit that your buffs or minions use weighs much more, with a warning. A sceptre's own 100 spirit counts.
+- **Keystones:** life, mana or critical hit mods don't count when Chaos Inoculation, Blood Magic or Resolute Technique makes them useless.
+- **Warnings** when a ring, amulet or belt swap drops an attribute that your gear or gems need, and when you'd lose a unique's effect that can't be scored.
+- **An item you wear** now says "Equipped" when you copy it, instead of "Sell" or "Keep".
+- **Skills that hit with the shield** (Shield Wall, Shield Charge, Resonating Shield, Shield Throw): the shield's armour counts as their damage, the weapon's damage doesn't, and two-handers are ruled out.
+- **Two weapons:** damage is compared for both hands together, so one better weapon counts about half. A two-hander has to beat the pair. How much a second weapon adds depends on the skill, and a weapon the skill can't use adds nothing.
+- **Block and movement:** shields are compared by their block chance, and the movement speed penalty of body armours and shields counts.
+- **Minion builds:** losing spirit in use counts as losing that share of your minions.
+- **Loot filter:** quarterstaff builds no longer get caster staves highlighted, and the other way round.
 - **Leech** of physical damage counts less for skills that convert it to another type.
 - **Close calls** say Keep instead of Disenchant. An upgrade you're too low level for says "Upgrade later", with no Equip prompt.
 

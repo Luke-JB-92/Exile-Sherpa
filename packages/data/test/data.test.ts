@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { itemIcon, treeInfo, resolveBase, baseClass, tradeStats, classes, campaignProgress, itemSize, defenceBase, weaponBase } from "../src/index.js";
+import { itemIcon, treeInfo, resolveBase, baseClass, tradeStats, classes, campaignProgress, itemSize, defenceBase, weaponBase, shieldHit, dualWield, skillWeapons } from "../src/index.js";
 
 describe("game data", () => {
   it("has ascendancies for the 1.0 tree", () => {
@@ -44,5 +44,21 @@ describe("game data", () => {
   });
   it("finds pictures for PoB normal and magic items stored under their full name", () => {
     for (const n of ["Superior Crude Bow", "Hale Shabby Hood of the Seal", "Humming Suede Bracers of the Cloud", "Lesser Life Flask of the Wide"]) expect(itemIcon(undefined, n), n).toBeTruthy();
+  });
+});
+
+describe("skills that hit with the shield or both weapons (PoB)", () => {
+  it("shield skills: armour adds damage, the gem's level too; other skills have none", () => {
+    // PoB at level 12, 18 and 318 armour on the shield: 6.1 and 14.7 average hit
+    expect(shieldHit("Shield Charge", 12, 318, 0)! / shieldHit("Shield Charge", 12, 18, 0)!).toBeCloseTo(2.4, 1);
+    expect(shieldHit("Shield Throw", 12, 0, 300)).toBeGreaterThan(shieldHit("Shield Throw", 12, 0, 0)!);
+    expect(shieldHit("Shield Wall", 20, 100, 0)).toBeGreaterThan(shieldHit("Shield Wall", 12, 100, 0)!);
+    expect(shieldHit("Ice Shot", 12, 100, 100)).toBeUndefined();
+  });
+  it("second weapon: more for some skills, nothing for most, unknown skills and spears", () => {
+    expect(dualWield("Earthquake")).toBeGreaterThan(1.3);
+    expect(dualWield("Cyclone")).toBeLessThan(0.8);
+    for (const s of ["Mace Strike", "Lightning Spear", "Ice Shot", "No Such Skill"]) expect(dualWield(s)).toBe(1);
+    expect(skillWeapons("Lightning Spear")).toEqual(["Spear"]);
   });
 });

@@ -72,6 +72,9 @@ for f in sorted(os.listdir(bd)):
             g=lambda k: float((re.search(r'\b'+k+r' = ([\d.]+)',ar.group(1)) or [0,0])[1])
             dv=[g('Armour'),g('Evasion'),g('EnergyShield')]
             if any(dv): e['d']=dv
+            # [block chance %, movement speed penalty %]
+            x=[g('BlockChance'),round(g('MovementPenalty')*100,1)]
+            if any(x): e['x']=x
         fl=re.search(r'\n\t(flask|charm) = \{([^}]*)\}',b)
         if fl:
             # flasks: [life or mana recovered, seconds, charges per use, max charges]; charms: [0, seconds, charges per use, max charges]

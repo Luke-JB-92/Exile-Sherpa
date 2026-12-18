@@ -18,6 +18,7 @@ export function applyEquipped(build: Build, equipped: Record<string, Item>): Bui
     const after = itemContributions(equipped[slot]);
     const delta = (k: keyof typeof after) => (after[k] ?? 0) - (before[k] ?? 0);
     for (const k of POOLS) if (stats[k] !== undefined) stats[k] = Math.max(0, stats[k]! + delta(k));
+    for (const k of ["spirit", "spiritFree"] as const) if (stats[k] !== undefined) stats[k] = stats[k]! + delta("spirit");
     for (const k of RES) {
       const have = stats[k];
       if (have === undefined) continue;

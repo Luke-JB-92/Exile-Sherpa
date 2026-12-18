@@ -120,7 +120,7 @@ describe("desktop engine", () => {
     expect(e.view().verdict?.equipSlot).toBeUndefined();
     expect(e.view().hint).toBe("Storm Spiral saved as your Ring 2.");
     e.onClipboard(demo("ring-upgrade.txt"));
-    expect(e.view().verdict?.verdict).not.toBe("Equip");
+    expect(e.view().verdict).toMatchObject({ verdict: "Equipped", slot: "Ring 2" });
   });
   it("a charm upgrade is offered as Equip? too, and once saved it is the worn charm", () => {
     const { e } = makeEngine();

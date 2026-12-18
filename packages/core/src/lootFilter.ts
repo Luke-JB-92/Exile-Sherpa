@@ -70,7 +70,7 @@ const ARMOUR_CLASS: Record<string, string> = { Helmet: "Helmets", "Body Armour":
 const DEF_COND = ["BaseArmour", "BaseEvasion", "BaseEnergyShield"];
 // PoE2 filter class names (as in NeverSink's filter); weapon types without a known class are skipped, an unknown class can break the filter.
 const WEAPON_CLASS: Record<string, string[]> = {
-  Bow: ["Bows"], Crossbow: ["Crossbows"], Dagger: ["Daggers"], Spear: ["Spears"], Staff: ["Staves", "Quarterstaves"], Talisman: ["Talismans"],
+  Bow: ["Bows"], Crossbow: ["Crossbows"], Dagger: ["Daggers"], Spear: ["Spears"], Talisman: ["Talismans"],
   Wand: ["Wands"], Sceptre: ["Sceptres"], "One Hand Mace": ["One Hand Maces"], "Two Hand Mace": ["Two Hand Maces"], "One Hand Sword": ["One Hand Swords"], "Two Hand Sword": ["Two Hand Swords"],
 };
 const GUIDE_STYLE = ["SetFontSize 42", "SetBorderColor 224 184 102 255", "SetBackgroundColor 20 22 26 240", "PlayEffect Yellow", "MinimapIcon 1 Yellow Star"];
@@ -161,8 +161,10 @@ export function lootFilterRules(st: LootFilterStage, rules: LootFilterRules, dat
     const held = st.build.items["Weapon 1"];
     const heldType = held && data.classOf(held.baseType);
     const types = gated?.length && !gated.includes("None") ? gated : heldType ? [heldType] : [];
-    const classes = [...new Set(types.flatMap((t) => WEAPON_CLASS[t] ?? []))];
-    const name = types.map((t) => other(t)).find(Boolean) ?? classes[0]?.replace(/(ves|s)$/, (m) => (m === "ves" ? "ff" : ""));
+    // PoB calls caster staves and quarterstaves both "Staff": attack skills need a quarterstaff, else it's the kind the guide holds.
+    const quarter = types === gated || /Quarterstaff/.test(held?.baseType ?? "");
+    const classes = [...new Set(types.flatMap((t) => (t === "Staff" ? [quarter ? "Quarterstaves" : "Staves"] : (WEAPON_CLASS[t] ?? []))))];
+    const name = types.map((t) => other(t, (b) => t !== "Staff" || /Quarterstaff/.test(b) === quarter)).find(Boolean) ?? classes[0]?.replace(/(ves|s)$/, (m) => (m === "ves" ? "ff" : ""));
     if (classes.length)
       out.push({ rule: "weapons", why: `weapon for ${st.build.mainSkill ?? "your build"}`, conds: [`Class == ${q(classes)}`, "Rarity Normal Magic Rare", ilvl], guide: false, example: { name: name ?? classes[0], kind: "Rare", types: [...types] } });
   }

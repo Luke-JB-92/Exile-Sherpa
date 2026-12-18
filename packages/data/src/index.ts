@@ -6,6 +6,7 @@ import campaignJson from "../generated/campaign-bonuses.json";
 import gemsJson from "../generated/gems.json";
 import skillWeaponsJson from "../generated/skill-weapons.json";
 import skillLevelsJson from "../generated/skill-levels.json";
+import skillHandsJson from "../generated/skill-hands.json";
 import iconsJson from "../generated/icons.json";
 import craftingJson from "../generated/crafting.json";
 import type { CraftBase, CraftData, TreeInfo, TradeStatMap } from "@exile-sherpa/core";
@@ -88,6 +89,8 @@ export interface BaseInfo {
   w?: [number, number, number, number, number, number];
   /** Armour pieces: base [armour, evasion, energy shield]. */
   d?: [number, number, number];
+  /** Shields and body armours: [block chance %, movement speed penalty %]. */
+  x?: [number, number];
   /** Flasks and charms: [life or mana recovered (0 for charms), seconds, charges per use, max charges]. */
   f?: [number, number, number, number];
 }
@@ -122,6 +125,11 @@ export function basesOfType(type: string): string[] {
 
 export function defenceBase(baseType: string): BaseInfo["d"] {
   return bases[baseType]?.d ?? bases[resolveBase(baseType) ?? ""]?.d;
+}
+
+/** Block chance and movement speed penalty (both in %) of a shield or body armour, or undefined. */
+export function armourExtra(baseType: string): BaseInfo["x"] {
+  return bases[baseType]?.x ?? bases[resolveBase(baseType) ?? ""]?.x;
 }
 
 /** Flask or charm base: its subType (Life / Mana) and PoB's numbers, or undefined. */
@@ -208,11 +216,22 @@ export function skillWeapons(skill: string): readonly string[] | undefined {
 }
 
 const gemTags: Record<string, string[]> = (gemsJson as { tags: Record<string, string[]> }).tags;
-const skillLevels = skillLevelsJson as unknown as { levels: Record<string, number[]>; convert: Record<string, number> };
+const skillLevels = skillLevelsJson as unknown as { levels: Record<string, number[]>; convert: Record<string, number>; shield: Record<string, { base: number[]; per: [number, number] }> };
 /** Relative damage of a skill at a gem level (Ice Shot: 1.99 at 11, 2.23 at 13), from PoB; undefined for minions, buffs and unknown skills. */
 export function skillDamage(skill: string, level: number): number | undefined {
   const l = skillLevels.levels[skill];
   return l?.[Math.max(1, Math.min(l.length, Math.round(level))) - 1];
+}
+/** Relative damage of a skill that hits with the shield (Shield Wall), at a gem level and for the shield's armour and evasion; undefined for other skills. */
+export function shieldHit(skill: string, level: number, armour: number, evasion: number): number | undefined {
+  const s = skillLevels.shield[skill];
+  const mult = skillDamage(skill, level);
+  if (!s || !mult) return undefined;
+  return mult * (s.base[Math.max(1, Math.min(s.base.length, Math.round(level))) - 1] + s.per[0] * armour + s.per[1] * evasion);
+}
+/** What an attack skill deals with two equal weapons against one (Earthquake: 1.38), measured in PoB; 1 for most skills. */
+export function dualWield(skill: string): number {
+  return (skillHandsJson as { dualWield: Record<string, number> }).dualWield[skill] ?? 1;
 }
 /** Percent of physical damage the skill itself converts to another type (Ice Shot: 80), from PoB. */
 export function skillConvert(skill: string): number {

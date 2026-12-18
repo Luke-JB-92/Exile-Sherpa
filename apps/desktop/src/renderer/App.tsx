@@ -678,9 +678,9 @@ function Inventory({ verdicts, picked, pick, goCraft }: { verdicts: V[]; picked:
           <div>
             <h3>
               {v.itemName}
-              {v.slot && <span className="sub"> {v.verdict === "Equip" ? `for ${v.slot}` : `against your ${v.slot}`}</span>}
+              {v.slot && <span className="sub"> {v.verdict === "Equip" ? `for ${v.slot}` : v.verdict === "Equipped" ? `in ${v.slot}` : `against your ${v.slot}`}</span>}
             </h3>
-            {v.verdict !== "Equip" && <p className="sub">{v.headline}</p>}
+            {v.verdict !== "Equip" && v.verdict !== "Equipped" && <p className="sub">{v.headline}</p>}
             <ul>
               {v.reasons.map((r, i) => (
                 <li key={i} className={r.startsWith("+") ? "plus" : r.startsWith("-") ? "minus" : undefined}>

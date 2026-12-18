@@ -156,6 +156,10 @@ export function modContributions(mod: Mod): Partial<Record<StatKey, number>> {
   return out;
 }
 
+/** Every sceptre base has 100 Spirit (PoB data); the item's mods don't list it. */
+const SCEPTRE_SPIRIT = 100;
+export const isSceptre = (item: Item) => /Sceptre\b/.test(item.baseType);
+
 /** Sums stat contributions of an item's mods, plus its flat Energy Shield property. */
 export function itemContributions(item: Item | undefined): Partial<Record<StatKey, number>> {
   const out: Partial<Record<StatKey, number>> = {};
@@ -167,6 +171,7 @@ export function itemContributions(item: Item | undefined): Partial<Record<StatKe
       out[k] = (out[k] ?? 0) + val;
     }
   }
+  if (isSceptre(item)) out.spirit = (out.spirit ?? 0) + SCEPTRE_SPIRIT * (1 + item.mods.reduce((s, m) => s + (m.template === "#% increased Spirit" ? (m.values[0] ?? 0) : 0), 0) / 100);
   const es = parseInt(item.properties["Energy Shield"] ?? "", 10);
   if (!Number.isNaN(es)) out.energyShield = (out.energyShield ?? 0) + es;
   return out;

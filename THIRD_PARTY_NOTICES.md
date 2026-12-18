@@ -13,7 +13,10 @@ names/types, extracted into packages/data/generated/{tree,bases}.json by
 scripts/extract_pob.py, and gem names (src/Data/Gems.lua), extracted into
 packages/data/generated/gems.json by scripts/extract_gems.py, and the passive tree
 layout (node positions, kinds, names, links) for the Tree tab map, extracted into
-packages/data/generated/tree-map.json by scripts/extract_tree_map.py. No PoB code is included.
+packages/data/generated/tree-map.json by scripts/extract_tree_map.py. Skill weapon types, damage per level and shield damage are
+extracted into packages/data/generated/skill-{weapons,levels}.json by
+scripts/extract_skill_weapons.py, and second-weapon damage is measured into
+skill-hands.json by tools/pob-check/hands.lua. No PoB code is included.
 
 Path of Building Community:
 

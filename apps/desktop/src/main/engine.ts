@@ -86,7 +86,7 @@ import {
   type PreviewData,
   DEFAULT_FILTER_RULES,
 } from "@exile-sherpa/core";
-import { ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, skillConvert, skillDamage, skillTags, skillWeapons, tradeCategory, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
+import { armourExtra, ascendancyById, baseClass, bases, basesOfType, craftBase, craftData, defenceBase, campaignProgress, dualWield, flaskBase, gemName, itemIcon, itemSize, passiveNode, resolveBase, shieldHit, skillConvert, skillDamage, skillTags, skillWeapons, tradeCategory, tradeStats, treeEdges, treeInfo, treeNode, weaponBase } from "@exile-sherpa/data";
 import { CURRENCIES, type PriceCheck, type SeenPrice, type SeenView, type SherpaCommand, type Settings, type SlotPrice, type ViewState } from "../shared/types";
 
 /** Best roll of every mod template, to weigh a copied mod against a full roll. */
@@ -104,7 +104,7 @@ function textKey(text: string): string {
 const thisItem = (slot?: string) => (/^(Gloves|Boots)$/.test(slot ?? "") ? `these ${slot!.toLowerCase()}` : `this ${(slot ?? "item").replace(/ \d$/, "").toLowerCase()}`);
 /** A plan as "Currency ×n: what it does" lines. */
 const planText = (p: CraftPlan) => (p.blocked ? [p.blocked] : p.steps.map((st) => `${st.currency}${st.count > 1 ? ` ×${st.count}` : ""}: ${st.text}`));
-const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage", Disenchant: "salvage", Vendor: "salvage", Keep: "blue" };
+const VERDICT_TONE: Record<string, string> = { Equip: "green", Sell: "yellow", "Craft base": "blue", Salvage: "salvage", Disenchant: "salvage", Vendor: "salvage", Keep: "blue", Equipped: "blue" };
 export const KNOWN_LEAGUES = ["Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore"];
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -949,11 +949,14 @@ export class Engine {
       baseClass: baseClass(item.baseType),
       weaponBase,
       defenceBase,
+      armourExtra,
       flaskBase,
       skillWeapons,
       skillTags,
       skillDamage,
       skillConvert,
+      shieldHit,
+      dualWield,
       classOf: baseClass,
       modMax: (t) => MOD_MAX[t],
       resShift: this.character ? campaignResShift(this.character, this.log.activeChar && this.logMatchesCharacter(this.activeClass) ? this.log.highestAct : undefined) : 0,

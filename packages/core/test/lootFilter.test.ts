@@ -48,6 +48,12 @@ describe("loot filter", () => {
     expect(out).not.toContain("AreaLevel <=");
     expect(out).not.toContain("BaseType ==");
   });
+  it("blocks: quarterstaff skills get quarterstaves only, spells with a staff caster staves only", () => {
+    const d = { ...data, classOf: (b: string) => (/Staff|Quarterstaff/.test(b) ? "Staff" : "Other"), skillWeapons: (s: string) => (s === "Tempest Flurry" ? ["Staff"] : undefined) };
+    const classes = (base: string, skill: string) => /Class == ("(?:Staves|Quarterstaves)".*)/.exec(lootFilterBlocks([{ label: "Maps", min: 65, build: build({ "Weapon 1": item(base) }, skill) }], DEFAULT_FILTER_RULES, d))?.[1];
+    expect(classes("Wrapped Quarterstaff", "Tempest Flurry")).toBe('"Quarterstaves"');
+    expect(classes("Ashen Staff", "Fireball")).toBe('"Staves"');
+  });
   it("blocks: unique bases, flasks and charms, uncut gems at the main skill's level, runes", () => {
     const b = build({ Gloves: item("Skull Gloves", "Unique"), "Flask 1": item("Medium Life Flask", "Magic"), "Charm 1": item("Thawing Charm", "Normal") }, "Ice Shot", 11);
     const out = lootFilterBlocks([{ label: "Act 2", min: 15, max: 30, build: b, runes: ["Storm Rune", "Storm Rune", "Iron Rune"] }], DEFAULT_FILTER_RULES, data);
