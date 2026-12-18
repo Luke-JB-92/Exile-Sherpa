@@ -6,7 +6,7 @@
 
 A read-only desktop coach for **Path of Exile 2**. You load the guide you follow, and Augury compares your character with it. It tells you what to do next, which gear slot to fix first, what that costs, and what to do with any item you copy in game.
 
-**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.16.1 installer](https://www.virustotal.com/gui/file/51b4c8d67b2c1986131335d085c634f27dbacb905fb94e7cd8250310a160d5a8)
+**[Download for Windows](https://github.com/Luke-JB-92/Exiles-Augury/releases/latest)** · [Website](https://luke-jb-92.github.io/Exiles-Augury/) · [VirusTotal scan of the 0.17.0 installer](https://www.virustotal.com/gui/file/eb995dec1cabc1bfc0a819cdb077bed42e8966043afee083618416ac1539c75e)
 
 ![Pressing Ctrl+C on items in game: a ring gets Equip because it adds 62% cold resistance, a plain Sapphire Ring gets Craft, a weak ring gets Disenchant](docs/img/demo.gif)
 
@@ -49,8 +49,10 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
   - a rough chance per orb ("1 in 19") when it takes luck. The game hides how common each mod is, so Augury counts every mod the same;
   - the price to buy it. Uniques use live [poe.ninja](https://poe.ninja) prices. Rares have no public price feed, so Augury opens a trade search (instant buyout and in person) for the stats you need, on items you can already wear. You type in the cheapest one you saw, in the currency it was listed for. Its worth follows the live rates.
 - **Vendor search.** A search string with what this stage still misses: strict (only the guide's mods) or broad (any useful stat for levelling). Paste it into a vendor window's search box and matching items light up.
-- **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **Equip**, **Sell**, **Craft**, **Salvage**, **Disenchant**, **Vendor** or **Keep**, with the reasons:
+- **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **Equip**, **Sell**, **Craft**, **Salvage**, **Disenchant**, **Vendor** or **Keep**, with the reasons. An item you already wear says **Equipped**.
   - It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills.
+  - Both items are compared without their runes and at the same quality. Skill levels and weapon damage count by what they add to your main skill, from Path of Building's data.
+  - Two-handed weapons are compared with your main hand and off-hand together. Shields count their block chance, and their armour when your main skill hits with the shield.
   - It also recognises good bases to craft on.
   - Items you don't need get the vendor action that pays: salvage for sockets and quality, disenchant for magic, rare and unique items (with the shard you get), vendor for the rest.
   - Flasks and charms are judged on their own numbers.
@@ -59,7 +61,7 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
 - **Plans crafts and checks prices.** For the item you copied, the Crafting tab shows what it's worth now, what a finished one costs and how likely you are to craft it yourself, with one line on whether to buy or craft. Below that it lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots. Items with rune sockets get the rune that helps your build most.
 - **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it. Passives you took that the guide's stage doesn't use show red, so you know what to refund.
 - **Loot filter (optional, off by default).** Augury writes `ExilesAugury.filter` into the game's filter folder: [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) (included) or a filter you already use, with your guide's bases, uniques, flasks, gems, runes and jewel colour highlighted on top. Each campaign stage gets its own rules, and maps get a stricter filter by tier. A preview shows drops with their labels, beams and minimap icons at four points of the game, and names the rule behind each look. You can give any item your own look or hide it, and update the NeverSink filters from inside the app.
-- **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, the gear slot to fix first and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
+- **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, the gear slot to fix first and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building, with a button that brings it to the front. You can set its size and how see-through it is.
 - **Inventory frames (experimental, off by default).** Mark your inventory grid once, and each item you Ctrl+C there gets a frame coloured by verdict while the inventory is open. No screen reading: Augury uses the cursor position at your key press.
 
 ## Fair play: what Augury reads and what it doesn't
@@ -67,7 +69,7 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
 Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/developer/docs#policies):
 
 - It reads **the clipboard**, once per Ctrl+C you press, and **the game's `Client.txt` log** (level, zone, town, quest rewards).
-- If you point it at your **Path of Building** save, it reads that too.
+- If you point it at your **Path of Building** save, it reads that too. The "Open PoB" button only switches to that window (or starts the program).
 - It **never** sends keys or mouse input to the game, reads game memory or game files, or uses the GGG API.
 - The one file it writes for the game is `ExilesAugury.filter` in the game's filter folder, and only while the loot filter is on.
 - Online, it fetches prices from [poe.ninja](https://poe.ninja) and item pictures from GGG's public image server. Offline mode in Settings turns both off. The loot filter's "Check for update" button fetches NeverSink's filters from GitHub only when you press it. On start and every 6 hours it also checks GitHub Releases for a new version.

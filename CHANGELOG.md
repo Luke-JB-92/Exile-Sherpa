@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.17.0 (2026-12-19)
 
 - **Item verdicts weigh "+ to Level" mods by the real damage your main skill gains**, from Path of Building's data. Levels of skills your main skill isn't don't count. Mods your guide names without a number now count extra, as the ones with a number already did.
 - **Runes never count in a comparison**, on any gear: both items are compared without them, and the verdict says what the new one still needs. A rare with less quality than yours is compared at your quality. If yours is still stronger until then, the verdict says "Upgrade later".
