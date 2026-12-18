@@ -2,7 +2,7 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
-## Unreleased
+## 0.15.1 (2026-12-18)
 
 - Installed copies update themselves again. Since 0.14.0 they only offered a download link, because the app looked for the old uninstaller name.
 
