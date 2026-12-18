@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Exile's Augury: Path of Exile 2 build guide coach and item upgrade checker</title>
-<meta name="description" content="Free desktop app for Path of Exile 2. It follows your Maxroll or Path of Building guide, ranks your next upgrades, and tells you to equip, sell, craft or salvage any item you copy with Ctrl+C. Read-only, follows GGG's tool rules.">
+<meta name="description" content="Free desktop app for Path of Exile 2. It follows your Maxroll or Path of Building guide, ranks your next upgrades, tells you to equip, sell, craft or salvage any item you copy with Ctrl+C, and highlights your guide's items in a loot filter. Follows GGG's tool rules.">
 <link rel="canonical" href="https://luke-jb-92.github.io/Exiles-Augury/">
 <link rel="icon" href="img/icon.ico">
 <meta property="og:type" content="website">
@@ -77,10 +77,11 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
     <div class="grid">
       <div class="card"><h3>Follows your guide</h3><p>Import Maxroll planner .build files or Path of Building codes, one per stage. It picks the stage that fits your level.</p></div>
       <div class="card"><h3>Ranks what to do next</h3><p>Missing resistances and life, permanent bonuses you skipped, ascendancy trials, gems, gem levels and passives. The most urgent comes first.</p></div>
-      <div class="card"><h3>Judges items you copy</h3><p>Hover an item and press Ctrl+C: EQUIP, SELL, CRAFT BASE, SALVAGE or KEEP, with reasons. Every mod counts for your build, jewels too.</p></div>
+      <div class="card"><h3>Judges items you copy</h3><p>Hover an item and press Ctrl+C: EQUIP, SELL, CRAFT BASE, SALVAGE, DISENCHANT, VENDOR or KEEP, with reasons. Every mod counts for your build, jewels too.</p></div>
       <div class="card"><h3>Vendor search</h3><p>A search string with what your stage still misses, strict or broad. Paste it into a vendor's search box and matching items light up.</p></div>
       <div class="card"><h3>Plans crafts and runes</h3><p>Currency steps toward the guide's mods on a base you own, with PoE2 1.0 rules: essences, omens and more.</p></div>
       <div class="card"><h3>Tracks your passive tree</h3><p>The guide's nodes in order, ticked off as you allocate them, with a map to the next one. Passives the guide doesn't use show red.</p></div>
+      <div class="card"><h3>Loot filter</h3><p>Optional: NeverSink's filter with your guide's bases, uniques, gems, runes and jewel colour highlighted. Preview drops at four points of the game and give any item your own look.</p></div>
       <div class="card"><h3>Optional overlay</h3><p>A small click-through card over the game with your next step, best upgrade and next passive node. Upgrades ask "Equip? Yes / No".</p></div>
       <div class="card"><h3>Inventory frames</h3><p>Experimental: items you Ctrl+C in your inventory get a frame coloured by verdict. No screen reading.</p></div>
     </div>
@@ -92,6 +93,8 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
       <figure><img src="img/augury.png" width="1560" height="1293" loading="lazy" alt="Main window: stage path, gear doll coloured against the guide, ranked to-do list"><figcaption>Your gear against the guide, and what to do before the next stage</figcaption></figure>
       <figure><img src="img/crafting.png" width="1560" height="1293" loading="lazy" alt="Crafting tab: a ring with prefix and suffix tiers and the next currency steps"><figcaption>Crafting steps for a base you own</figcaption></figure>
       <figure><img src="img/tree.png" width="1560" height="1293" loading="lazy" alt="Tree tab: guide's passive path ticked off, map around the next node"><figcaption>The guide's passive path</figcaption></figure>
+      <figure><img src="img/lootfilter.png" width="1560" height="1293" loading="lazy" alt="Loot filter tab: late endgame drops with labels, beams and minimap icons"><figcaption>How drops look with the loot filter</figcaption></figure>
+      <figure><img src="img/lootlooks.png" width="1560" height="1293" loading="lazy" alt="Item looks: Divine Orb with its colours, size, minimap icon, beam and sound"><figcaption>Your own look for any item</figcaption></figure>
       <figure><img src="img/overlay.png" width="840" height="267" loading="lazy" alt="Overlay card with the next step and best upgrade"><figcaption>The overlay over the game</figcaption></figure>
     </div>
     <p class="sub">Screenshots use demo data.</p>
@@ -102,6 +105,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);f
     <ul class="rules">
       <li>Reads the clipboard once per Ctrl+C you press, and the game's Client.txt log.</li>
       <li>Never sends keys or mouse input to the game, never reads game memory or game files, never uses the GGG API.</li>
+      <li>The only file it writes for the game is its loot filter, and only while you have the filter turned on.</li>
       <li>Follows <a href="https://www.pathofexile.com/developer/docs#policies">GGG's rules for third-party tools</a>. All source code is <a href="https://github.com/Luke-JB-92/Exiles-Augury">on GitHub</a>.</li>
       <li>The app isn't code-signed, so Windows SmartScreen may warn: choose More info, then Run anyway. Only download it from the GitHub Releases page.</li>
     </ul>

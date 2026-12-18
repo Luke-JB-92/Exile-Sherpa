@@ -23,6 +23,11 @@ The only official download is this repo's [Releases](https://github.com/Luke-JB-
 | ![Crafting tab: a ring drawn with its prefix and suffix tiers, and the next currency steps](docs/img/crafting.png) | ![Tree tab: the guide's passive path ticked off on the left, a map around the next node on the right](docs/img/tree.png) |
 | The item you're crafting, with its tiers and the next currency steps | The guide's passive path, ticked off as you allocate, and where your next node is |
 
+| Loot filter: drop preview | Loot filter: item looks |
+| --- | --- |
+| ![Loot filter tab: drops in the late endgame with their labels, beams and minimap icons](docs/img/lootfilter.png) | ![Item looks: Divine Orb selected, with its preview and its colours, size, minimap icon, beam and sound](docs/img/lootlooks.png) |
+| What drops look like at each point of the game, and which rule decides each look | Search any item and give it your own look, or hide it |
+
 | In-game overlay | Overlay on the passive map |
 | --- | --- |
 | ![Overlay: a town reminder, the next step and the best upgrade](docs/img/overlay.png) | ![Overlay switched to the passive map: the next node ringed, the path to take in gold](docs/img/overlay-map.png) |
@@ -40,14 +45,16 @@ Each Ctrl+C gets a pill coloured by verdict, for 15 seconds:
 - **Ranks what to do next.** It covers missing resistances and life, missed permanent bonuses (named by quest), ascendancy trials, missing skill and support gems, gem levels and passives. The most urgent comes first, with a short line on how to fix it. The game's log doesn't record stat rewards (resistances, Spirit, life), so you tick those off once and Augury remembers them per character.
 - **Shows your gear against the guide.** A gear doll, flasks and charms included, marks each slot as a survival gap, missing guide mods, or on target. For each slot you get a poe.ninja price or a prepared trade search.
 - **Vendor search.** A search string with what this stage still misses: strict (only the guide's mods) or broad (any useful stat for levelling). Paste it into a vendor window's search box and matching items light up.
-- **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE** or **KEEP**, with the reasons:
+- **Checks items you copy.** Hover an item in game and press Ctrl+C. Augury answers **EQUIP**, **SELL**, **CRAFT BASE**, **SALVAGE**, **DISENCHANT**, **VENDOR** or **KEEP**, with the reasons:
   - It looks at what the guide wants in that slot, the resistance caps, your weapon type and your other skills.
   - It also recognises good bases to craft on.
+  - Items you don't need get the vendor action that pays: salvage for sockets and quality, disenchant for magic, rare and unique items (with the shard you get), vendor for the rest.
   - Flasks and charms are judged on their own numbers.
   - On the overlay, an upgrade gets a green arrow and "Equip? Yes / No". Yes updates your gear in Augury without a new PoB export (you still equip it in game yourself).
   - Jewels are judged against the jewel your build wants. Guides don't name jewels, so Augury picks the colour and mods from your main skill, weapon and armour. It also compares them with the jewels you have socketed in Path of Building.
 - **Plans crafts.** The Crafting tab lays out currency steps toward the guide's mods for a base you own, using PoE2 1.0 rules: essences, omens, alloys, fluxes, catalysts and Vaal Orbs on uniques. Jewels get their own plans with 2 prefix and 2 suffix slots. Items with rune sockets get the rune that helps your build most.
 - **Follows the passive tree with you.** The Tree tab lists the guide's nodes in allocation order and ticks them off as you allocate them in game. A map shows where your next node sits; click a later step to see the path up to it. Passives you took that the guide's stage doesn't use show red, so you know what to refund.
+- **Loot filter (optional, off by default).** Augury writes `ExilesAugury.filter` into the game's filter folder: [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2) (included) or a filter you already use, with your guide's bases, uniques, flasks, gems, runes and jewel colour highlighted on top. Each campaign stage gets its own rules, and maps get a stricter filter by tier. A preview shows drops with their labels, beams and minimap icons at four points of the game, and names the rule behind each look. You can give any item your own look or hide it, and update the NeverSink filters from inside the app.
 - **Overlay (optional).** A small, click-through card on top of the game. It shows your next step, your best upgrade and your next passive node. Press the game's passive tree key (P) and it switches to a map of that node. Items you copy get a pill coloured by verdict that hides after 15 seconds. When you reach town, it reminds you to update your Path of Building. You can set its size and how see-through it is.
 - **Inventory frames (experimental, off by default).** Mark your inventory grid once, and each item you Ctrl+C there gets a frame coloured by verdict while the inventory is open. No screen reading: Augury uses the cursor position at your key press.
 
@@ -58,7 +65,8 @@ Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 - It reads **the clipboard**, once per Ctrl+C you press, and **the game's `Client.txt` log** (level, zone, town, quest rewards).
 - If you point it at your **Path of Building** save, it reads that too.
 - It **never** sends keys or mouse input to the game, reads game memory or game files, or uses the GGG API.
-- Online, it fetches prices from [poe.ninja](https://poe.ninja) and item pictures from GGG's public image server. Offline mode in Settings turns both off. On start and every 6 hours it also checks GitHub Releases for a new version.
+- The one file it writes for the game is `ExilesAugury.filter` in the game's filter folder, and only while the loot filter is on.
+- Online, it fetches prices from [poe.ninja](https://poe.ninja) and item pictures from GGG's public image server. Offline mode in Settings turns both off. The loot filter's "Check for update" button fetches NeverSink's filters from GitHub only when you press it. On start and every 6 hours it also checks GitHub Releases for a new version.
 
 ## Getting started
 
@@ -68,6 +76,7 @@ Augury follows [GGG's rules for third-party tools](https://www.pathofexile.com/d
 2. In **Guide**, import your guide's `.build` files or PoB codes.
 3. In **Settings**, paste your character's PoB code, or point Augury at your saved PoB build so it updates whenever you save there.
 4. Play in **windowed fullscreen** if you want the overlay.
+5. Optional: turn on the filter in **Loot filter**, then pick ExilesAugury in game under Options > UI. After a change, press the reload button next to it.
 
 | Key | Action |
 | --- | --- |
@@ -94,10 +103,6 @@ Use windowed fullscreen. Exclusive fullscreen draws over every other window.
 **Where are my settings?**
 In `%APPDATA%\Exile's Augury`. `diagnostics.log` in the same folder helps with bug reports.
 
-## Roadmap
-
-- **Loot filter.** A filter for your current guide stage: it highlights the guide's bases, your weapon type and defence type, good craft bases and the jewel colour you want, on top of [NeverSink's filter](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2). Augury rewrites it when you reach the next stage; you re-pick it in the game's options.
-
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
@@ -114,6 +119,7 @@ This product isn't affiliated with or endorsed by Grinding Gear Games in any way
 
 - [Path of Building Community (PoE2)](https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2): item, tree and gem data (MIT)
 - [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2): trade stat ids and item picture links (MIT)
+- [NeverSink's filter for PoE2](https://github.com/NeverSinkDev/NeverSink-Filter-for-PoE2): the base loot filter (MIT)
 - [poe.ninja](https://poe.ninja): prices
 - [libuiohook](https://github.com/kwhat/libuiohook) via [uiohook-napi](https://github.com/SnosMe/uiohook-napi): noticing Ctrl+C
 - [Path of Levelling 2](https://github.com/Kami-Guru/path-of-levelling-2): Client.txt format reference
