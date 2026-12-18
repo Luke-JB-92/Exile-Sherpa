@@ -2,6 +2,10 @@
 
 All notable changes. Design decisions behind each one are numbered in [docs/BUILD_NOTES.md](docs/BUILD_NOTES.md).
 
+## Unreleased
+
+- Installed copies update themselves again. Since 0.14.0 they only offered a download link, because the app looked for the old uninstaller name.
+
 ## 0.15.0 (2026-12-18)
 
 - New Loot filter tab (off by default). Augury writes ExilesAugury.filter into the game's filter folder: NeverSink's filter (included) or a filter you already use, with Augury's highlights on top. It marks your guide's bases and the bases of its uniques, its flasks and charms, armour with your defence type, weapons your main skill can use, uncut skill gems at your gem level, runes that suit your gear and jewels in your colour. Each campaign stage gets its own rules by area level, so you pick the filter once and don't reload it while you level.

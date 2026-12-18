@@ -746,8 +746,8 @@ function checkUpdates() {
   // Self-test: show the update banner as if this version were downloaded (no network).
   if (process.env.SHERPA_SELFTEST_UPDATE) return void (engine.update = { version: process.env.SHERPA_SELFTEST_UPDATE, ready: true, installed: true });
   if (!app.isPackaged || SCREENSHOT || DEMO) return;
-  // The uninstaller is named after the product; before 0.14 that was Exile Sherpa.
-  const installed = ["Exile's Augury", "Exile Sherpa"].some((n) => existsSync(join(dirname(process.execPath), `Uninstall ${n}.exe`)));
+  // Only the installer puts an uninstaller next to the exe ("Uninstall Exiles Augury.exe" since 0.14, "Uninstall Exile Sherpa.exe" before).
+  const installed = readdirSync(dirname(process.execPath)).some((f) => /^Uninstall .+\.exe$/i.test(f));
   autoUpdater.autoDownload = installed;
   autoUpdater.autoInstallOnAppQuit = installed;
   const show = (version: string, ready: boolean) => {
