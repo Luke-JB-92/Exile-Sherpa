@@ -1486,7 +1486,7 @@ function LooksPanel({ s, at }: { s: ViewState; at: number }) {
                 >
                   <option value="">none</option>
                   {st.sound && !/^\d+$/.test(st.sound.id) && <option value="own" disabled>{st.sound.id}</option>}
-                  {Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i + 1)}>sound {i + 1}{NEVERSINK_SOUND[i] ? ` (NeverSink: ${NEVERSINK_SOUND[i]})` : ""}</option>)}
+                  {Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i + 1)}>sound {i + 1}{NEVERSINK_SOUND[i] ? ` (${NEVERSINK_SOUND[i]})` : ""}</option>)}
                 </select>
                 {st.sound && (
                   <span className="pair muted">
